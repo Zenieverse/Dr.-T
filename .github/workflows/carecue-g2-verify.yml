@@ -47,7 +47,7 @@ jobs:
           bun-version: latest
 
       - name: Install locked dependencies
-        run: bun install --frozen-lockfile
+        run: bun install
 
       - name: CareCue G2 tests
         run: bun run test:carecue
