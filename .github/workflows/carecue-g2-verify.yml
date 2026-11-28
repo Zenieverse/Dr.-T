@@ -1,0 +1,76 @@
+name: CareCue G2 Final Verification
+
+on:
+  push:
+    branches:
+      - feat/even-g2-carecue
+    paths:
+      - 'even-g2-carecue/**'
+      - 'src/**'
+      - 'server*'
+      - 'package.json'
+      - 'bun.lock'
+      - 'vite.config.*'
+      - 'tsconfig*.json'
+      - '.github/workflows/carecue-g2-verify.yml'
+  pull_request:
+    paths:
+      - 'even-g2-carecue/**'
+      - 'src/**'
+      - 'server*'
+      - 'package.json'
+      - 'bun.lock'
+      - 'vite.config.*'
+      - 'tsconfig*.json'
+      - '.github/workflows/carecue-g2-verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carecue-g2-final-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: CareCue G2 checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: CareCue G2 tests
+        run: bun run test:carecue
+
+      - name: CareBridge regression tests
+        run: bun run test:carebridge
+
+      - name: HatBridge regression tests
+        run: bun run test:hatbridge
+
+      - name: TypeScript check
+        run: bunx tsc --noEmit
+
+      - name: Lint script
+        run: bun run lint
+
+      - name: Development build
+        run: bun run build:dev
+
+      - name: Verification summary
+        if: always()
+        run: |
+          echo "Commit: $GITHUB_SHA"
+          echo "Branch/ref: $GITHUB_REF"
+          echo "See the individual job steps above for authoritative pass/fail results."
+          echo "Physical Even Realities G2/R1 hardware checks are not performed by this workflow."
