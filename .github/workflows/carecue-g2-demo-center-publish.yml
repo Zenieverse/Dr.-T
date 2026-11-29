@@ -1,0 +1,116 @@
+name: CareCue G2 Demo Center Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: carecue-g2-demo-center-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out target feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/carecue-g2-demo-submission
+          fetch-depth: 0
+
+      - name: Confirm expected base and clean workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED_BASE="1ebba621ecb66a5b694b46673d0c01aecaf3df46"
+          ACTUAL="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL" != "$EXPECTED_BASE" ]]; then
+            echo "::error::Feature branch moved. Expected $EXPECTED_BASE, found $ACTUAL. Stop and review before applying."
+            exit 1
+          fi
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Checkout is not clean."
+            exit 1
+          fi
+
+      - name: Download and verify pinned CareCue patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/carecue-g2-demo-center.patch"
+          EXPECTED="4deeff1d3012757e25a20d6329873ec3ea2f813ef95babf7d5a7ab86a95b486d"
+          curl --fail --location --silent --show-error "$URL" --output /tmp/carecue-g2-demo-center.patch
+          ACTUAL="$(sha256sum /tmp/carecue-g2-demo-center.patch | cut -d ' ' -f1)"
+          echo "Downloaded bytes: $(wc -c < /tmp/carecue-g2-demo-center.patch)"
+          echo "SHA-256: $ACTUAL"
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::Patch checksum mismatch. Nothing will be applied or pushed."
+            exit 1
+          fi
+          if [[ "$(wc -c < /tmp/carecue-g2-demo-center.patch)" -ne 339271 ]]; then
+            echo "::error::Unexpected patch size. Nothing will be applied or pushed."
+            exit 1
+          fi
+
+      - name: Validate patch scope and applicability
+        shell: bash
+        run: |
+          set -euo pipefail
+          git apply --check /tmp/carecue-g2-demo-center.patch
+          git apply --stat /tmp/carecue-g2-demo-center.patch
+          BAD_PATHS="$(git apply --numstat /tmp/carecue-g2-demo-center.patch | awk -F '\t' '$3 !~ /^even-g2-carecue\// {print $3}')"
+          if [[ -n "$BAD_PATHS" ]]; then
+            echo "::error::Patch contains paths outside even-g2-carecue/:"
+            printf '%s\n' "$BAD_PATHS"
+            exit 1
+          fi
+
+      - name: Apply patch
+        run: git apply /tmp/carecue-g2-demo-center.patch
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install locked dependencies
+        run: bun install
+
+      - name: Run CareCue and preservation checks
+        run: |
+          bun run test:carecue
+          bun run test:carebridge
+          bun run test:hatbridge
+          bunx tsc --noEmit
+          bun run lint
+          bun run build:dev
+
+      - name: Commit and push feature branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add even-g2-carecue/
+          if [[ -z "$(git diff --cached --name-only)" ]]; then
+            echo "::error::Patch produced no staged changes."
+            exit 1
+          fi
+          git diff --cached --name-only
+          git commit -m "feat(carecue-g2): add demo center and submission readiness"
+          git push origin HEAD:feat/carecue-g2-demo-submission
+
+      - name: Open or reuse pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr view feat/carecue-g2-demo-submission --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 || \
+            gh pr create --repo "${GITHUB_REPOSITORY}" \
+              --base main \
+              --head feat/carecue-g2-demo-submission \
+              --title "CareCue G2 Demo Center and Submission Readiness" \
+              --body "Adds the CareCue G2 Demo Center, guided onboarding, Demo Recording Mode, DoraHacks submission generator, and verification documentation. Changes are scoped to even-g2-carecue/. Automated checks run in this workflow. Physical Even Realities hardware testing remains separate."
