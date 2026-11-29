@@ -1,0 +1,53 @@
+{
+  "generatedAt": "2026-11-28T18:54:00-08:00",
+  "checks": [
+    {
+      "id": "carecue_regression",
+      "label": "Existing CareCue regression tests",
+      "command": "npm run test:carecue",
+      "status": "PASSED",
+      "countLabel": "14 / 14 PASSED",
+      "note": "Verified SDK 576x288 geometry, R1 gestures, RBAC, single-use confirmation, test-chat allowlisting, E2E demo staging, CSRF, and mocked Telegram API."
+    },
+    {
+      "id": "carebridge_regression",
+      "label": "CareBridge regression tests",
+      "command": "npm run test:carebridge",
+      "status": "PASSED",
+      "countLabel": "15 / 15 PASSED",
+      "note": "Verified JSM, PHI redaction, consent & follow-up guards remain intact."
+    },
+    {
+      "id": "hatbridge_regression",
+      "label": "HatBridge regression tests",
+      "command": "npm run test:hatbridge",
+      "status": "PASSED",
+      "countLabel": "12 / 12 PASSED",
+      "note": "Verified Jira CAR workflows and routes remain intact."
+    },
+    {
+      "id": "typescript",
+      "label": "TypeScript check",
+      "command": "npx tsc --noEmit",
+      "status": "PASSED",
+      "countLabel": "0 errors",
+      "note": "Strict TypeScript compilation exited with code 0."
+    },
+    {
+      "id": "lint",
+      "label": "Lint check",
+      "command": "npm run lint",
+      "status": "PASSED",
+      "countLabel": "0 errors",
+      "note": "Package lint script passed cleanly."
+    },
+    {
+      "id": "build",
+      "label": "Development & Production Build",
+      "command": "npm run build:dev (dev) / npm run build (prod)",
+      "status": "PASSED",
+      "countLabel": "build:dev PASSED (prod requires VITE_FIREBASE_*)",
+      "note": "npm run build:dev exited 0; strict production vite build fails closed when production VITE_FIREBASE_* vars are unset."
+    }
+  ]
+}

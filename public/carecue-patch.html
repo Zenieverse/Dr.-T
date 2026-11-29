@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dr. T CareCue G2 — Mobile Patch Transfer</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b1117;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      max-width: 660px;
+      width: 100%;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    h1 { margin: 0 0 8px 0; font-size: 20px; color: #52f28d; }
+    h2 { margin: 22px 0 8px 0; font-size: 15px; color: #f8fafc; }
+    p { margin: 0 0 12px 0; font-size: 14px; line-height: 1.5; color: #94a3b8; }
+    .meta {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      word-break: break-all;
+      margin-bottom: 16px;
+    }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
+    .chunks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary { background: #10b981; color: #022c22; }
+    .btn-accent { background: #38bdf8; color: #082f49; }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; font-size: 13px; }
+    .status { margin-top: 10px; font-size: 13px; font-weight: 600; color: #52f28d; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>carecue-g2-demo-center.patch</h1>
+    <p>Verified patch for <strong>Dr. T CareCue G2</strong> targeting <code>Zenieverse/Dr.-T</code> branch <code>feat/carecue-g2-demo-submission</code> (19 files strictly inside <code>even-g2-carecue/</code>).</p>
+    <div class="meta">
+      <div><strong>Base Commit:</strong> 1ebba621ecb66a5b694b46673d0c01aecaf3df46</div>
+      <div><strong>Byte Size:</strong> 339,271 bytes</div>
+      <div><strong>SHA-256:</strong> 4deeff1d3012757e25a20d6329873ec3ea2f813ef95babf7d5a7ab86a95b486d</div>
+    </div>
+
+    <h2>iPad Quick Transfer (No Long Typing)</h2>
+    <p>1. Tap <strong>Download Patch</strong> &rarr; 2. In Codespaces Explorer, tap <strong>Upload...</strong> &rarr; 3. Tap <strong>Copy 1-Line Apply &amp; Push</strong> and paste once in terminal.</p>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" onclick="downloadPatch()">
+        1. Download carecue-g2-demo-center.patch
+      </button>
+      <button type="button" class="btn btn-accent" onclick="copyOneLine()">
+        2. Copy 1-Line Apply &amp; Push Command
+      </button>
+      <a class="btn btn-secondary" href="/carecue-g2-demo-center.patch" download="carecue-g2-demo-center.patch">
+        Direct Raw Patch Link
+      </a>
+    </div>
+    <div class="status" id="statusMsg"></div>
+
+    <h2>Fallback: 7 Small Terminal Chunks (If Upload Unavailable)</h2>
+    <div class="chunks" id="chunkButtons"></div>
+    <div class="meta" style="margin-top: 12px;">
+      base64 -d carecue.gz.b64 | gunzip &gt; carecue-g2-demo-center.patch &amp;&amp; git apply carecue-g2-demo-center.patch
+    </div>
+  </main>
+  <script>
+    const statusEl = document.getElementById('statusMsg');
+
+    async function downloadPatch() {
+      const res = await fetch('/carecue-g2-demo-center.patch');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'carecue-g2-demo-center.patch';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      statusEl.textContent = 'Downloaded carecue-g2-demo-center.patch to iPad Files.';
+    }
+
+    async function copyOneLine() {
+      const cmd =
+        'git checkout feat/carecue-g2-demo-submission && git apply carecue-g2-demo-center.patch && git add even-g2-carecue/ && git commit -m "feat(carecue-g2): add demo center and DoraHacks submission kit" && git push origin feat/carecue-g2-demo-submission';
+      await navigator.clipboard.writeText(cmd);
+      statusEl.textContent = 'Copied short apply-commit-push command to clipboard.';
+    }
+
+    async function copyChunk(idx) {
+      const padded = String(idx).padStart(2, '0');
+      const res = await fetch('/carecue-patch-chunks/chunk_' + padded);
+      const body = (await res.text()).trim();
+      const op = idx === 0 ? '>' : '>>';
+      const cmd = "cat << 'EOF' " + op + " carecue.gz.b64\n" + body + "\nEOF\n";
+      await navigator.clipboard.writeText(cmd);
+      statusEl.textContent = 'Copied Chunk ' + (idx + 1) + ' / 7 to clipboard.';
+    }
+
+    const wrap = document.getElementById('chunkButtons');
+    for (let i = 0; i < 7; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary';
+      btn.textContent = 'Copy Chunk ' + (i + 1) + ' / 7';
+      btn.onclick = () => copyChunk(i);
+      wrap.appendChild(btn);
+    }
+  </script>
+</body>
+</html>

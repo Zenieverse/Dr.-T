@@ -12,6 +12,8 @@
   - `TELEGRAM_BOT_TOKEN` configured with dedicated test bot (`@DrTCareCueBot` or your hackathon `@BotFather` bot).
   - `TELEGRAM_DEFAULT_CHAT_ID` configured if running `Send Test Message`.
   - `GEMINI_API_KEY` configured (or omit to verify deterministic fallback mode).
+  - Optional `CARECUE_AUTHORIZED_EMAILS` configured if restricting live bot operations to specific Google sign-in emails.
+- [ ] **Authenticated Live Wearer Session:** Click **Sign in with Google for Live Bot** in the console/wearable header to obtain a `wearer_verified` Firebase Bearer session (Guest Sandbox remains intentionally restricted to synthetic demo threads).
 - [ ] **QR Pairing:**
   1. Start server (`npm run dev` or production `npm start`) behind HTTPS URL `https://<host>/carecue-g2`.
   2. Generate developer QR code with `evenhub qr --url "https://<host>/carecue-g2"`.

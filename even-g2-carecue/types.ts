@@ -74,6 +74,18 @@ export interface CareCueG2ScreenState {
   lastError?: string | null;
 }
 
+export type CareCueAuthScope = 'unauthenticated' | 'guest_sandbox' | 'wearer_verified';
+
+export type CareCueConfirmationAction = 'reply_send' | 'test_send';
+
+export interface CareCueConfirmationChallenge {
+  token: string;
+  expiresAt: string;
+  ttlSeconds: number;
+  action: CareCueConfirmationAction;
+  messageId?: string;
+}
+
 export interface CareCueAuditEntry {
   id: string;
   timestamp: string;
@@ -83,6 +95,9 @@ export interface CareCueAuditEntry {
     | 'TELEGRAM_SESSION_TOGGLED'
     | 'MESSAGE_SIMULATED'
     | 'AI_SUMMARIZED'
+    | 'CONFIRMATION_CHALLENGE_MINTED'
+    | 'CONFIRMATION_TOKEN_REJECTED'
+    | 'AUTH_BLOCKED'
     | 'REPLY_BLOCKED_UNCONFIRMED'
     | 'REPLY_BLOCKED_DUPLICATE'
     | 'REPLY_CONFIRMED_AND_SENT'
@@ -118,4 +133,25 @@ export interface CareCueBotStatus {
   messageCount: number;
   auditCount: number;
   lastDeliveryVerification: CareCueDeliveryVerification | null;
+  authRequired?: boolean;
+  authenticated?: boolean;
+  authScope?: CareCueAuthScope;
+  actorHint?: string | null;
+  canUseLiveTelegram?: boolean;
+  confirmationChallengeRequired?: boolean;
+  rateLimitPolicy?: string;
+  allowedTestChatCount?: number;
+  demoTargetReady?: boolean;
+}
+
+export interface CareCueTestSuiteBaseline {
+  generatedAt: string;
+  checks: Array<{
+    id: string;
+    label: string;
+    command: string;
+    status: 'PASSED' | 'FAILED' | 'NOT TESTED' | 'BLOCKED';
+    countLabel: string;
+    note: string;
+  }>;
 }

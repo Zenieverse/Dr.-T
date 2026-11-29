@@ -6178,6 +6178,104 @@ registerCareBridgeRoutes(app, getGemini);
 // ============================================================================
 registerCareCueRoutes(app, getGemini);
 
+function resolveVerifiedCareCueDemoPatch() {
+  const candidates = [
+    path.join(process.cwd(), 'carecue-g2-demo-center.patch'),
+    path.join(process.cwd(), 'public', 'carecue-g2-demo-center.patch'),
+    path.join(
+      process.cwd(),
+      '.aistudio',
+      'artifacts',
+      'brain',
+      '2e1619d9-9932-4538-9b6c-26b489ebfec2',
+      'carecue-g2-demo-center.patch'
+    ),
+  ];
+
+  const patchPath = candidates.find((p) => fs.existsSync(p));
+  if (!patchPath) {
+    return null;
+  }
+
+  const buffer = fs.readFileSync(patchPath);
+  const text = buffer.toString('utf8');
+  const lines = text.split('\n');
+  const changedPaths: string[] = [];
+  let additions = 0;
+  let deletions = 0;
+  let inHunk = false;
+
+  for (const line of lines) {
+    if (line.startsWith('diff --git ')) {
+      inHunk = false;
+      const match = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
+      if (match) {
+        changedPaths.push(match[2]);
+      }
+    } else if (line.startsWith('@@ ')) {
+      inHunk = true;
+    } else if (inHunk) {
+      if (line.startsWith('+')) additions += 1;
+      else if (line.startsWith('-')) deletions += 1;
+    }
+  }
+
+  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+  const verifiedPatch =
+    buffer.length > 0 &&
+    text.startsWith('diff --git ') &&
+    changedPaths.length > 0 &&
+    changedPaths.every((p) => p.startsWith('even-g2-carecue/')) &&
+    !changedPaths.includes('even-g2-carecue/BUILD_VERIFICATION_HANDOFF.md');
+
+  return {
+    buffer,
+    metadata: {
+      filename: 'carecue-g2-demo-center.patch',
+      size_bytes: buffer.length,
+      sha256,
+      changed_files: changedPaths.length,
+      additions,
+      deletions,
+      base_commit: '1ebba621ecb66a5b694b46673d0c01aecaf3df46',
+      target_branch: 'feat/carecue-g2-demo-submission',
+      verified_patch: verifiedPatch,
+    },
+  };
+}
+
+app.get('/carecue-g2-demo-center.patch', (_req, res) => {
+  try {
+    const resolved = resolveVerifiedCareCueDemoPatch();
+    if (!resolved || !resolved.metadata.verified_patch) {
+      return res.status(404).json({ error: 'Verified CareCue G2 patch not found.' });
+    }
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', 'attachment; filename="carecue-g2-demo-center.patch"');
+    res.setHeader('Content-Length', String(resolved.buffer.length));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(resolved.buffer);
+  } catch {
+    return res.status(500).json({ error: 'Failed to read CareCue G2 patch.' });
+  }
+});
+
+app.get('/carecue-g2-demo-center.patch.json', (_req, res) => {
+  try {
+    const resolved = resolveVerifiedCareCueDemoPatch();
+    if (!resolved) {
+      return res.status(404).json({ error: 'Verified CareCue G2 patch not found.' });
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json(resolved.metadata);
+  } catch {
+    return res.status(500).json({ error: 'Failed to inspect CareCue G2 patch.' });
+  }
+});
+
 // Setup Vite or Static serving
 async function setupApp() {
   let startupDiagnostics: RedactedRuntimeDiagnostics;

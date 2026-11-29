@@ -83,6 +83,58 @@ function clampLine(text: string, maxLen: number): string {
   return `${clean.slice(0, Math.max(1, maxLen - 3))}...`;
 }
 
+function wrapLines(
+  text: string,
+  maxLineLen: number,
+  maxLines: number
+): { lines: string[]; truncatedChars: number } {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return { lines: [], truncatedChars: 0 };
+
+  const words = clean.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  let consumedLen = 0;
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    if (word.length > maxLineLen) {
+      if (current) {
+        lines.push(current);
+        consumedLen += current.length + 1;
+        current = '';
+        if (lines.length >= maxLines) break;
+      }
+      const chunk = word.slice(0, Math.max(1, maxLineLen - 3)) + '...';
+      lines.push(chunk);
+      consumedLen += word.length + 1;
+      if (lines.length >= maxLines) break;
+      continue;
+    }
+
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxLineLen) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      consumedLen += current.length + 1;
+      current = word;
+      if (lines.length >= maxLines) {
+        current = '';
+        break;
+      }
+    }
+  }
+
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+    consumedLen += current.length;
+  }
+
+  const remaining = Math.max(0, clean.length - Math.min(clean.length, consumedLen));
+  return { lines, truncatedChars: remaining };
+}
+
 function clampMenuLabel(text: string): string {
   const encoder = new TextEncoder();
   let out = '';
@@ -128,6 +180,7 @@ export function reduceCareCueGesture(
       screen: 'HOME',
       selectedDraftIndex: 0,
       stagedReplyText: '',
+      lastError: null,
       lastGesture: 'Temple long-press: returned to Home',
     };
   }
@@ -137,6 +190,7 @@ export function reduceCareCueGesture(
       ...state,
       screen: 'SETTINGS',
       settingsRowIndex: 0,
+      lastError: null,
       lastGesture: 'Glasses menu: opened Settings',
     };
   }
@@ -344,7 +398,8 @@ export function reduceCareCueGesture(
         return {
           ...state,
           screen: 'REPLY_DRAFT',
-          lastGesture: 'Temple tap: cancelled send',
+          lastError: null,
+          lastGesture: 'Temple tap: cancelled send (returned to Draft)',
         };
       }
       return {
@@ -483,21 +538,33 @@ export function buildG2HudFrame(
       footerHint = 'TEMPLE: HOME';
     } else {
       const timeStr = formatClock(activeMsg.receivedAt);
-      const wrapLen = state.displayPrefs.compactMode ? 48 : 44;
-      const textClean = activeMsg.rawText.replace(/\s+/g, ' ').trim();
+      const wrapLen = state.displayPrefs.compactMode ? 48 : 42;
+      const wrapped = wrapLines(activeMsg.rawText, wrapLen, 3);
+      const statusTag = activeMsg.status === 'REPLIED' ? 'SENT' : activeMsg.status;
       bodyLines = [
         clampLine(`${activeMsg.senderName} (${activeMsg.senderHandle}) · ${timeStr}`, 48),
-        clampLine(textClean.slice(0, wrapLen), 48),
-        textClean.length > wrapLen
-          ? clampLine(textClean.slice(wrapLen, wrapLen * 2), 48)
-          : `STATUS: ${activeMsg.status} (${activeMsg.source})`,
+        ...wrapped.lines,
+        wrapped.truncatedChars > 0
+          ? `[${statusTag}] (+${wrapped.truncatedChars} chars — tap R1 for AI summary)`
+          : `STATUS: ${statusTag} · ${activeMsg.source === 'telegram_bot_api' ? 'LIVE BOT' : 'DEMO'}`,
       ].filter(Boolean);
       footerHint = 'R1 UP/DOWN: MSG  |  TAP: AI SUMMARY  |  TEMPLE: HOME';
     }
   } else if (state.screen === 'AI_SUMMARY') {
     screenTitle = 'AI SUMMARY';
-    headerRight = activeMsg?.summary ? activeMsg.summary.urgency : 'UNSUMMARIZED';
-    if (!activeMsg) {
+    headerRight = state.lastError
+      ? 'FAILED'
+      : activeMsg?.summary
+        ? activeMsg.summary.urgency
+        : 'UNSUMMARIZED';
+    if (state.lastError) {
+      bodyLines = [
+        '[SUMMARY ERROR]',
+        ...wrapLines(state.lastError, 46, 2).lines,
+        'Press TEMPLE: BACK or retry from console.',
+      ];
+      footerHint = 'TEMPLE: BACK TO MESSAGE';
+    } else if (!activeMsg) {
       bodyLines = ['Select an incoming message first.'];
       footerHint = 'TEMPLE: INCOMING';
     } else if (activeMsg.summary) {
@@ -511,7 +578,7 @@ export function buildG2HudFrame(
       bodyLines = [
         clampLine(`FROM: ${activeMsg.senderName}`, 48),
         'No AI summary generated yet for this message.',
-        'Trigger Summarize from the control console.',
+        'Use AI Summarize Active to distill for G2.',
       ];
       footerHint = 'TEMPLE: MESSAGE';
     }
@@ -532,25 +599,46 @@ export function buildG2HudFrame(
     footerHint = 'UNCONFIRMED AI DRAFT · TAP: CONFIRM SCREEN';
   } else if (state.screen === 'CONFIRM_SEND') {
     screenTitle = 'CONFIRM SEND';
-    headerRight = activeMsg?.status === 'REPLIED' ? 'SENT LOCKED' : 'GATE ACTIVE';
-    const preview = clampLine(state.stagedReplyText || '(Empty reply)', 88);
+    headerRight = state.lastError
+      ? 'FAILED'
+      : activeMsg?.status === 'REPLIED'
+        ? 'SENT LOCKED'
+        : sessionPaused
+          ? 'PAUSED'
+          : 'PENDING CONFIRM';
+    const previewWrap = wrapLines(state.stagedReplyText || '(Empty reply)', 42, 2);
     if (!activeMsg) {
       bodyLines = ['No target message selected.'];
+    } else if (state.lastError) {
+      bodyLines = [
+        `TO: ${clampLine(activeMsg.senderName, 36)}`,
+        '[SEND FAILED — NOT DELIVERED]',
+        ...wrapLines(state.lastError, 46, 2).lines,
+      ];
+      footerHint = 'RETRY CONFIRMATION OR TEMPLE: CANCEL';
     } else if (activeMsg.status === 'REPLIED') {
       bodyLines = [
         `TO: ${clampLine(activeMsg.senderName, 36)}`,
         'ALREADY REPLIED — DUPLICATE SEND PREVENTED.',
         `SENT: ${clampLine(activeMsg.sentReply?.text || '', 42)}`,
       ];
+      footerHint = 'SENT LOCKED · TEMPLE: BACK';
+    } else if (sessionPaused) {
+      bodyLines = [
+        `TO: ${clampLine(activeMsg.senderName, 36)}`,
+        'TELEGRAM SESSION PAUSED — SEND BLOCKED.',
+        'Reconnect session in Settings before confirming.',
+      ];
+      footerHint = 'SESSION PAUSED · TEMPLE: CANCEL';
     } else {
       bodyLines = [
-        `TO: ${clampLine(activeMsg.senderName, 36)} (${activeMsg.senderHandle})`,
-        clampLine(`OUT: ${preview.slice(0, 44)}`, 48),
-        preview.length > 44 ? clampLine(`     ${preview.slice(44, 88)}`, 48) : '',
+        `TO: ${clampLine(activeMsg.senderName, 34)} (${activeMsg.senderHandle})`,
+        `OUT: ${previewWrap.lines[0] || ''}`,
+        previewWrap.lines[1] ? `     ${previewWrap.lines[1]}` : '',
         '[DELIBERATE CONFIRM]  OR  [TEMPLE: CANCEL]',
       ].filter(Boolean);
+      footerHint = 'EXPLICIT WEARER CONFIRMATION REQUIRED';
     }
-    footerHint = 'EXPLICIT WEARER CONFIRMATION REQUIRED';
   } else if (state.screen === 'SENT') {
     screenTitle = 'SENT';
     headerRight = 'DELIVERED';

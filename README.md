@@ -18,9 +18,9 @@
 [![Even Realities G2 Hackathon 2026](https://img.shields.io/badge/Even%20Realities%20G2%20Hackathon%202026-CareCue%20G2-10B981.svg)](even-g2-carecue/README.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> **Even Realities G2 Hackathon 2026 Submission (`feat/even-g2-carecue`) — Dr. T CareCue G2:**  
-> See [`even-g2-carecue/README.md`](even-g2-carecue/README.md) for the complete hackathon submission dossier, architecture diagram, setup guide, simulator & QR pairing instructions, 3-minute demo script, screenshot checklist, and test report.  
-> **Transparent Pre-Existing Code & Build-Period Disclosure:** Built by a **solo developer** (`Zenieverse`). All new CareCue G2 code, Even Hub SDK protocol handlers, Telegram Bot API backend routes, Gemini `gemini-4-hydrogen` summarizer/drafter, tests, and hackathon docs in `even-g2-carecue/` were created during **November 23–29, 2026**. All surrounding Dr. T modules (`src/`, `server.impl.ts`, CareBridge, HatBridge, etc.) are pre-existing platform code predating the hackathon and remain preserved on `main`.
+> **Even Realities G2 Hackathon 2026 Submission ([`feat/carecue-g2-demo-submission`](https://github.com/Zenieverse/Dr.-T/tree/feat/carecue-g2-demo-submission)) — Dr. T CareCue G2:**  
+> See [`even-g2-carecue/README.md`](even-g2-carecue/README.md) for the complete hackathon submission dossier, architecture diagram, setup guide, simulator & QR pairing instructions, Demo Center guide, and test report.  
+> **Transparent Pre-Existing Code & Build-Period Disclosure:** Built by a **solo developer** (`Zenieverse`). All new CareCue G2 code, Even Hub SDK protocol handlers, Telegram Bot API backend routes, Gemini `gemini-4-hydrogen` summarizer/drafter, Demo Center, tests, and hackathon docs in `even-g2-carecue/` were created during **November 23–29, 2026**. All surrounding Dr. T modules (`src/`, `server.impl.ts`, CareBridge, HatBridge, etc.) are pre-existing platform code predating the hackathon and remain preserved on `main`.
 
 > **Dr. T** is a multi-dimensional platform unifying clinical informatics, population health intelligence, Socratic health AI, contactless wellness sensing (**Presage Sense**), multi-role Atlassian context continuity (**HatBridge** + Forge/Jira/Confluence/Rovo), aerospace simulation engineering (**BuildArena S02**), grassroots economic empowerment (**MicroBiz** & **StreetVendorsMap**), personal role architecture (**Three Hats**), AI event architecture (**Gather & Glow**), interactive spatial music (**Living Sound Garden**), and permission-governed memory intelligence (**Lantern Keeper**).
 
@@ -35,7 +35,10 @@
 * **BuildArena S02 Mission Control Deep Link**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#buildarena](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#buildarena)
 * **Presage Sense Live Route**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#healthalert-presage](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#healthalert-presage)
 * **Presage Sense Standalone Deep Link**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#presagesense](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#presagesense)
+* **CareCue G2 Console & Demo Center (Even Realities Hackathon 2026)**: [https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=carecue-g2](https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=carecue-g2) (Standalone wearable entry: `/carecue-g2`)
 * **GitHub Repository**: [https://github.com/Zenieverse/Dr.-T](https://github.com/Zenieverse/Dr.-T)
+* **CareCue G2 Demo Submission Branch**: [https://github.com/Zenieverse/Dr.-T/tree/feat/carecue-g2-demo-submission](https://github.com/Zenieverse/Dr.-T/tree/feat/carecue-g2-demo-submission)
+* **CareCue G2 Dossier & Docs**: [`even-g2-carecue/README.md`](even-g2-carecue/README.md) · [`even-g2-carecue/docs/DORAHACKS_SUBMISSION.md`](even-g2-carecue/docs/DORAHACKS_SUBMISSION.md)
 * **HatBridge Codegeist 2026 Dossier**: [`docs/HATBRIDGE_CODEGEIST_SUBMISSION.md`](docs/HATBRIDGE_CODEGEIST_SUBMISSION.md)
 * **CareBridge Codegeist 2026 Dossier**: [`docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md`](docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md)
 * **BuildArena S02 Dossier**: [`docs/BUILDARENA_S02_MISSION_CONTROL.md`](docs/BUILDARENA_S02_MISSION_CONTROL.md)
@@ -59,6 +62,7 @@ Dr. T connects clinical medicine, grassroots livelihoods, life balance, and veri
 │  • Health Alert 🔔│  • Bookkeeping    │  • StreetVendorsMap 🥢          │
 │  • 360° Copilot   │  • OCR Scanner    │  • Pianist & Living Sound Garden│
 │  • Alexa+ MCP     │  • Gemini AI Hub  │  • BuildArena S02 & Hedera HCS  │
+│                   │                   │  • CareCue G2 (Even Realities)  │
 └───────────────────┴───────────────────┴─────────────────────────────────┘
 ```
 
@@ -126,6 +130,36 @@ Navigation Tab: `CareBridge` (`carebridge`) | Deep Links: `?tab=carebridge` & `#
 * **CareBridge Atlassian Forge Companion (`apps/carebridge-forge/`, `nodejs22.x`)**:
   * **Jira Service Management & Jira**: `jiraServiceManagement:portalRequestDetailPanel` (with `unlicensedAccess`), `jira:issuePanel`, and `jira:globalPage`, plus official `/rest/servicedeskapi/*` REST integration (`read:servicedesk-request`, `write:servicedesk-request`) with PHI minimization and explicit confirmation gates.
   * **Confluence & Rovo (`carebridge-navigator`)**: `confluence:globalPage`, `confluence:contentAction`, and `rovo:agent` backed by 4 dedicated action handlers (`summarize-care-context`, `retrieve-care-knowledge`, `summarize-followup-tasks`, `prepare-care-handoff`) labeled explicitly as unverified until human review.
+
+### 2d. 👓 Dr. T CareCue G2 — Telegram, Without Looking Down
+Navigation Tab: `CareCue G2` (`carecue-g2`) | Deep Links: `/?tab=carecue-g2` & `#carecue-g2` | Standalone Even Hub Wearable Route: `/carecue-g2` (`?wearable=1`) | Source: [`even-g2-carecue/`](even-g2-carecue/) | Branch: [`feat/carecue-g2-demo-submission`](https://github.com/Zenieverse/Dr.-T/tree/feat/carecue-g2-demo-submission)
+
+*Tagline: **Understand Telegram at a glance. Reply with intention. Stay in control.***
+
+* **Even Realities G2 Experience (`576 × 288` 4-Bit Monochrome)**: Built on [`@evenrealities/even_hub_sdk@0.0.16`](even-g2-carecue/app.json) (`CreateStartUpPageContainer`, `RebuildPageContainer`, `TextContainerUpgrade`, `onEvenHubEvent`, `onDeviceStatusChanged`, `onLaunchSource`) with Even R1 ring and temple input navigation. Strictly scoped to visual HUD rendering and gesture controls—no microphone, camera, speaker, or voice-input hardware is assumed or invented.
+* **Seven-Screen Interaction Flow ([`g2Protocol.ts`](even-g2-carecue/g2Protocol.ts))**:
+  1. `HOME` — Connection status (`TG LIVE` / `TG PAUSED` / `TG DEMO`), open unread count, latest thread preview, and quick menu.
+  2. `INCOMING_MESSAGE` — R1-scrollable Telegram queue with sender, timestamp, word-wrapped lines, and `(+N chars)` overflow hint.
+  3. `AI_SUMMARY` — Concise `<= 44`-char glance headline, max 3 short bullets, urgency level (`LOW`/`MEDIUM`/`HIGH`), and recommended ask (or explicit `FAILED` recovery state).
+  4. `REPLY_DRAFT` — Three R1-selectable reply drafts (`Direct`, `Warm`, `Defer`), always labeled `DRAFT · UNCONFIRMED`.
+  5. `CONFIRM_SEND` — Mandatory wearer review gate before any send; Back/Temple cancels cleanly without dispatching.
+  6. `SENT` — Delivery confirmation showing recipient and live Telegram `message_id` (or local receipt in Guest Sandbox mode).
+  7. `SETTINGS` — Live SDK optical brightness (`1/4`–`4/4`), compact typography toggle, and Telegram session pause/reconnect kill switch.
+* **Telegram Integration & AI Assistance ([`server.ts`](even-g2-carecue/server.ts), [`telegramClient.ts`](even-g2-carecue/telegramClient.ts), [`aiService.ts`](even-g2-carecue/aiService.ts))**:
+  * Communicates server-side with `https://api.telegram.org` (`getMe`, `getUpdates`, `sendMessage`) via `@DrTCareCueBot`, scoped strictly to direct `/start` chats with the bot or group chats where an admin added the bot—never arbitrary private user-to-user DMs.
+  * Server-side `@google/genai` (`gemini-4-hydrogen`) formats concise summaries and reply drafts, degrading cleanly to deterministic formatting (`modelProvider: "deterministic_fallback"`) when `GEMINI_API_KEY` is unset.
+* **Wearer-Controlled Confirmation & Safety Protections**:
+  * **Single-Use Challenge Gate**: Outbound dispatches mint and atomically consume a `120s` HMAC challenge (`cck1.*`) bound to session, thread ID, action, and reply SHA-256—blocking unconfirmed, modified, expired, cross-actor, or replayed requests (`403` / `409`).
+  * **Duplicate & Kill-Switch Guards**: Answered threads persist `status: 'REPLIED'` (`409 DUPLICATE_SEND_PREVENTED` on repeat attempts); disconnecting in `SETTINGS` pauses live bot polling and sends (`409 SESSION_PAUSED`).
+  * **Credential & Privacy Hygiene**: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_DEFAULT_CHAT_ID`, `GEMINI_API_KEY`, and `CARECUE_CONFIRM_SECRET` remain server-only with `bot[REDACTED]` log scrubbing, same-origin CSRF checks, sliding-window rate limits, and privacy-safe audit entries.
+* **CareCue G2 Demo Center, Onboarding Guide & Submission Workflow**:
+  * **Demo Center ([`CareCueDemoCenter.tsx`](even-g2-carecue/CareCueDemoCenter.tsx))**: Executes a guided 17-step end-to-end flow (pausing at Step 12 `CONFIRM_SEND` for explicit wearer confirmation), produces a 17-item Verification Report, and supports **Demo Recording Mode** with a synchronized `0:00–2:15` voiceover teleprompter.
+  * **Onboarding Guide ([`CareCueOnboardingGuide.tsx`](even-g2-carecue/CareCueOnboardingGuide.tsx))**: 7-screen step-by-step Telegram connection and verification flow (`CONNECT TELEGRAM`, `VERIFY BOT`, `TEST CONNECTION`) with zero browser secret storage.
+  * **Submission Workflow ([`CareCueDemoSubmission.tsx`](even-g2-carecue/CareCueDemoSubmission.tsx))**: `GENERATE FINAL SUBMISSION` drawer offering 18 editable DoraHacks fields with per-field Copy and `COPY ALL`.
+  * **Safe Simulated Demo vs. Live Telegram Connection**: `RUN SAFE SIMULATED DEMO` runs immediately in an isolated signed Guest Sandbox (`gdemo.*`) using synthetic fixtures ([`syntheticData.ts`](even-g2-carecue/syntheticData.ts)); `RUN FULL LIVE DEMO` requires verified Google Sign-In (`wearer_verified` + optional `CARECUE_AUTHORIZED_EMAILS`) and targets only the allowlisted test chat (`403 CHAT_NOT_ALLOWLISTED` otherwise).
+* **Documentation & Verification Honesty**:
+  * **Docs**: [`even-g2-carecue/README.md`](even-g2-carecue/README.md) · [`ARCHITECTURE.md`](even-g2-carecue/docs/ARCHITECTURE.md) · [`INSTALLATION.md`](even-g2-carecue/docs/INSTALLATION.md) · [`ENVIRONMENT.md`](even-g2-carecue/docs/ENVIRONMENT.md) · [`SIMULATOR_AND_PAIRING.md`](even-g2-carecue/docs/SIMULATOR_AND_PAIRING.md) · [`PHYSICAL_DEVICE_TEST_CHECKLIST.md`](even-g2-carecue/docs/PHYSICAL_DEVICE_TEST_CHECKLIST.md) · [`TEST_REPORT.md`](even-g2-carecue/docs/TEST_REPORT.md) · [`DORAHACKS_SUBMISSION.md`](even-g2-carecue/docs/DORAHACKS_SUBMISSION.md) · [`DEMO_SCRIPT_3MIN.md`](even-g2-carecue/docs/DEMO_SCRIPT_3MIN.md) · [`JUDGING_CHECKLIST.md`](even-g2-carecue/docs/JUDGING_CHECKLIST.md)
+  * **Simulator vs. Hardware Status**: Automated SDK/security tests (`npm run test:carecue` — **14 / 14**), the built-in `576 × 288` optical browser simulator, and local Express endpoints (`/carecue-g2`, `/?tab=carecue-g2`, `/api/carecue/*`) are verified. **Physical Even Realities G2 / R1 hardware pairing and live physical-device delivery are NOT TESTED** in the cloud sandbox and must be executed on paired hardware via [`PHYSICAL_DEVICE_TEST_CHECKLIST.md`](even-g2-carecue/docs/PHYSICAL_DEVICE_TEST_CHECKLIST.md).
 
 
 ### 3. 🌟 Gather & Glow — AI-Powered Event Planning Assistant (Final Production Release)
@@ -309,6 +343,7 @@ Recent verification runs executed in this workspace:
 
 | Check / Suite | Command | Result | Status |
 | :--- | :--- | :---: | :---: |
+| **CareCue G2 SDK & Security Suite** | `npm run test:carecue` | **14 / 14 assertions** *(Simulator & Backend; Physical G2 NOT TESTED)* | ✅ **PASS** |
 | **HatBridge Web & Bridge Suite** | `npm run test:hatbridge` | **12 / 12 assertions** | ✅ **PASS** |
 | **Forge Manifest Validation** | `node apps/hatbridge-forge/scripts/validate-manifest.mjs` | **5 fns · 4 Rovo actions · 6 scopes** | ✅ **PASS** |
 | **Forge Backend & UI Typecheck** | `npx tsc --noEmit -p apps/hatbridge-forge/tsconfig.json` (+ UI `--strict`) | **0 Errors** | ✅ **PASS** |
@@ -356,6 +391,7 @@ npm run dev                     # Start full-stack Express server with Vite midd
 npm run build:dev               # Development Vite + esbuild server bundle
 npm run build                   # Production Vite + esbuild bundle (requires VITE_RUNTIME_ENV=production & Firebase config)
 npm run lint                    # Type check with tsc --noEmit
+npm run test:carecue            # Run Dr. T CareCue G2 7-screen SDK & security suite
 npm run test:hatbridge          # Run Dr. T HatBridge continuity & provenance tests
 npm run test:population-health  # Run Population Health verification suite
 npm run test:soundgarden:release# Verify Living Sound Garden WebXR release bundle
@@ -380,6 +416,17 @@ npm run test:chatquest          # Run ChatQuest Live unit & integration tests
 │       ├── src/                               # Forge resolvers, Rovo actions & ACL storage
 │       ├── ui/src/                            # Custom UI using @forge/bridge
 │       └── scripts/validate-manifest.mjs      # Local Forge manifest integrity verifier
+├── even-g2-carecue/                           # Dr. T CareCue G2 (Even Realities G2 + Telegram + Demo Center)
+│   ├── CareCueG2Module.tsx                    # 7-screen G2 optical simulator & Even Hub WebView client
+│   ├── CareCueDemoCenter.tsx                  # 17-step Demo Center, Recording Mode & Test Report
+│   ├── CareCueOnboardingGuide.tsx             # 7-screen guided Telegram connection & verification flow
+│   ├── CareCueDemoSubmission.tsx              # 18-field DoraHacks submission builder & teleprompter copy
+│   ├── g2Protocol.ts                          # 576×288 word-wrapped state machine & Even Hub SDK bridge
+│   ├── server.ts                              # Express /api/carecue/* RBAC & cck1.* single-use challenge gate
+│   ├── telegramClient.ts                      # Server-side Telegram Bot API client (bot[REDACTED] scrubbing)
+│   ├── aiService.ts                           # gemini-4-hydrogen glance summary & reply draft formatter
+│   ├── tests/carecue.test.ts                  # 14-test CareCue G2 SDK, auth, challenge & guard suite
+│   └── docs/                                  # Architecture, setup, pairing, hardware checklist & submission docs
 ├── docs/                                      # Competition dossiers, setup & privacy specs
 │   ├── HATBRIDGE_CODEGEIST_SUBMISSION.md      # Codegeist 2026 Devpost submission draft
 │   ├── HATBRIDGE_FORGE_SETUP.md               # Forge CLI deployment & env setup guide

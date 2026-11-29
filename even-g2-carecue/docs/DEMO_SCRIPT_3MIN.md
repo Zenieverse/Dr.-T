@@ -1,28 +1,18 @@
-# 3-Minute Demo Script — Dr. T CareCue G2
+# 3-Minute Competition Demo Storyboard — Dr. T CareCue G2
 
-**Pitch:** *Telegram, without looking down.* Safe, glanceable Telegram triage on Even Realities G2 smart glasses with server-side AI summaries, AI reply drafts, and mandatory wearer confirmation before send.
+**Title:** *Dr. T CareCue G2 — Telegram, Without Looking Down*  
+**Format:** `1920 × 1080` screen recording (optional iPad/phone PiP showing Telegram app) · **Target Runtime:** `2:55 – 3:00`
+
+> Note for recording: Live Telegram bot actions (`Verify Bot`, `Poll Telegram Bot`, `Send Test Message`) require clicking **Sign in with Google for Live Bot** in the Verification panel first. For offline/quick rehearsal without live Telegram, use **Guest Sandbox** + **Simulate Incoming** and state transparently that Guest Sandbox mode is active.
 
 ---
 
-### `0:00 – 0:30` | The Problem & CareCue Concept
-- **Visual:** Show `http://localhost:3000/?tab=carecue-g2` showing the live `576 × 288` monochrome G2 optical HUD on **`01. Home`**.
-- **Narration:** "Checking urgent Telegram chats during clinical shifts, transit, or hands-busy work forces people to pull out their phone and break focus. **Dr. T CareCue G2** brings calm, monochrome `576 × 288` Telegram triage directly into Even Realities G2 glasses — controlled by R1 ring swipes and temple taps, with zero auto-sending."
-
-### `0:30 – 1:15` | Live Telegram Bot Verification & Real Incoming Message
-- **Action 1:** Show the **Telegram Bot Backend & Delivery Verification** panel — point out that `TELEGRAM_BOT_TOKEN` is stored exclusively on the backend (`Configured on server`, masked chat ID `***1396`, `@DrTCareCueBot`). Click **Verify Bot (getMe)** to confirm live authentication.
-- **Action 2:** Send a live message from Telegram on your phone to `@DrTCareCueBot`, then click **Poll Telegram Bot**.
-- **Visual:** The new message lands at the top of the queue and opens on **`02. Incoming`** in the `576 × 288` waveguide HUD.
-
-### `1:15 – 2:00` | AI Summary & Reply Drafts via `gemini-4-hydrogen`
-- **Action:** Click **Summarize for G2** (or tap **R1 Tap / Select** into **`03. AI Summary`**).
-- **Visual:** Point out the 4-bit green HUD rendering only high-signal info: a <=42-char `glanceHeadline`, 2–3 short bullets, and urgency tag.
-- **Action:** Tap **R1 Tap / Select** to advance to **`04. Reply Draft`**, then swipe **`R1 Swipe Down`** / **`R1 Swipe Up`** (or arrow keys) to cycle `Direct`, `Warm`, and `Defer` drafts — all labeled `DRAFT · UNCONFIRMED`.
-
-### `2:00 – 2:40` | Mandatory Wearer Confirmation Gate & Duplicate Lock
-- **Action:** Tap **R1 Tap / Select** to stage the chosen reply onto **`05. Confirm Gate`**.
-- **Narration:** "Even Hub AI drafts never leave the server silently. Calling `/api/carecue/telegram/send` without explicit `wearerConfirmed: true` fails with `403 CONFIRMATION_REQUIRED` and writes a safety audit entry."
-- **Action:** Click **Confirm & Send Telegram Reply**. Show the message deliver live on the Telegram phone chat, watch the HUD flip to **`06. Sent`** with the returned Telegram `message_id`, and highlight the **Sent — Duplicate Locked** guard blocking accidental double-sends (`409 DUPLICATE_SEND_PREVENTED`).
-
-### `2:40 – 3:00` | Settings, Privacy Boundary & Wrap-Up
-- **Action:** Click **`07. Settings`** (or **Hold Home** -> **Settings**), cycle optical brightness `4/4 -> 1/4`, toggle compact typography, and demonstrate **Disconnect Session** (`409 SESSION_PAUSED` safety pause).
-- **Close:** "Dr. T CareCue G2 uses verified `@evenrealities/even_hub_sdk@0.0.16` containers, server-only Telegram Bot credentials, and deliberate human confirmation — Telegram without looking down."
+| Timestamp | Screen / Action | Spoken Narration | On-Screen Text / Visual Callout | Capture Target |
+| :--- | :--- | :--- | :--- | :--- |
+| **`0:00 – 0:25`** | **`01. HOME`** on `/?tab=carecue-g2` (full console overview) | "When your hands are busy—between shifts, commuting, or coordinating logistics—checking multi-paragraph Telegram threads on a phone breaks focus. **Dr. T CareCue G2** brings calm, glanceable Telegram triage directly onto Even Realities G2 smart glasses, using official `@evenrealities/even_hub_sdk` `576 × 288` monochrome optics and mandatory wearer confirmation before anything sends." | **Telegram, Without Looking Down** · `576 × 288 Monochrome` · `SIMULATOR MODE` | Full browser console showing Top Header + Green Waveguide `01. HOME` |
+| **`0:25 – 0:55`** | Telegram Backend Panel -> Click **Sign in with Google for Live Bot** (already signed in for recording), click **Verify Bot (getMe)** -> Send Telegram message to `@DrTCareCueBot` -> Click **Poll Telegram Bot** | "CareCue connects to our dedicated `@DrTCareCueBot` exclusively on the backend—zero Telegram tokens ever touch the client bundle, and unauthenticated visitors run in an isolated Guest Sandbox. With verified wearer sign-in active, let's verify `@DrTCareCueBot` via `getMe` and poll an incoming message sent from my phone." | `Verified Wearer` · `Bot Token: Configured on server` · `@DrTCareCueBot (ID 9159192015)` · `TG LIVE` | Verification status bar + Phone Telegram chat -> **`02. INCOMING`** landing in G2 HUD |
+| **`0:55 – 1:25`** | R1 Deck -> Click **R1 Swipe Down** / **Up**, then **R1 Tap / Select** (or **Summarize for G2**) into **`03. AI SUMMARY`** | "On the glasses, I cycle threads with the Even R1 ring and tap once to distill noisy prose with server-side `gemini-4-hydrogen`. Even on a 4-bit green waveguide, word-aware wrapping gives me just a short headline, three bullets, urgency, and one recommended ask—with deterministic offline fallback built in." | **`03. AI SUMMARY`** · `URGENCY: HIGH/MEDIUM` · `Unverified AI drafts` | R1 button controls + G2 HUD transitioning `INCOMING` -> `AI SUMMARY` |
+| **`1:25 – 1:55`** | Tap **R1 Tap / Select** into **`04. REPLY DRAFT`** -> Swipe **R1 Down** to pick **`[WARM]`** or **`[DIRECT]`** -> Show optional edit box in console | "Tap again to review three ultra-short AI reply drafts—Direct, Warm, and Defer. Every candidate is explicitly labeled `DRAFT · UNCONFIRMED`. Nothing leaves the device automatically." | **`04. REPLY DRAFT · UNCONFIRMED`** · `Option 1–3` | G2 `ListContainer` highlight moving + Right-panel draft cards |
+| **`1:55 – 2:25`** | Tap **R1 Tap / Select** onto **`05. CONFIRM SEND`** -> Point out single-use challenge badge + Left-temple cancel -> Click **Confirm & Send Telegram Reply** -> **`06. SENT`** | "Staging confirmation mints a short-lived, single-use cryptographic challenge tied to this session, thread, and exact reply hash—plain `wearerConfirmed: true` spoofing or replay gets rejected with `403`/`409`. Left temple cancels safely. When I deliberately confirm, Telegram delivers the reply live with a verified `message_id`, and `06. SENT` locks the thread against duplicate sends." | **`PENDING CONFIRM`** -> **`06. SENT`** · `TELEGRAM MSG ID: #...` · `Sent — Duplicate Locked` | Split view: `05/06` G2 HUD + Telegram phone receiving reply + Audit Log row |
+| **`2:25 – 2:45`** | Jump to **`07. SETTINGS`** -> Click Brightness Cycle (`4/4 -> 1/4`) -> Compact Toggle -> **Disconnect Session** (`TG PAUSED`) | "In Settings, one tap adjusts waveguide brightness via `TextContainerUpgrade`, toggles compact typography, or hits our emergency **Disconnect Session** kill switch—immediately blocking all bot polls and sends with `409 SESSION_PAUSED`." | **`07. SETTINGS`** · `B:1/4` · `TG PAUSED` | G2 HUD dimming + Status bar switching `Active` -> `Paused` |
+| **`2:45 – 3:00`** | Switch tab/window to standalone `/carecue-g2` route + close on Event Audit Log | "Built on verified Even Hub SDK `0.0.16` containers, strict server RBAC, and privacy-safe audit logs that never store raw message bodies or tokens. **Dr. T CareCue G2**—Telegram, without looking down." | **`/carecue-g2` Standalone Entry** · `Event & Safety Audit Log` | Standalone dark `/carecue-g2` view + closing repo/track card |

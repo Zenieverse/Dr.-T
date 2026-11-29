@@ -7,25 +7,35 @@ import {
   CornerDownLeft,
   Glasses,
   Lock,
+  LogIn,
   Power,
   RefreshCw,
   RotateCcw,
   Send,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Sun,
   Undo2,
+  WifiOff,
 } from 'lucide-react';
 import {
   CareCueAuditEntry,
   CareCueBotStatus,
+  CareCueConfirmationAction,
+  CareCueConfirmationChallenge,
   CareCueG2ScreenState,
   CareCueHardwareGesture,
   CareCueMessageItem,
   CareCueScreenId,
 } from './types';
+import {
+  getFirebaseIdToken,
+  signInWithGoogle,
+  subscribeAuthState,
+} from '../src/services/firebase';
 import {
   EvenBridgeConnectionProbe,
   G2_DISPLAY_HEIGHT,
@@ -39,6 +49,7 @@ import {
   subscribeEvenHubLifecycle,
   upgradeTextBrightnessOnBridge,
 } from './g2Protocol';
+import { CareCueDemoCenter } from './CareCueDemoCenter';
 
 const SCREEN_STEP_LABELS: Array<{ id: CareCueScreenId; label: string }> = [
   { id: 'HOME', label: '01. Home' },
@@ -98,6 +109,9 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
 
   const [showSimulatorForm, setShowSimulatorForm] = useState(false);
   const [simSender, setSimSender] = useState('Samir Patel');
@@ -109,10 +123,15 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
   const [customReplyDraft, setCustomReplyDraft] = useState('');
   const [showSdkJson, setShowSdkJson] = useState(false);
   const [confirmTestSend, setConfirmTestSend] = useState(false);
+  const [pendingChallenge, setPendingChallenge] = useState<
+    (CareCueConfirmationChallenge & { replyText: string; scope: string }) | null
+  >(null);
+  const [recordingMode, setRecordingMode] = useState(false);
 
   const messagesRef = useRef<CareCueMessageItem[]>(messages);
   const statusRef = useRef<CareCueBotStatus | null>(status);
   const customDraftRef = useRef<string>(customReplyDraft);
+  const bearerTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -126,14 +145,87 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     customDraftRef.current = customReplyDraft;
   }, [customReplyDraft]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const ensureCareCueAuthToken = useCallback(async (forceRefresh = false): Promise<string> => {
+    const firebaseToken = await getFirebaseIdToken();
+    if (firebaseToken) {
+      bearerTokenRef.current = firebaseToken;
+      return firebaseToken;
+    }
+
+    if (!forceRefresh && bearerTokenRef.current && bearerTokenRef.current.startsWith('gdemo.')) {
+      return bearerTokenRef.current;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      const guestRes = await fetch('/api/carecue/auth/guest', {
+        method: 'POST',
+        signal: controller.signal,
+      });
+      if (!guestRes.ok) {
+        throw new Error('Could not initialize CareCue sandbox session.');
+      }
+      const guestData = (await guestRes.json()) as { token?: string };
+      if (!guestData.token) {
+        throw new Error('Server did not return a CareCue session token.');
+      }
+      bearerTokenRef.current = guestData.token;
+      return guestData.token;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }, []);
+
+  const carecueFetch = useCallback(
+    async (url: string, init: RequestInit = {}, timeoutMs = 10_000): Promise<Response> => {
+      const runAttempt = async (forceRefresh: boolean) => {
+        const token = await ensureCareCueAuthToken(forceRefresh);
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const headers = new Headers(init.headers || undefined);
+          headers.set('Authorization', `Bearer ${token}`);
+          return await fetch(url, {
+            ...init,
+            headers,
+            signal: controller.signal,
+          });
+        } finally {
+          window.clearTimeout(timer);
+        }
+      };
+
+      const firstRes = await runAttempt(false);
+      if (firstRes.status === 401) {
+        bearerTokenRef.current = null;
+        return runAttempt(true);
+      }
+      return firstRes;
+    },
+    [ensureCareCueAuthToken]
+  );
+
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     setErrorBanner(null);
     try {
       const [statusRes, msgRes, auditRes] = await Promise.all([
-        fetch('/api/carecue/status'),
-        fetch('/api/carecue/messages'),
-        fetch('/api/carecue/audit'),
+        carecueFetch('/api/carecue/status'),
+        carecueFetch('/api/carecue/messages'),
+        carecueFetch('/api/carecue/audit'),
       ]);
       if (!statusRes.ok || !msgRes.ok || !auditRes.ok) {
         throw new Error('Failed to load CareCue G2 workspace state from server.');
@@ -146,14 +238,29 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
       setMessages(msgData.messages || []);
       setAuditEntries(auditData.entries || []);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Could not load CareCue workspace.');
+      const msg =
+        err instanceof Error && err.name === 'AbortError'
+          ? 'CareCue request timed out. Check connection and retry.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not load CareCue workspace.';
+      setErrorBanner(msg);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [carecueFetch]);
 
   useEffect(() => {
     void loadWorkspace();
+  }, [loadWorkspace]);
+
+  useEffect(() => {
+    const unsub = subscribeAuthState(() => {
+      bearerTokenRef.current = null;
+      setPendingChallenge(null);
+      void loadWorkspace();
+    });
+    return () => unsub();
   }, [loadWorkspace]);
 
   const activeMessage = useMemo(() => {
@@ -170,8 +277,76 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     }
   }, [activeMessage, hudState.selectedDraftIndex, hudState.stagedReplyText]);
 
+  const requestConfirmationChallenge = useCallback(
+    async (
+      action: CareCueConfirmationAction,
+      messageId: string | undefined,
+      replyText: string
+    ): Promise<CareCueConfirmationChallenge> => {
+      const res = await carecueFetch('/api/carecue/confirm/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, messageId, replyText }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.token) {
+        throw new Error(data.error || 'Could not issue wearer confirmation challenge.');
+      }
+      return data as CareCueConfirmationChallenge;
+    },
+    [carecueFetch]
+  );
+
+  // Mint single-use confirmation challenge whenever entering CONFIRM_SEND with valid staged reply
+  useEffect(() => {
+    if (hudState.screen !== 'CONFIRM_SEND' || !activeMessage || activeMessage.status === 'REPLIED') {
+      return;
+    }
+    const candidateText = (customReplyDraft || hudState.stagedReplyText).trim();
+    if (!candidateText) return;
+    if (activeMessage.source === 'telegram_bot_api' && !status?.canUseLiveTelegram) return;
+
+    const currentScope = status?.authScope || 'guest_sandbox';
+    const isAlreadyFresh =
+      pendingChallenge &&
+      pendingChallenge.action === 'reply_send' &&
+      pendingChallenge.messageId === activeMessage.id &&
+      pendingChallenge.replyText === candidateText &&
+      pendingChallenge.scope === currentScope &&
+      new Date(pendingChallenge.expiresAt).getTime() > Date.now() + 5_000;
+
+    if (isAlreadyFresh) return;
+
+    let cancelled = false;
+    void requestConfirmationChallenge('reply_send', activeMessage.id, candidateText)
+      .then((challenge) => {
+        if (cancelled) return;
+        setPendingChallenge({ ...challenge, replyText: candidateText, scope: currentScope });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPendingChallenge(null);
+        const msg = err instanceof Error ? err.message : 'Confirmation challenge blocked.';
+        setHudState((prev) => ({ ...prev, lastError: msg }));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    hudState.screen,
+    hudState.stagedReplyText,
+    customReplyDraft,
+    activeMessage,
+    status?.authScope,
+    status?.canUseLiveTelegram,
+    pendingChallenge,
+    requestConfirmationChallenge,
+  ]);
+
   const botConnected = Boolean(status?.telegramConfigured && !status?.sessionPaused);
   const sessionPaused = Boolean(status?.sessionPaused);
+  const canUseLiveTelegram = Boolean(status?.canUseLiveTelegram);
 
   const g2Frame = useMemo(
     () => buildG2HudFrame(hudState, messages, botConnected, sessionPaused),
@@ -181,13 +356,14 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
   const handleGesture = useCallback(
     (gesture: CareCueHardwareGesture) => {
       setErrorBanner(null);
-      setHudState((prev) =>
-        reduceCareCueGesture(prev, gesture, messages, {
+      setHudState((prev) => ({
+        ...reduceCareCueGesture(prev, gesture, messages, {
           telegramConnected: Boolean(status?.telegramConfigured),
           sessionPaused: Boolean(status?.sessionPaused),
           customStagedText: customReplyDraft,
-        })
-      );
+        }),
+        lastError: null,
+      }));
     },
     [messages, customReplyDraft, status?.telegramConfigured, status?.sessionPaused]
   );
@@ -200,6 +376,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
         return {
           ...prev,
           screen: target,
+          lastError: null,
           stagedReplyText:
             target === 'REPLY_DRAFT' || target === 'CONFIRM_SEND'
               ? prev.stagedReplyText || customReplyDraft || firstDraft
@@ -344,12 +521,33 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleGesture]);
 
+  const handleSignInForLiveTelegram = async () => {
+    setBusyAction('signin');
+    setErrorBanner(null);
+    setNoticeBanner(null);
+    try {
+      const user = await signInWithGoogle();
+      if (!user) {
+        setErrorBanner('Google sign-in was cancelled or did not return an account.');
+        return;
+      }
+      bearerTokenRef.current = null;
+      setPendingChallenge(null);
+      await loadWorkspace();
+      setNoticeBanner(`Signed in as ${user.email || user.displayName || 'Verified Wearer'}.`);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Google sign-in failed.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleToggleTelegramSession = async (nextPaused: boolean) => {
     setBusyAction('session');
     setErrorBanner(null);
     setNoticeBanner(null);
     try {
-      const res = await fetch('/api/carecue/telegram/session', {
+      const res = await carecueFetch('/api/carecue/telegram/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paused: nextPaused }),
@@ -364,7 +562,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
           ? 'Telegram session paused/disconnected in CareCue Settings. Polling and outbound sends are blocked until reconnected.'
           : 'Telegram session reconnected.'
       );
-      const auditRes = await fetch('/api/carecue/audit');
+      const auditRes = await carecueFetch('/api/carecue/audit');
       if (auditRes.ok) {
         const auditData = (await auditRes.json()) as { entries: CareCueAuditEntry[] };
         setAuditEntries(auditData.entries || []);
@@ -380,8 +578,9 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     setBusyAction(`summarize:${messageId}`);
     setErrorBanner(null);
     setNoticeBanner(null);
+    setHudState((prev) => ({ ...prev, lastError: null }));
     try {
-      const res = await fetch('/api/carecue/ai/summarize', {
+      const res = await carecueFetch('/api/carecue/ai/summarize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messageId }),
@@ -394,17 +593,19 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
       setMessages((prev) => prev.map((m) => (m.id === messageId ? data.message : m)));
       const firstDraft = data.summary?.drafts?.[0]?.text || '';
       setCustomReplyDraft(firstDraft);
+      setPendingChallenge(null);
       if (advanceToSummary) {
         setHudState((prev) => ({
           ...prev,
           screen: 'AI_SUMMARY',
           selectedDraftIndex: 0,
           stagedReplyText: firstDraft,
+          lastError: null,
           lastGesture: `AI glance summary ready (${data.summary?.modelProvider})`,
         }));
       }
 
-      const auditRes = await fetch('/api/carecue/audit');
+      const auditRes = await carecueFetch('/api/carecue/audit');
       if (auditRes.ok) {
         const auditData = (await auditRes.json()) as { entries: CareCueAuditEntry[] };
         setAuditEntries(auditData.entries || []);
@@ -416,7 +617,9 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
         setNoticeBanner('Gemini 4 Hydrogen summary and 3 reply drafts staged for G2 review.');
       }
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Summarization failed.');
+      const msg = err instanceof Error ? err.message : 'Summarization failed.';
+      setErrorBanner(msg);
+      setHudState((prev) => ({ ...prev, lastError: msg }));
     } finally {
       setBusyAction(null);
     }
@@ -427,7 +630,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     setErrorBanner(null);
     setNoticeBanner(null);
     try {
-      const res = await fetch('/api/carecue/telegram/poll', { method: 'POST' });
+      const res = await carecueFetch('/api/carecue/telegram/poll', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || `Telegram poll returned HTTP ${res.status}`);
@@ -437,6 +640,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
         ...prev,
         screen: 'INCOMING_MESSAGE',
         selectedMessageIndex: 0,
+        lastError: null,
         lastGesture: `Polled Telegram (${data.added || 0} new)`,
       }));
       setNoticeBanner(
@@ -456,7 +660,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     setErrorBanner(null);
     setNoticeBanner(null);
     try {
-      const res = await fetch('/api/carecue/telegram/simulate', {
+      const res = await carecueFetch('/api/carecue/telegram/simulate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -471,12 +675,14 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
         throw new Error(data.error || 'Could not simulate incoming Telegram message.');
       }
       setShowSimulatorForm(false);
+      setPendingChallenge(null);
       setHudState((prev) => ({
         ...prev,
         screen: 'INCOMING_MESSAGE',
         selectedMessageIndex: 0,
         selectedDraftIndex: 0,
         stagedReplyText: '',
+        lastError: null,
         lastGesture: `Incoming message from ${data.message.senderName}`,
       }));
       setNoticeBanner(`Simulated Telegram thread added from ${data.message.senderName}.`);
@@ -488,7 +694,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     }
   };
 
-  const handleStageConfirmScreen = () => {
+  const handleStageConfirmScreen = async () => {
     if (!activeMessage) return;
     if (activeMessage.status === 'REPLIED') {
       setErrorBanner(
@@ -501,13 +707,29 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
       setErrorBanner('Select or enter a short reply draft before staging confirmation.');
       return;
     }
+    setBusyAction('stage-confirm');
     setErrorBanner(null);
-    setHudState((prev) => ({
-      ...prev,
-      screen: 'CONFIRM_SEND',
-      stagedReplyText: text,
-      lastGesture: 'Staged reply onto G2 wearer confirmation gate',
-    }));
+    setHudState((prev) => ({ ...prev, lastError: null }));
+    try {
+      const challenge = await requestConfirmationChallenge('reply_send', activeMessage.id, text);
+      setPendingChallenge({
+        ...challenge,
+        replyText: text,
+        scope: status?.authScope || 'guest_sandbox',
+      });
+      setHudState((prev) => ({
+        ...prev,
+        screen: 'CONFIRM_SEND',
+        stagedReplyText: text,
+        lastError: null,
+        lastGesture: 'Staged reply onto G2 wearer confirmation gate',
+      }));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not stage confirmation.';
+      setErrorBanner(msg);
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const handleConfirmedSend = async () => {
@@ -516,7 +738,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
       setErrorBanner('Already sent — duplicate outbound Telegram sends are blocked.');
       return;
     }
-    const replyText = (hudState.stagedReplyText || customReplyDraft).trim();
+    const replyText = (customReplyDraft || hudState.stagedReplyText).trim();
     if (!replyText) {
       setErrorBanner('Reply text cannot be empty.');
       return;
@@ -525,26 +747,44 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     setBusyAction('send');
     setErrorBanner(null);
     setNoticeBanner(null);
+    setHudState((prev) => ({ ...prev, lastError: null }));
     try {
-      const res = await fetch('/api/carecue/telegram/send', {
+      const currentScope = status?.authScope || 'guest_sandbox';
+      const hasValidPending =
+        pendingChallenge &&
+        pendingChallenge.action === 'reply_send' &&
+        pendingChallenge.messageId === activeMessage.id &&
+        pendingChallenge.replyText === replyText &&
+        pendingChallenge.scope === currentScope &&
+        new Date(pendingChallenge.expiresAt).getTime() > Date.now() + 2_000;
+
+      const confirmationToken = hasValidPending
+        ? pendingChallenge.token
+        : (await requestConfirmationChallenge('reply_send', activeMessage.id, replyText)).token;
+
+      const res = await carecueFetch('/api/carecue/telegram/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messageId: activeMessage.id,
           replyText,
           wearerConfirmed: true,
+          confirmationToken,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
+        setPendingChallenge(null);
         throw new Error(data.error || 'Failed to dispatch Telegram reply.');
       }
 
+      setPendingChallenge(null);
       setMessages((prev) => prev.map((m) => (m.id === activeMessage.id ? data.message : m)));
       setHudState((prev) => ({
         ...prev,
         screen: 'SENT',
         stagedReplyText: replyText,
+        lastError: null,
         lastGesture: `Confirmed & sent via ${data.deliveryMode}`,
       }));
       setNoticeBanner(
@@ -553,13 +793,15 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
           : `Wearer-confirmed reply recorded locally (${activeMessage.source} mode).`
       );
 
-      const auditRes = await fetch('/api/carecue/audit');
+      const auditRes = await carecueFetch('/api/carecue/audit');
       if (auditRes.ok) {
         const auditData = (await auditRes.json()) as { entries: CareCueAuditEntry[] };
         setAuditEntries(auditData.entries || []);
       }
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Send failed.');
+      const msg = err instanceof Error ? err.message : 'Send failed.';
+      setErrorBanner(msg);
+      setHudState((prev) => ({ ...prev, lastError: msg }));
     } finally {
       setBusyAction(null);
     }
@@ -570,7 +812,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     setErrorBanner(null);
     setNoticeBanner(null);
     try {
-      const res = await fetch('/api/carecue/telegram/verify-bot', { method: 'POST' });
+      const res = await carecueFetch('/api/carecue/telegram/verify-bot', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Bot getMe verification failed.');
@@ -579,7 +821,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
       setNoticeBanner(
         `Verified Telegram bot @${data.bot?.username || 'bot'} (ID ${data.bot?.id}) via getMe.`
       );
-      const auditRes = await fetch('/api/carecue/audit');
+      const auditRes = await carecueFetch('/api/carecue/audit');
       if (auditRes.ok) {
         const auditData = (await auditRes.json()) as { entries: CareCueAuditEntry[] };
         setAuditEntries(auditData.entries || []);
@@ -600,12 +842,15 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     setErrorBanner(null);
     setNoticeBanner(null);
     try {
-      const res = await fetch('/api/carecue/telegram/test-send', {
+      const testText = `Dr. T CareCue G2 live verification (${new Date().toLocaleTimeString()})`;
+      const challenge = await requestConfirmationChallenge('test_send', undefined, testText);
+      const res = await carecueFetch('/api/carecue/telegram/test-send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           wearerConfirmed: true,
-          text: `Dr. T CareCue G2 live verification (${new Date().toLocaleTimeString()})`,
+          confirmationToken: challenge.token,
+          text: testText,
         }),
       });
       const data = await res.json();
@@ -617,7 +862,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
       setNoticeBanner(
         `Confirmed delivery to chat ${data.deliveryVerification?.maskedChatId} (Telegram message_id ${data.deliveryVerification?.telegramMessageId}).`
       );
-      const auditRes = await fetch('/api/carecue/audit');
+      const auditRes = await carecueFetch('/api/carecue/audit');
       if (auditRes.ok) {
         const auditData = (await auditRes.json()) as { entries: CareCueAuditEntry[] };
         setAuditEntries(auditData.entries || []);
@@ -634,9 +879,10 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
     setErrorBanner(null);
     setNoticeBanner(null);
     try {
-      const res = await fetch('/api/carecue/demo/reset', { method: 'POST' });
+      const res = await carecueFetch('/api/carecue/demo/reset', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not reset demo queue.');
+      setPendingChallenge(null);
       setMessages(data.messages || []);
       setAuditEntries(data.audit || []);
       if (data.status) setStatus(data.status);
@@ -723,7 +969,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                 return (
                   <div
                     key={`${hudState.screen}-${idx}`}
-                    className={`px-2.5 py-1 rounded truncate transition-colors ${
+                    className={`px-2.5 py-1 rounded break-words transition-colors ${
                       hudState.displayPrefs.compactMode
                         ? 'text-[11px] sm:text-xs leading-tight'
                         : 'text-xs sm:text-sm leading-snug'
@@ -819,6 +1065,22 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
             </button>
           </div>
 
+          {activeMessage && !activeMessage.summary && (hudState.screen === 'INCOMING_MESSAGE' || hudState.screen === 'AI_SUMMARY') && (
+            <button
+              type="button"
+              onClick={() => void handleSummarize(activeMessage.id, true)}
+              disabled={busyAction !== null}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-300 border border-emerald-500/40 disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>
+                {busyAction === `summarize:${activeMessage.id}`
+                  ? 'Summarizing...'
+                  : 'AI Summarize Active'}
+              </span>
+            </button>
+          )}
+
           {hudState.screen === 'CONFIRM_SEND' && (
             <div className="pt-2 border-t border-slate-800 space-y-2">
               {activeMessage?.status === 'REPLIED' ? (
@@ -830,6 +1092,11 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                 <>
                   <div className="text-xs font-medium text-amber-300">
                     Wearer Confirmation Gate Active
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {pendingChallenge
+                      ? `Single-use challenge ready · expires ${formatShortTime(pendingChallenge.expiresAt)}`
+                      : 'Preparing server confirmation challenge...'}
                   </div>
                   <button
                     type="button"
@@ -900,7 +1167,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
               <button
                 type="button"
                 onClick={() => void handleToggleTelegramSession(!sessionPaused)}
-                disabled={busyAction !== null}
+                disabled={busyAction !== null || !canUseLiveTelegram}
                 className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 border border-slate-700 disabled:opacity-50"
               >
                 <Power className="w-3.5 h-3.5 text-emerald-400" />
@@ -932,11 +1199,22 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
             <Glasses className="w-5 h-5 text-emerald-400" />
             <span>Dr. T CareCue G2 · Even Hub Wearable Entry</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!canUseLiveTelegram && (
+              <button
+                type="button"
+                onClick={() => void handleSignInForLiveTelegram()}
+                disabled={busyAction !== null}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-300 border border-emerald-500/40"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign in for Live Bot</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handlePollTelegram()}
-              disabled={busyAction !== null || sessionPaused}
+              disabled={busyAction !== null || sessionPaused || !canUseLiveTelegram}
               className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 border border-slate-700 disabled:opacity-50"
             >
               Poll Telegram
@@ -959,6 +1237,13 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
             </a>
           </div>
         </div>
+
+        {!isOnline && (
+          <div className="max-w-5xl mx-auto rounded-lg border border-amber-500/40 bg-amber-950/60 px-4 py-2.5 text-xs text-amber-200 flex items-center gap-2">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>Offline — G2 navigation stays interactive; server AI and Telegram requests will resume when online.</span>
+          </div>
+        )}
 
         {errorBanner && (
           <div className="max-w-5xl mx-auto rounded-lg border border-rose-500/40 bg-rose-950/60 px-4 py-2.5 text-xs text-rose-200">
@@ -1004,42 +1289,61 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handlePollTelegram()}
-            disabled={busyAction !== null || sessionPaused}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'poll' ? 'animate-spin' : ''}`} />
-            <span>Poll Telegram Bot</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSimulatorForm((v) => !v)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 transition-colors whitespace-nowrap"
-          >
-            <span>Simulate Incoming</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => jumpToScreen('SETTINGS')}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>G2 Settings</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleResetDemo()}
-            disabled={busyAction !== null}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Demo</span>
-          </button>
-        </div>
+        {!recordingMode && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handlePollTelegram()}
+              disabled={busyAction !== null || sessionPaused || !canUseLiveTelegram}
+              title={
+                !canUseLiveTelegram
+                  ? 'Sign in with Google to poll live @DrTCareCueBot updates'
+                  : undefined
+              }
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'poll' ? 'animate-spin' : ''}`} />
+              <span>Poll Telegram Bot</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSimulatorForm((v) => !v)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <span>Simulate Incoming</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => jumpToScreen('SETTINGS')}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>G2 Settings</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleResetDemo()}
+              disabled={busyAction !== null}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Demo</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {!isOnline && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+        >
+          <WifiOff className="w-4 h-4 text-amber-700 shrink-0" />
+          <span>
+            You are currently offline. You can continue stepping through loaded G2 screens; AI summaries and Telegram actions will resume automatically once connected.
+          </span>
+        </div>
+      )}
 
       {/* Feedback Banners */}
       {errorBanner && (
@@ -1077,13 +1381,52 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
         </div>
       )}
 
-      {/* Backend Telegram Bot Authentication, Session Toggle & Delivery Verification */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+      {/* Guided Live Demo, E2E Telegram Verification & Hackathon Submission Generator */}
+      <CareCueDemoCenter
+        status={status}
+        currentScreen={hudState.screen}
+        deviceStatusSummary={
+          bridgeProbe?.available
+            ? `Live ${bridgeProbe.deviceModel || 'Even G2'} Hardware (${formatConnectType(bridgeProbe.connectType)})`
+            : 'Even G2 Simulator Demonstration (Physical G2 Not Attached)'
+        }
+        isLiveHardwarePaired={Boolean(bridgeProbe?.available)}
+        recordingMode={recordingMode}
+        onRecordingModeChange={setRecordingMode}
+        canUseLiveTelegram={canUseLiveTelegram}
+        sessionPaused={sessionPaused}
+        carecueFetch={carecueFetch}
+        onSignInForLiveTelegram={handleSignInForLiveTelegram}
+        onWorkspaceRefresh={loadWorkspace}
+        onUpdateMessages={setMessages}
+        onUpdateStatus={setStatus}
+        onUpdateAudit={setAuditEntries}
+        onUpdateHudState={setHudState}
+        onUpdateDraftText={setCustomReplyDraft}
+        onSetChallenge={setPendingChallenge}
+        onJumpToScreen={jumpToScreen}
+      />
+
+      {/* Primary Focal Anchor: Even Realities G2 Waveguide HUD + Hardware Controls */}
+      {hudCanvasCard}
+
+      {!recordingMode && (
+        <>
+          {/* Backend Telegram Bot Authentication, Session Toggle & Delivery Verification */}
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="space-y-1">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Telegram Bot Backend & Delivery Verification
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Telegram Bot Backend & Delivery Verification
+              </h2>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                <ShieldCheck className={`w-3.5 h-3.5 ${canUseLiveTelegram ? 'text-emerald-700' : 'text-amber-600'}`} />
+                {canUseLiveTelegram
+                  ? `Verified Wearer (${status?.actorHint || 'Google Auth'})`
+                  : 'Guest Sandbox (Synthetic G2 Flow)'}
+              </span>
+            </div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <span>
                 Bot Token:{' '}
@@ -1096,7 +1439,9 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                 Default Chat ID:{' '}
                 <strong className={status?.defaultChatIdConfigured ? 'text-emerald-700' : 'text-slate-700'}>
                   {status?.defaultChatIdConfigured
-                    ? `Configured (${status.defaultChatIdHint})`
+                    ? status.defaultChatIdHint
+                      ? `Configured (${status.defaultChatIdHint})`
+                      : 'Configured (Wearer Sign-In to reveal)'
                     : 'Not configured'}
                 </strong>
               </span>
@@ -1105,8 +1450,8 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                 getMe:{' '}
                 <strong className={status?.botVerified ? 'text-emerald-700' : 'text-slate-700'}>
                   {status?.botVerified
-                    ? `@${status.botUsername} (ID ${status.botId})`
-                    : status?.botError || 'Unverified'}
+                    ? `@${status.botUsername}${status.botId ? ` (ID ${status.botId})` : ''}`
+                    : status?.botError || (canUseLiveTelegram ? 'Unverified' : 'Sign in to verify')}
                 </strong>
               </span>
               <span aria-hidden="true">·</span>
@@ -1120,10 +1465,22 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {!canUseLiveTelegram && (
+              <button
+                type="button"
+                onClick={() => void handleSignInForLiveTelegram()}
+                disabled={busyAction !== null}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-900 disabled:opacity-50 whitespace-nowrap"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign in with Google for Live Bot</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => void handleToggleTelegramSession(!sessionPaused)}
-              disabled={busyAction !== null}
+              disabled={busyAction !== null || !canUseLiveTelegram}
               className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 disabled:opacity-50 whitespace-nowrap"
             >
               {sessionPaused ? 'Reconnect Session' : 'Disconnect Session'}
@@ -1132,7 +1489,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
             <button
               type="button"
               onClick={() => void handleVerifyBot()}
-              disabled={busyAction !== null || !status?.telegramConfigured || sessionPaused}
+              disabled={busyAction !== null || !status?.telegramConfigured || sessionPaused || !canUseLiveTelegram}
               className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 disabled:opacity-50 whitespace-nowrap"
             >
               {busyAction === 'verify-bot' ? 'Verifying...' : 'Verify Bot (getMe)'}
@@ -1143,7 +1500,8 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                 type="checkbox"
                 checked={confirmTestSend}
                 onChange={(e) => setConfirmTestSend(e.target.checked)}
-                className="rounded border-slate-300 text-emerald-700"
+                disabled={!canUseLiveTelegram}
+                className="rounded border-slate-300 text-emerald-700 disabled:opacity-50"
               />
               <span>Confirm test send</span>
             </label>
@@ -1154,6 +1512,7 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
               disabled={
                 busyAction !== null ||
                 sessionPaused ||
+                !canUseLiveTelegram ||
                 !status?.telegramConfigured ||
                 !status?.defaultChatIdConfigured ||
                 !confirmTestSend
@@ -1251,9 +1610,6 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
           </label>
         </form>
       )}
-
-      {/* Primary Focal Anchor: Even Realities G2 Waveguide HUD + Hardware Controls */}
-      {hudCanvasCard}
 
       {/* Pipeline Workspace: Telegram Queue (Left) + AI Summary & Confirmed Reply Gate (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1470,7 +1826,10 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                       <textarea
                         rows={2}
                         value={customReplyDraft}
-                        onChange={(e) => setCustomReplyDraft(e.target.value)}
+                        onChange={(e) => {
+                          setCustomReplyDraft(e.target.value);
+                          setPendingChallenge(null);
+                        }}
                         disabled={activeMessage.status === 'REPLIED'}
                         placeholder="Edit or select an AI draft..."
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 font-normal disabled:bg-slate-100"
@@ -1481,7 +1840,9 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                       <span className="text-[11px] text-slate-500">
                         {activeMessage.status === 'REPLIED'
                           ? 'Delivered once — duplicate sends are locked server-side.'
-                          : 'Server blocks send unless wearer confirmation is explicitly executed.'}
+                          : pendingChallenge && hudState.screen === 'CONFIRM_SEND'
+                            ? `Single-use challenge issued (${pendingChallenge.ttlSeconds}s TTL) — send verified server-side.`
+                            : 'Server blocks send unless a single-use wearer confirmation challenge is executed.'}
                       </span>
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -1493,10 +1854,15 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
                         ) : hudState.screen !== 'CONFIRM_SEND' ? (
                           <button
                             type="button"
-                            onClick={handleStageConfirmScreen}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold"
+                            onClick={() => void handleStageConfirmScreen()}
+                            disabled={busyAction !== null}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold disabled:opacity-50"
                           >
-                            <span>Stage on G2 Confirmation Screen</span>
+                            <span>
+                              {busyAction === 'stage-confirm'
+                                ? 'Staging Gate...'
+                                : 'Stage on G2 Confirmation Screen'}
+                            </span>
                           </button>
                         ) : (
                           <button
@@ -1596,6 +1962,8 @@ export const CareCueG2Module: React.FC<CareCueG2ModuleProps> = ({ wearableOnly =
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 };
