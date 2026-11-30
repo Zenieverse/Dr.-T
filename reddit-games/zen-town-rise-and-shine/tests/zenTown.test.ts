@@ -1,0 +1,534 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import express from 'express';
+import {
+  ACTION_CATALOG,
+  GameRuleError,
+  applyPlayerAction,
+  buildRedditShareMarkdown,
+  createInitialCollectiveTownState,
+  createInitialDailyRun,
+  createInitialPlayerProfile,
+  finalizePlayerDay,
+  generateDailyChallenge,
+  sortLeaderboardEntries,
+} from '../engine/gameEngine';
+import { calculateTownInvoiceCashflow, roundZenMoney } from '../engine/microbizBridge';
+import { calculateInvoiceTotals } from '../../../src/services/payflowMath';
+import {
+  DevvitRedisLike,
+  FileBackedZenTownStore,
+  rollTownStateToNewDay,
+} from '../server/storage';
+import { registerZenTownRoutes } from '../server/expressRouter';
+import { createDevvitZenTownApp } from '../server/devvitEntry';
+
+class InMemoryDevvitRedis implements DevvitRedisLike {
+  private kv = new Map<string, string>();
+  private hashes = new Map<string, Map<string, string>>();
+  private zsets = new Map<string, Map<string, number>>();
+
+  async get(key: string): Promise<string | undefined> {
+    return this.kv.get(key);
+  }
+  async set(key: string, value: string): Promise<string> {
+    this.kv.set(key, value);
+    return 'OK';
+  }
+  async hGet(key: string, field: string): Promise<string | undefined> {
+    return this.hashes.get(key)?.get(field);
+  }
+  async hSet(key: string, fieldValues: Record<string, string>): Promise<number> {
+    let map = this.hashes.get(key);
+    if (!map) {
+      map = new Map<string, string>();
+      this.hashes.set(key, map);
+    }
+    let added = 0;
+    for (const [f, v] of Object.entries(fieldValues)) {
+      if (!map.has(f)) added += 1;
+      map.set(f, v);
+    }
+    return added;
+  }
+  async hGetAll(key: string): Promise<Record<string, string>> {
+    const map = this.hashes.get(key);
+    if (!map) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of map.entries()) out[k] = v;
+    return out;
+  }
+  async zAdd(key: string, ...members: Array<{ member: string; score: number }>): Promise<number> {
+    let z = this.zsets.get(key);
+    if (!z) {
+      z = new Map<string, number>();
+      this.zsets.set(key, z);
+    }
+    let added = 0;
+    for (const item of members) {
+      if (!z.has(item.member)) added += 1;
+      z.set(item.member, item.score);
+    }
+    return added;
+  }
+  async zRange(
+    key: string,
+    start: number,
+    stop: number,
+    options?: { by?: 'rank' | 'score'; reverse?: boolean }
+  ): Promise<Array<{ member: string; score: number }>> {
+    const z = this.zsets.get(key);
+    if (!z) return [];
+    const list = Array.from(z.entries()).map(([member, score]) => ({ member, score }));
+    list.sort((a, b) => (options?.reverse ? b.score - a.score : a.score - b.score));
+    const endIdx = stop < 0 ? list.length + 1 + stop : stop + 1;
+    return list.slice(start, endIdx);
+  }
+}
+
+async function runTests() {
+  let passed = 0;
+  const check = async (name: string, fn: () => Promise<void> | void) => {
+    await fn();
+    passed += 1;
+    console.log(`  PASS: ${name}`);
+  };
+
+  console.log('Running Zen Town: Rise and Shine Test Suite...');
+
+  // 1. Daily challenge determinism & synthetic data hygiene
+  await check('Daily challenge is deterministic per UTC day and varies across days', () => {
+    const dayA1 = generateDailyChallenge('2026-11-15');
+    const dayA2 = generateDailyChallenge('2026-11-15');
+    const dayB = generateDailyChallenge('2026-11-16');
+
+    assert.equal(dayA1.seed, dayA2.seed);
+    assert.equal(dayA1.title, dayA2.title);
+    assert.deepEqual(dayA1.events, dayA2.events);
+    assert.deepEqual(dayA1.invoiceScenario, dayA2.invoiceScenario);
+    assert.notEqual(dayA1.seed, dayB.seed);
+
+    const tones = new Set(dayA1.events.map((e) => e.tone));
+    assert.equal(tones.size, 3);
+    assert.ok(tones.has('positive') && tones.has('neutral') && tones.has('challenging'));
+  });
+
+  // 2. MicroBiz PayFlow math parity & float safety
+  await check('MicroBiz ledger arithmetic matches PayFlow math with zero float drift', () => {
+    assert.equal(roundZenMoney(0.1 + 0.2), 0.3);
+
+    const sampleItems = [
+      { label: 'Flour Sacks', quantity: 3, unitCost: 4.15 },
+      { label: 'Berry Crates', quantity: 2, unitCost: 5.33 },
+    ];
+    const ztMath = calculateTownInvoiceCashflow(sampleItems, 12, 7.5);
+    const pfMath = calculateInvoiceTotals(
+      sampleItems.map((i) => ({ quantity: i.quantity, unitPrice: i.unitCost })),
+      12,
+      7.5,
+      'USD'
+    );
+    assert.equal(ztMath.subtotal, pfMath.subtotal);
+    assert.equal(ztMath.discountAmount, pfMath.discountAmount);
+    assert.equal(ztMath.taxAmount, pfMath.taxAmount);
+    assert.equal(ztMath.total, pfMath.total);
+  });
+
+  // 3. Action rules, AP/cash/supply validation & synergies
+  await check('Action rules enforce AP, cash, supplies and apply deterministic synergies', () => {
+    const challenge = generateDailyChallenge('2026-11-18');
+    const town = createInitialCollectiveTownState('2026-11-18');
+    let run = createInitialDailyRun(challenge, town, 'zt_tester', 'Tester');
+
+    // Spend all 4 AP (RESTOCK 1 + TRADE 1 + HELP 1 + SAVE 1 = 4 AP)
+    run = applyPlayerAction({ challenge, run, actionId: 'RESTOCK' });
+    run = applyPlayerAction({ challenge, run, actionId: 'TRADE' });
+    const tradeRec = run.actions[run.actions.length - 1];
+    assert.equal(tradeRec.synergyBonusApplied, true);
+
+    run = applyPlayerAction({ challenge, run, actionId: 'HELP' });
+    run = applyPlayerAction({ challenge, run, actionId: 'SAVE' });
+    assert.equal(run.remainingAp, 0);
+
+    assert.throws(
+      () => applyPlayerAction({ challenge, run, actionId: 'SAVE' }),
+      (err: unknown) => err instanceof GameRuleError && err.code === 'INSUFFICIENT_ACTION_POINTS'
+    );
+
+    // Cash shortage check
+    const brokeRun = {
+      ...createInitialDailyRun(challenge, town, 'zt_broke', 'Broke'),
+      playerCash: 5,
+    };
+    assert.throws(
+      () => applyPlayerAction({ challenge, run: brokeRun, actionId: 'BUILD' }),
+      (err: unknown) => err instanceof GameRuleError && err.code === 'INSUFFICIENT_CASH'
+    );
+
+    // Supply shortage check
+    const emptySuppliesRun = {
+      ...createInitialDailyRun(challenge, town, 'zt_empty', 'Empty'),
+      playerSupplies: 1,
+    };
+    assert.throws(
+      () => applyPlayerAction({ challenge, run: emptySuppliesRun, actionId: 'TRADE' }),
+      (err: unknown) => err instanceof GameRuleError && err.code === 'INSUFFICIENT_SUPPLIES'
+    );
+  });
+
+  // 4. Concurrency & Duplicate submission protection
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zen-town-test-'));
+  const tmpDbPath = path.join(tmpDir, 'store.json');
+  try {
+    await check('20 concurrent players update collective town safely without lost increments', async () => {
+      const store = new FileBackedZenTownStore({ filePath: tmpDbPath });
+      const dayKey = '2026-11-20';
+      const challenge = generateDailyChallenge(dayKey);
+      await store.getOrCreateTownState(dayKey);
+
+      await Promise.all(
+        Array.from({ length: 20 }, async (_, idx) => {
+          const actorId = `zt_p_${idx}`;
+          const username = `Neighbor_${String(idx).padStart(2, '0')}`;
+          const profile = createInitialPlayerProfile(actorId, username, false);
+          await store.saveProfile(profile);
+
+          await store.updateTownState(dayKey, async (latestTown) => {
+            let run = createInitialDailyRun(challenge, latestTown, actorId, username);
+            run = applyPlayerAction({ challenge, run, actionId: 'RESTOCK' });
+            run = applyPlayerAction({ challenge, run, actionId: 'TRADE' });
+            run = applyPlayerAction({ challenge, run, actionId: 'HELP' });
+            const finalized = finalizePlayerDay({
+              challenge,
+              run,
+              profile,
+              town: latestTown,
+            });
+            await store.saveDailyRun(finalized.completedRun);
+            await store.saveProfile(finalized.updatedProfile);
+            return finalized.updatedTown;
+          });
+        })
+      );
+
+      const finalTown = await store.getOrCreateTownState(dayKey);
+      assert.equal(finalTown.dailyParticipants, 20);
+      assert.ok(finalTown.weeklyProgressPoints > 0);
+      assert.ok(finalTown.townLevel >= 2);
+      const boards = await store.getLeaderboards(dayKey);
+      assert.equal(boards.daily.length, 15); // capped at top 15
+    });
+
+    // 5. Persistence across store reload
+    await check('Persisted town, profiles, streaks and leaderboards survive store reload', async () => {
+      const reloaded = new FileBackedZenTownStore({ filePath: tmpDbPath });
+      const town = await reloaded.getOrCreateTownState('2026-11-20');
+      assert.equal(town.dailyParticipants, 20);
+      const p0 = await reloaded.getProfile('zt_p_0');
+      assert.ok(p0);
+      assert.equal(p0.daysPlayed, 1);
+      assert.equal(p0.currentStreak, 1);
+      assert.ok(p0.unlockedAchievements.includes('first_sunrise'));
+    });
+
+    // 6. Rollover, streaks & achievements
+    await check('Consecutive daily play increments streak, skipped day resets, Monday resets weekly points', () => {
+      const day1 = '2026-11-21'; // Saturday
+      const day2 = '2026-11-22'; // Sunday (consecutive)
+      const day4 = '2026-11-24'; // Tuesday next ISO week (skipped Monday)
+
+      const ch1 = generateDailyChallenge(day1);
+      const ch2 = generateDailyChallenge(day2);
+      const ch4 = generateDailyChallenge(day4);
+
+      const town1 = createInitialCollectiveTownState(day1);
+      let prof = createInitialPlayerProfile('zt_streak', 'StreakPlayer', true);
+
+      let run1 = createInitialDailyRun(ch1, town1, prof.actorId, prof.username);
+      run1 = applyPlayerAction({ challenge: ch1, run: run1, actionId: 'INNOVATE' });
+      run1 = applyPlayerAction({ challenge: ch1, run: run1, actionId: 'HELP' });
+      run1 = applyPlayerAction({ challenge: ch1, run: run1, actionId: 'TRADE' });
+      const res1 = finalizePlayerDay({ challenge: ch1, run: run1, profile: prof, town: town1 });
+      prof = res1.updatedProfile;
+      assert.equal(prof.currentStreak, 1);
+      assert.ok(prof.unlockedAchievements.includes('neighborhood_ally'));
+      assert.ok(prof.unlockedAchievements.includes('green_horizon'));
+
+      // Duplicate submission rejected
+      assert.throws(
+        () => finalizePlayerDay({ challenge: ch1, run: res1.completedRun, profile: prof, town: res1.updatedTown }),
+        (err: unknown) => err instanceof GameRuleError && err.code === 'ALREADY_SUBMITTED_TODAY'
+      );
+
+      // Consecutive day 2
+      const town2 = rollTownStateToNewDay(res1.updatedTown, day2);
+      assert.equal(town2.dailyParticipants, 0);
+      assert.equal(town2.weeklyProgressPoints, res1.updatedTown.weeklyProgressPoints); // same week
+
+      let run2 = createInitialDailyRun(ch2, town2, prof.actorId, prof.username);
+      run2 = applyPlayerAction({ challenge: ch2, run: run2, actionId: 'SAVE' });
+      const res2 = finalizePlayerDay({ challenge: ch2, run: run2, profile: prof, town: town2 });
+      prof = res2.updatedProfile;
+      assert.equal(prof.currentStreak, 2);
+
+      // New week + skipped day resets weeklyProgressPoints and streak to 1
+      const town4 = rollTownStateToNewDay(res2.updatedTown, day4);
+      assert.equal(town4.weeklyProgressPoints, 0);
+      assert.equal(town4.townLevel, res2.updatedTown.townLevel);
+
+      let run4 = createInitialDailyRun(ch4, town4, prof.actorId, prof.username);
+      run4 = applyPlayerAction({ challenge: ch4, run: run4, actionId: 'SAVE' });
+      const res4 = finalizePlayerDay({ challenge: ch4, run: run4, profile: prof, town: town4 });
+      assert.equal(res4.updatedProfile.currentStreak, 1);
+      assert.equal(res4.updatedProfile.bestStreak, 2);
+
+      const md = buildRedditShareMarkdown(ch4, res4.completedRun, res4.updatedTown, 1);
+      assert.ok(md.includes('Zen Town: Rise and Shine'));
+      assert.ok(md.includes(day4));
+
+      const sorted = sortLeaderboardEntries(
+        [
+          { username: 'B', score: 100, cooperationScore: 40, streak: 1, titleRank: 'Dawn Apprentice' },
+          { username: 'A', score: 250, cooperationScore: 90, streak: 4, titleRank: 'Trusted Neighborhood Steward' },
+        ],
+        'score'
+      );
+      assert.equal(sorted[0].username, 'A');
+      assert.equal(sorted[0].rank, 1);
+    });
+
+    // 7. Express HTTP API + Devvit Entry Integration
+    await check('Express HTTP endpoints enforce auth, action rules, deterministic completion & hint fallback', async () => {
+      const httpApp = express();
+      httpApp.use(express.json());
+      const memStore = new FileBackedZenTownStore({ filePath: null });
+      registerZenTownRoutes(httpApp, () => null, {
+        store: memStore,
+        dayKeyProvider: () => '2026-11-25',
+      });
+
+      const server = http.createServer(httpApp);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      try {
+        const unauthRes = await fetch(`${baseUrl}/api/zen-town/state`);
+        assert.equal(unauthRes.status, 401);
+
+        const authRes = await fetch(`${baseUrl}/api/zen-town/auth/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'SunnyPlayer' }),
+        });
+        assert.equal(authRes.status, 201);
+        const { token } = (await authRes.json()) as { token: string };
+        assert.ok(token.startsWith('zt1.'));
+
+        const stateRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        assert.equal(stateRes.status, 200);
+        const snap = await stateRes.json();
+        assert.equal(snap.todayKey, '2026-11-25');
+        assert.equal(snap.actionCatalog.length, ACTION_CATALOG.length);
+
+        const hintRes = await fetch(`${baseUrl}/api/zen-town/hint`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({}),
+        });
+        assert.equal(hintRes.status, 200);
+        const hintBody = await hintRes.json();
+        assert.equal(hintBody.source, 'deterministic_fallback');
+
+        const actRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ actionId: 'RESTOCK' }),
+        });
+        assert.equal(actRes.status, 200);
+
+        const completeRes = await fetch(`${baseUrl}/api/zen-town/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({}),
+        });
+        assert.equal(completeRes.status, 200);
+
+        const dupRes = await fetch(`${baseUrl}/api/zen-town/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({}),
+        });
+        assert.equal(dupRes.status, 409);
+
+        const unconfirmedShare = await fetch(`${baseUrl}/api/zen-town/share-reddit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ confirmedByPlayer: false }),
+        });
+        assert.equal(unconfirmedShare.status, 403);
+
+        const crossOriginHostRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            Origin: 'https://zen-town.devvit.net',
+          },
+          body: JSON.stringify({ actionId: 'SAVE' }),
+        });
+        assert.equal(crossOriginHostRes.status, 403);
+      } finally {
+        server.close();
+      }
+    });
+
+    // 8. Devvit Interactive Post, Redis, Scheduler & Comment Sharing
+    await check('Devvit app wires Reddit identity, Redis persistence, scheduler daily reset & one-time share lock', async () => {
+      const redis = new InMemoryDevvitRedis();
+      const createdPosts: string[] = [];
+      const submittedComments: Array<{ id: string; text: string }> = [];
+
+      const { app: devvitApp } = createDevvitZenTownApp({
+        redis,
+        dayKeyProvider: () => '2026-11-26',
+        context: {
+          postId: 't3_demo123',
+          subredditName: 'ZenTownPlaytest',
+          userId: 't2_reddit99',
+        },
+        reddit: {
+          async getCurrentUsername() {
+            return 'u_ZenieBaker';
+          },
+          async submitComment({ id, text }) {
+            submittedComments.push({ id, text });
+            return { id: `t1_comment_${submittedComments.length}` };
+          },
+          async submitCustomPost({ title }) {
+            createdPosts.push(title);
+            return { id: `t3_post_${createdPosts.length}` };
+          },
+        },
+      });
+
+      const server = http.createServer(devvitApp);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      try {
+        const healthRes = await fetch(`${baseUrl}/api/zen-town/health`);
+        assert.equal(healthRes.status, 200);
+        const healthBody = await healthRes.json();
+        assert.equal(healthBody.ok, true);
+        assert.equal(healthBody.platform, 'reddit_devvit');
+
+        const stateRes = await fetch(`${baseUrl}/api/zen-town/state`);
+        assert.equal(stateRes.status, 200);
+        const snap = await stateRes.json();
+        assert.equal(snap.platform, 'reddit_devvit');
+        assert.equal(snap.player.username, 'u_ZenieBaker');
+        assert.equal(snap.player.isRedditUser, true);
+
+        const devvitOriginAct = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://zen-town.devvit.net',
+          },
+          body: JSON.stringify({ actionId: 'SAVE' }),
+        });
+        assert.equal(devvitOriginAct.status, 200);
+        await fetch(`${baseUrl}/api/zen-town/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+
+        const shareOk = await fetch(`${baseUrl}/api/zen-town/share-reddit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmedByPlayer: true }),
+        });
+        assert.equal(shareOk.status, 200);
+        const shareBody = await shareOk.json();
+        assert.equal(shareBody.posted, true);
+        assert.equal(submittedComments.length, 1);
+
+        // Second share on same day blocked
+        const shareDup = await fetch(`${baseUrl}/api/zen-town/share-reddit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmedByPlayer: true }),
+        });
+        assert.equal(shareDup.status, 409);
+
+        // Scheduler daily reset creates custom post
+        const schedRes = await fetch(`${baseUrl}/internal/scheduler/daily-reset`, {
+          method: 'POST',
+        });
+        assert.equal(schedRes.status, 200);
+        assert.equal(createdPosts.length, 1);
+
+        // Menu create post
+        const menuRes = await fetch(`${baseUrl}/internal/menu/create-daily-post`, {
+          method: 'POST',
+        });
+        assert.equal(menuRes.status, 200);
+        assert.equal(createdPosts.length, 2);
+      } finally {
+        server.close();
+      }
+    });
+
+    // 9. Devvit manifest, visual assets & UI safety checks
+    await check('devvit.json manifest, visual assets, and UI safety guards are intact', () => {
+      const rootDir = path.resolve(process.cwd(), 'reddit-games/zen-town-rise-and-shine');
+      const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'devvit.json'), 'utf8'));
+      assert.equal(manifest.name, 'zen-town-rise-and-shine');
+      assert.equal(manifest.post.dir, 'dist/client');
+      assert.equal(manifest.post.entrypoints.default.entry, 'index.html');
+      assert.equal(manifest.server.dir, 'dist/server');
+      assert.equal(manifest.server.entry, 'index.cjs');
+      assert.equal(manifest.permissions.redis, true);
+      assert.equal(manifest.permissions.http.enable, true);
+      assert.ok(manifest.permissions.http.domains.includes('generativelanguage.googleapis.com'));
+      assert.equal(manifest.settings.global.geminiApiKey.isSecret, true);
+      assert.ok(manifest.scheduler.tasks['daily-town-sunrise']);
+
+      const cssContent = fs.readFileSync(path.join(rootDir, 'client/index.css'), 'utf8');
+      assert.ok(cssContent.includes('@import "tailwindcss";'));
+      assert.ok(cssContent.includes('@source "../ui";'));
+
+      for (const file of ['dawn-hero.jpg', 'mascot-sunny.jpg', 'crest-emblem.jpg']) {
+        assert.ok(fs.existsSync(path.join(rootDir, 'assets', file)), `Missing assets/${file}`);
+        assert.ok(
+          fs.existsSync(path.resolve(process.cwd(), 'public/zen-town', file)),
+          `Missing public/zen-town/${file}`
+        );
+      }
+
+      const uiCode = fs.readFileSync(path.join(rootDir, 'ui/ZenTownGame.tsx'), 'utf8');
+      assert.ok(!uiCode.includes('window.alert('));
+      assert.ok(!uiCode.includes('window.open('));
+      assert.ok(uiCode.includes('min-h-[44px]'));
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  console.log(`\nAll ${passed} Zen Town test assertions passed!`);
+}
+
+runTests().catch((err) => {
+  console.error('Zen Town test suite failed:', err);
+  process.exit(1);
+});

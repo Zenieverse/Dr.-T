@@ -52,7 +52,8 @@ import {
   Rocket,
   Layers,
   GitBranch,
-  Glasses
+  Glasses,
+  Sunrise
 } from 'lucide-react';
 
 interface CommandPaletteProps {
@@ -282,6 +283,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           icon: <Glasses className="w-4 h-4 text-emerald-600" />,
           action: () => {
             setActiveTab('carecue-g2');
+            onClose();
+          }
+        }
+      ]
+    },
+    {
+      category: '🌅 Zen Town: Rise and Shine — Reddit Game of the Day 2026',
+      items: [
+        {
+          label: 'Zen Town: Rise and Shine — Cooperative Daily Town Strategy & MicroBiz Bridge',
+          icon: <Sunrise className="w-4 h-4 text-amber-500" />,
+          action: () => {
+            setActiveTab('zen-town');
             onClose();
           }
         }

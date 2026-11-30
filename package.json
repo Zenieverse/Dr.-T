@@ -23,6 +23,7 @@
     "test:hatbridge": "tsx scripts/test-hatbridge.ts",
     "test:carebridge": "tsx scripts/test-carebridge.ts",
     "test:carecue": "tsx even-g2-carecue/tests/carecue.test.ts",
+    "test:zentown": "tsx reddit-games/zen-town-rise-and-shine/tests/zenTown.test.ts",
     "test:streetvendors": "tsx scripts/test-street-vendors.ts",
     "test:gatherglow": "tsx scripts/test-gather-and-glow.ts",
     "hedera:harness": "tsx hedera_harness/harness_runner.ts",

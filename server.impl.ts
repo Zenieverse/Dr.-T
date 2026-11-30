@@ -104,6 +104,7 @@ import { probePopulationFirestorePersistence } from './src/server/populationHeal
 import { registerHatBridgeRoutes } from './src/server/hatbridgeService';
 import { registerCareBridgeRoutes } from './src/server/carebridgeService';
 import { registerCareCueRoutes } from './even-g2-carecue/server';
+import { registerZenTownRoutes } from './reddit-games/zen-town-rise-and-shine/server/expressRouter';
 import { GeminiCircuitBreaker } from './src/server/geminiCircuitBreaker';
 import {
   getMultiInstanceSafetyDiagnostics,
@@ -6177,6 +6178,11 @@ registerCareBridgeRoutes(app, getGemini);
 // DR. T — CARECUE G2 API ROUTES (Even Realities G2 Hackathon 2026)
 // ============================================================================
 registerCareCueRoutes(app, getGemini);
+
+// ============================================================================
+// ZEN TOWN: RISE AND SHINE API ROUTES (Reddit Game of the Day 2026)
+// ============================================================================
+registerZenTownRoutes(app, getGemini);
 
 function resolveVerifiedCareCueDemoPatch() {
   const candidates = [

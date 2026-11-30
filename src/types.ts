@@ -39,6 +39,7 @@ export type NavTab =
   | 'hatbridge'
   | 'carebridge'
   | 'carecue-g2'
+  | 'zen-town'
   | 'streetvendorsmap'
   | 'gatherglow'
   | 'presagesense'

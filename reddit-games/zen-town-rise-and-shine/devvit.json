@@ -1,0 +1,65 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "zen-town-rise-and-shine",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "entry": "index.html",
+        "height": "tall"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "media": {
+    "dir": "assets"
+  },
+  "permissions": {
+    "reddit": {
+      "enable": true,
+      "scope": "user",
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
+    },
+    "redis": true,
+    "http": {
+      "enable": true,
+      "domains": [
+        "generativelanguage.googleapis.com"
+      ]
+    }
+  },
+  "settings": {
+    "global": {
+      "geminiApiKey": {
+        "type": "string",
+        "label": "Gemini API Key (optional, server-only)",
+        "defaultValue": "",
+        "isSecret": true
+      }
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "New Zen Town Daily Post",
+        "description": "Publish today's Zen Town: Rise and Shine cooperative daily challenge",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/create-daily-post"
+      }
+    ]
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-town-sunrise": {
+        "endpoint": "/internal/scheduler/daily-reset",
+        "cron": "0 0 * * *"
+      }
+    }
+  }
+}

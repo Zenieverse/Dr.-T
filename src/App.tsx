@@ -82,6 +82,7 @@ import { LivingSoundGardenModule } from './components/pianist/soundgarden/Living
 import { HatBridgeModule } from './components/hatbridge/HatBridgeModule';
 import { CareBridgeModule } from './components/carebridge/CareBridgeModule';
 import { CareCueG2Module } from '../even-g2-carecue/CareCueG2Module';
+import { ZenTownGame } from '../reddit-games/zen-town-rise-and-shine/ui/ZenTownGame';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -99,6 +100,7 @@ export function App() {
           if (['hatbridge', 'hat-bridge', 'hatbridge-mission-control'].includes(queryTab)) return 'hatbridge';
           if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(queryTab)) return 'carebridge';
           if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(queryTab)) return 'carecue-g2';
+          if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(queryTab)) return 'zen-town';
           return queryTab as NavTab;
         }
 
@@ -115,6 +117,7 @@ export function App() {
           if (['hatbridge', 'hat-bridge', 'hatbridge-mission-control'].includes(raw)) return 'hatbridge';
           if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(raw)) return 'carebridge';
           if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(raw)) return 'carecue-g2';
+          if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) return 'zen-town';
           return raw as NavTab;
         }
       }
@@ -132,6 +135,9 @@ export function App() {
       new URLSearchParams(window.location.search).get('wearable') === '1')
   ) {
     return <CareCueG2Module wearableOnly />;
+  }
+  if (typeof window !== 'undefined' && window.location.pathname === '/zen-town') {
+    return <ZenTownGame runtimeContext="drt_host" standalone />;
   }
   const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('en');
   const [personality, setPersonality] = useState<PersonalityMode>('Empathetic');
@@ -188,6 +194,8 @@ export function App() {
         targetTab = 'carebridge';
       } else if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(raw)) {
         targetTab = 'carecue-g2';
+      } else if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) {
+        targetTab = 'zen-town';
       }
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
@@ -676,6 +684,10 @@ export function App() {
 
         {activeTab === 'carecue-g2' && (
           <CareCueG2Module />
+        )}
+
+        {activeTab === 'zen-town' && (
+          <ZenTownGame runtimeContext="drt_host" />
         )}
 
         {activeTab === 'streetvendorsmap' && (
