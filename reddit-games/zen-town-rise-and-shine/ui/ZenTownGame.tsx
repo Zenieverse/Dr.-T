@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -37,6 +37,7 @@ import {
   ZenActionId,
   ZenIndicatorKey,
 } from '../engine/types';
+import { INDICATOR_META } from '../engine/gameEngine';
 import { ZenTownDiorama } from './ZenTownDiorama';
 import { playZenTone } from './soundFx';
 
@@ -52,6 +53,7 @@ export type ZenTownScreen =
 export interface ZenTownGameProps {
   runtimeContext: 'reddit_devvit' | 'drt_host';
   standalone?: boolean;
+  assetBaseOverride?: string;
 }
 
 interface StrategicHintPayload {
@@ -113,8 +115,12 @@ function buildFallbackMarkdown(snapshot: GameSnapshotResponse): string {
   ].join('\n\n');
 }
 
-export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standalone = false }) => {
-  const assetBase = runtimeContext === 'reddit_devvit' ? '.' : '/zen-town';
+export const ZenTownGame: React.FC<ZenTownGameProps> = ({
+  runtimeContext,
+  standalone = false,
+  assetBaseOverride,
+}) => {
+  const assetBase = assetBaseOverride ?? (runtimeContext === 'reddit_devvit' ? '.' : '/zen-town');
 
   const [screen, setScreen] = useState<ZenTownScreen>('home');
   const [snapshot, setSnapshot] = useState<GameSnapshotResponse | null>(null);
@@ -128,9 +134,9 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
   });
 
   const [loading, setLoading] = useState<boolean>(true);
-  const [busyAction, setBusyAction] = useState<ZenActionId | 'COMPLETE' | 'HINT' | 'SHARE' | null>(
-    null
-  );
+  const [busyAction, setBusyAction] = useState<
+    ZenActionId | 'COMPLETE' | 'HINT' | 'SHARE' | 'REPLAY' | null
+  >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [hoveredAction, setHoveredAction] = useState<ZenActionId | null>(null);
@@ -145,6 +151,9 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
   const [muted, setMuted] = useState<boolean>(false);
   const [nicknameDraft, setNicknameDraft] = useState<string>('');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [demoMode, setDemoMode] = useState(false);
+  const [walkthroughDismissed, setWalkthroughDismissed] = useState(false);
+  const initialLoadStarted = useRef(false);
 
   const markImageBroken = (key: string) => {
     setBrokenImages((prev) => ({ ...prev, [key]: true }));
@@ -233,8 +242,10 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
         if (data.dailyRun.status === 'COMPLETED') {
           setShareMarkdown(buildFallbackMarkdown(data));
         }
+        return true;
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Unable to connect to Zen Town server.');
+        return false;
       } finally {
         setLoading(false);
       }
@@ -243,8 +254,33 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
   );
 
   useEffect(() => {
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
     void ensureSessionAndLoad();
   }, [ensureSessionAndLoad]);
+
+  const handleReplayDemo = async () => {
+    if (runtimeContext !== 'drt_host' || !standalone || busyAction !== null) return;
+
+    setErrorMessage(null);
+    setBusyAction('REPLAY');
+    try {
+      try {
+        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch {
+        // A fresh server session is still requested if storage is unavailable.
+      }
+
+      if (await ensureSessionAndLoad(undefined, true)) {
+        setDemoMode(true);
+        setWalkthroughDismissed(false);
+        setScreen('play');
+        setToastMessage('Fresh demo shift started. Your previous result remains in town history.');
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   const handleAction = async (actionId: ZenActionId) => {
     if (!snapshot || busyAction) return;
@@ -269,12 +305,39 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
       setSnapshot((prev) => (prev ? { ...prev, dailyRun: updatedRun } : prev));
       setHighlightedBuilding(latestRecord?.targetBuilding ?? null);
 
+      const indicatorChanges = INDICATOR_ORDER.flatMap(({ key, label }) => {
+        const change =
+          updatedRun.localIndicators[key] - snapshot.dailyRun.localIndicators[key];
+        return change === 0 ? [] : [`${label} ${change > 0 ? '+' : ''}${change}`];
+      });
+      const cashChange = latestRecord?.cashDelta ?? 0;
+      const supplyChange = latestRecord?.supplyUnitsDelta ?? 0;
       if (latestRecord?.synergyBonusApplied) {
         playZenTone('synergy', muted);
-        setToastMessage(latestRecord.synergyNote || `${actionId} synergy bonus triggered.`);
+        setToastMessage(
+          [
+            latestRecord.synergyNote || `${actionId} synergy bonus triggered.`,
+            indicatorChanges.length > 0 ? `Town: ${indicatorChanges.join(', ')}` : null,
+            `Cash ${cashChange > 0 ? '+' : ''}${cashChange} ZC`,
+            `Crates ${supplyChange > 0 ? '+' : ''}${supplyChange}`,
+            `${updatedRun.remainingAp} AP remaining`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        );
       } else {
         playZenTone('action', muted);
-        setToastMessage(`Applied ${actionId}: ${updatedRun.remainingAp} AP remaining.`);
+        setToastMessage(
+          [
+            `Applied ${actionId}`,
+            indicatorChanges.length > 0 ? `Town: ${indicatorChanges.join(', ')}` : null,
+            `Cash ${cashChange > 0 ? '+' : ''}${cashChange} ZC`,
+            `Crates ${supplyChange > 0 ? '+' : ''}${supplyChange}`,
+            `${updatedRun.remainingAp} AP remaining`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        );
       }
       setHint(null);
     } catch (err) {
@@ -460,6 +523,21 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
   const { challenge, town, dailyRun, player, leaderboards, achievementsCatalog } = snapshot;
   const targetValue = dailyRun.localIndicators[challenge.targetMetric];
   const targetPct = Math.min(100, Math.round((targetValue / Math.max(1, challenge.targetThreshold)) * 100));
+  const canReplayDemo = runtimeContext === 'drt_host' && standalone;
+
+  const handleStartDemo = () => {
+    setDemoMode(true);
+    setWalkthroughDismissed(false);
+    if (dailyRun.status === 'COMPLETED') {
+      if (canReplayDemo) {
+        void handleReplayDemo();
+      } else {
+        setScreen('results');
+      }
+      return;
+    }
+    setScreen('play');
+  };
 
   const navTabs: Array<{ id: ZenTownScreen; label: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'Home', icon: <Sunrise className="w-4 h-4" /> },
@@ -541,7 +619,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                 type="button"
                 onClick={() => setMuted((m) => !m)}
                 aria-label={muted ? 'Unmute game sounds' : 'Mute game sounds'}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition"
               >
                 {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
@@ -560,7 +638,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                   key={tab.id}
                   type="button"
                   onClick={() => setScreen(tab.id)}
-                  className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${
                     active
                       ? 'bg-slate-900 text-white shadow-xs'
                       : 'text-slate-700 hover:bg-amber-50 hover:text-slate-900'
@@ -584,7 +662,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
-              className="text-xs font-semibold underline shrink-0"
+              className="min-h-[44px] min-w-[44px] px-2 text-xs font-semibold underline shrink-0"
             >
               Dismiss
             </button>
@@ -600,7 +678,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
             <button
               type="button"
               onClick={() => setToastMessage(null)}
-              className="text-xs font-semibold underline shrink-0"
+              className="min-h-[44px] min-w-[44px] px-2 text-xs font-semibold underline shrink-0"
             >
               OK
             </button>
@@ -610,6 +688,151 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
         {/* SCREEN 1: HOME */}
         {screen === 'home' && (
           <div className="space-y-4">
+            <section
+              aria-labelledby="zt-demo-title"
+              className="overflow-hidden rounded-3xl border border-emerald-900/20 bg-gradient-to-br from-slate-950 via-emerald-950 to-amber-900 p-5 text-white shadow-lg sm:p-7"
+            >
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(220px,0.7fr)] lg:items-center">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-200">
+                    Interactive town-building demo
+                  </p>
+                  <h2
+                    id="zt-demo-title"
+                    className="mt-2 text-2xl font-extrabold leading-tight sm:text-3xl"
+                  >
+                    A brighter morning starts with your choices.
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-emerald-50">
+                    Guide your neighbors through today’s challenge. Spend Action Points wisely,
+                    balance prosperity with well-being, and help Zen Town reach its shared goal:
+                    {` ${challenge.objectiveLabel}`}
+                  </p>
+                </div>
+                <div className="flex flex-col items-start gap-2 lg:items-center">
+                  <button
+                    type="button"
+                    onClick={handleStartDemo}
+                    className="min-h-[56px] w-full rounded-2xl bg-amber-400 px-7 py-3 text-base font-black tracking-wide text-slate-950 shadow-md transition hover:bg-amber-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+                  >
+                    {dailyRun.status === 'COMPLETED' && canReplayDemo ? 'REPLAY DEMO' : 'PLAY DEMO'}
+                  </button>
+                  <span className="text-xs text-emerald-100">
+                    {dailyRun.maxAp} Action Points · real server-scored choices
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-6 border-t border-white/15 pt-4">
+                <div className="mb-3">
+                  <h3 className="text-sm font-bold text-white">Five community indicators</h3>
+                  <p className="mt-0.5 text-xs text-emerald-100">
+                    Each measures one part of a healthy, resilient town. Aim for balance, not a
+                    single high score.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+                  {INDICATOR_ORDER.map((indicator) => (
+                    <div
+                      key={indicator.key}
+                      className="min-w-0 rounded-xl border border-white/10 bg-white/10 p-3"
+                    >
+                      <div className="text-sm font-bold text-white">{indicator.label}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-emerald-50">
+                        {INDICATOR_META[indicator.key].description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <details className="mt-4 rounded-xl border border-white/15 bg-slate-950/20 p-3">
+                <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-bold text-amber-100">
+                  How to Play · Understand the six actions
+                </summary>
+                <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
+                  {snapshot.actionCatalog.map((action) => (
+                    <article
+                      key={action.id}
+                      className="min-w-0 rounded-lg border border-white/10 bg-white/10 p-3"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-amber-300 px-2 py-1 text-[11px] font-black text-slate-950">
+                          {action.id}
+                        </span>
+                        <span className="text-sm font-bold text-white">{action.label}</span>
+                        <span className="text-xs text-emerald-100">{action.apCost} AP</span>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-emerald-50">
+                        {action.summary}
+                      </p>
+                      <p className="mt-1.5 break-words text-[11px] leading-relaxed text-amber-100">
+                        Base town effects:{' '}
+                        {INDICATOR_ORDER.map((indicator) => {
+                          const delta = action.deltas[indicator.key];
+                          return `${indicator.label} ${delta > 0 ? '+' : ''}${delta}`;
+                        }).join(' · ')}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </details>
+              <p className="mt-3 text-[11px] text-emerald-100">
+                Preview experience only; this does not mean the game has been publicly released on
+                Reddit.
+              </p>
+            </section>
+
+            {dailyRun.status === 'IN_PROGRESS' && (
+              <section
+                aria-labelledby="zt-first-shift-title"
+                className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5"
+              >
+                <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-center">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                      Your first shift
+                    </p>
+                    <h2
+                      id="zt-first-shift-title"
+                      className="mt-1 text-lg font-extrabold text-slate-900"
+                    >
+                      {challenge.objectiveLabel}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-700">
+                      Reach{' '}
+                      {INDICATOR_ORDER.find((item) => item.key === challenge.targetMetric)?.label}{' '}
+                      {challenge.targetThreshold} to meet today’s goal. Current:{' '}
+                      {dailyRun.localIndicators[challenge.targetMetric]}.
+                    </p>
+                  </div>
+                  <ol className="grid gap-2 text-sm text-slate-700 sm:grid-cols-3">
+                    <li>
+                      <span className="font-bold text-slate-900">1. Plan</span>
+                      <span className="block text-xs">
+                        Use your {dailyRun.remainingAp} AP wisely.
+                      </span>
+                    </li>
+                    <li>
+                      <span className="font-bold text-slate-900">2. Act</span>
+                      <span className="block text-xs">
+                        Compare each action’s costs and town effects.
+                      </span>
+                    </li>
+                    <li>
+                      <span className="font-bold text-slate-900">3. Finish</span>
+                      <span className="block text-xs">
+                        Lock in your contribution and see the outcome.
+                      </span>
+                    </li>
+                  </ol>
+                </div>
+                <p className="mt-3 border-t border-emerald-200 pt-2 text-xs text-slate-700">
+                  Need to recover? SAVE earns cash without crates; RESTOCK trades cash for supplies.
+                  HELP lifts happiness, while INNOVATE strengthens sustainability and innovation.
+                </p>
+              </section>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
               <div className="lg:col-span-7 rounded-2xl border border-amber-200/80 bg-white overflow-hidden shadow-xs flex flex-col">
                 <div className="relative h-56 sm:h-64 bg-gradient-to-br from-amber-100 via-sky-100 to-emerald-100">
@@ -780,11 +1003,18 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                     return (
                       <div key={item.key}>
                         <div className="flex justify-between text-xs font-semibold mb-1">
-                          <span className="text-slate-700">{item.label}</span>
+                          <span id={`zt-town-indicator-${item.key}`} className="text-slate-700">
+                            {item.label}
+                          </span>
                           <span className={`${item.textClass} tabular-nums`}>{value} / 100</span>
                         </div>
                         <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
                           <div
+                            role="progressbar"
+                            aria-labelledby={`zt-town-indicator-${item.key}`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={value}
                             className={`h-full rounded-full ${item.barClass} transition-all`}
                             style={{ width: `${value}%` }}
                           />
@@ -831,6 +1061,58 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
           <div className="space-y-4">
             {renderChallengeHeader(challenge)}
 
+            {demoMode && !walkthroughDismissed && (
+              <section
+                aria-labelledby="zt-walkthrough-title"
+                className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 shadow-xs sm:p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                      First-time walkthrough
+                    </p>
+                    <h2 id="zt-walkthrough-title" className="mt-1 text-lg font-extrabold text-slate-900">
+                      {dailyRun.actions.length === 0
+                        ? 'Step 1 of 3 · Choose a town action'
+                        : 'Step 2 of 3 · Review your town’s response'}
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-700">
+                      Goal: {challenge.objectiveLabel}. Tap any available action; its real server
+                      result updates your gauges, cash, crates, and shift log. Balance all five
+                      indicators, then finish the shift to see your outcome.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWalkthroughDismissed(true)}
+                    className="min-h-[44px] shrink-0 rounded-lg px-3 text-sm font-semibold text-emerald-900 underline underline-offset-2"
+                  >
+                    Hide walkthrough
+                  </button>
+                </div>
+                <ol className="mt-3 grid grid-cols-1 gap-2 text-xs text-slate-700 sm:grid-cols-3">
+                  <li
+                    aria-current={dailyRun.actions.length === 0 ? 'step' : undefined}
+                    className="rounded-lg border border-emerald-200 bg-white/80 p-3"
+                  >
+                    <strong className="block text-slate-900">1. Read the goal</strong>
+                    Compare the five indicators with today’s target.
+                  </li>
+                  <li
+                    aria-current={dailyRun.actions.length > 0 ? 'step' : undefined}
+                    className="rounded-lg border border-emerald-200 bg-white/80 p-3"
+                  >
+                    <strong className="block text-slate-900">2. Make a choice</strong>
+                    Check each action’s AP, cash, crates, and indicator effects.
+                  </li>
+                  <li className="rounded-lg border border-emerald-200 bg-white/80 p-3">
+                    <strong className="block text-slate-900">3. Finish the shift</strong>
+                    Review the server-scored outcome and replay in the standalone demo.
+                  </li>
+                </ol>
+              </section>
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Left 7 cols: 6 Strategic Actions + Sunny Advisor */}
               <div className="lg:col-span-7 space-y-4">
@@ -840,16 +1122,16 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                       <h3 className="text-sm font-bold text-slate-900">
                         Choose Your Shift Actions
                       </h3>
-                      <p className="text-xs text-slate-500">
-                        Hover or focus an action to preview indicator shifts. Today’s bonus focus:{' '}
-                        <strong className="text-amber-700">{challenge.favoredAction}</strong>.
+                      <p className="text-xs text-slate-600">
+                        Cards show base effects; gains stop at 100 and today’s bonus focus may add
+                        more: <strong className="text-amber-800">{challenge.favoredAction}</strong>.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleAskHint()}
                       disabled={busyAction !== null}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold flex items-center gap-1.5 transition"
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold flex items-center gap-1.5 transition"
                     >
                       <HelpCircle className="w-4 h-4" />
                       <span>{busyAction === 'HINT' ? 'Asking Sunny...' : 'Sunny’s Hint'}</span>
@@ -903,6 +1185,9 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
                                 {getActionIcon(def.id)}
+                                <span className="text-[11px] font-black tracking-wide text-emerald-800">
+                                  {def.id}
+                                </span>
                                 <span>{def.label}</span>
                               </div>
                               <span className="text-xs font-bold text-slate-700 tabular-nums">
@@ -933,6 +1218,22 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                             {isFavored && (
                               <span className="text-amber-800 font-bold">Daily Focus</span>
                             )}
+                          </div>
+                          <p className="mt-2 text-[11px] font-semibold text-slate-600">
+                            Base indicator effects
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-1.5 text-xs text-slate-700">
+                            {INDICATOR_ORDER.map((item) => {
+                              const effect = def.deltas[item.key];
+                              return (
+                                <span
+                                  key={item.key}
+                                  className="rounded-md bg-slate-100 px-1.5 py-1"
+                                >
+                                  {item.label} {effect > 0 ? '+' : ''}{effect}
+                                </span>
+                              );
+                            })}
                           </div>
                         </button>
                       );
@@ -989,7 +1290,10 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                       return (
                         <div key={item.key}>
                           <div className="flex items-center justify-between text-xs mb-1">
-                            <span className="font-semibold text-slate-800">
+                            <span
+                              id={`zt-${screen}-indicator-${item.key}`}
+                              className="font-semibold text-slate-800"
+                            >
                               {item.label}
                               {isTarget ? ` (Goal ${challenge.targetThreshold}+)` : ''}
                             </span>
@@ -1008,6 +1312,11 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                           </div>
                           <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
                             <div
+                              role="progressbar"
+                              aria-labelledby={`zt-${screen}-indicator-${item.key}`}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-valuenow={current}
                               className={`h-full rounded-full ${item.barClass} transition-all`}
                               style={{ width: `${current}%` }}
                             />
@@ -1200,7 +1509,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                   <button
                     type="button"
                     onClick={() => setScreen('play')}
-                    className="min-h-[40px] px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition"
+                    className="min-h-[44px] px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition"
                   >
                     Go to Play Today
                   </button>
@@ -1307,7 +1616,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                     <button
                       type="button"
                       onClick={() => void handleCopySummary()}
-                      className="min-h-[42px] flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                      className="min-h-[44px] flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5 transition"
                     >
                       <Copy className="w-4 h-4" />
                       <span>{copiedSummary ? 'Copied Summary' : 'Copy Summary'}</span>
@@ -1317,7 +1626,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                       type="button"
                       disabled={busyAction === 'SHARE' || Boolean(dailyRun.redditCommentId)}
                       onClick={() => void handlePostToReddit()}
-                      className="min-h-[42px] flex-1 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                      className="min-h-[44px] flex-1 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
                     >
                       <Send className="w-4 h-4" />
                       <span>
@@ -1336,6 +1645,50 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                     </p>
                   )}
                 </div>
+
+                <section
+                  aria-labelledby="zt-demo-ending-title"
+                  className="lg:col-span-12 rounded-2xl border border-amber-300 bg-gradient-to-br from-amber-50 via-white to-emerald-50 p-5 text-center shadow-xs sm:p-7"
+                >
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">
+                    {runtimeContext === 'drt_host'
+                      ? 'Interactive demo · Preview only, not a public Reddit release'
+                      : 'Interactive daily game session'}
+                  </p>
+                  <h2
+                    id="zt-demo-ending-title"
+                    className="mt-2 text-2xl font-extrabold text-slate-900"
+                  >
+                    Zen Town: Rise and Shine
+                  </h2>
+                  <p className="mt-1 text-sm italic text-slate-700">
+                    Build together. Rise together. Make every day count.
+                  </p>
+                  <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-600">
+                    Your choices changed real game state and contributed to the town’s shared
+                    progress. Keep balancing resources, community well-being, and today’s goal.
+                  </p>
+                  {canReplayDemo ? (
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleReplayDemo()}
+                      className="mt-4 min-h-[48px] rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-wait disabled:bg-slate-400"
+                    >
+                      {busyAction === 'REPLAY' ? 'Starting a fresh demo...' : 'Replay Demo'}
+                    </button>
+                  ) : (
+                    <p className="mt-4 text-xs font-medium text-slate-600">
+                      Daily shifts are one per player per day. Return tomorrow for a new run.
+                    </p>
+                  )}
+                  {canReplayDemo && (
+                    <p className="mt-2 text-xs text-slate-500">
+                      Replay starts a fresh server-issued guest session; this completed result is
+                      preserved.
+                    </p>
+                  )}
+                </section>
               </div>
             )}
           </div>
@@ -1363,7 +1716,7 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                     key={t.id}
                     type="button"
                     onClick={() => setRankTab(t.id)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                       rankTab === t.id
                         ? 'bg-slate-900 text-white'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -1471,12 +1824,12 @@ export const ZenTownGame: React.FC<ZenTownGameProps> = ({ runtimeContext, standa
                       value={nicknameDraft}
                       onChange={(e) => setNicknameDraft(e.target.value)}
                       placeholder="e.g. SunnyBuilder"
-                      className="flex-1 min-h-[40px] rounded-lg border border-slate-300 px-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="flex-1 min-h-[44px] rounded-lg border border-slate-300 px-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                     />
                     <button
                       type="button"
                       onClick={() => void ensureSessionAndLoad(nicknameDraft, true)}
-                      className="min-h-[40px] px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                      className="min-h-[44px] px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>Switch</span>

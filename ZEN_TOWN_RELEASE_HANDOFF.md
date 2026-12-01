@@ -106,8 +106,10 @@ npm run check
 npm test
 npm run build
 
-npx devvit login
+npx devvit login --copy-paste
 npx devvit whoami
+npx devvit list apps
+npx devvit view zen-town-rise-shine
 
 # Optional server-side AI enrichment secret (game works deterministically without it)
 npx devvit settings set geminiApiKey
@@ -115,8 +117,10 @@ npx devvit settings set geminiApiKey
 # Live playtest on your <200-member public test subreddit
 npx devvit playtest <your_test_subreddit_name>
 
-# Private upload & subreddit install for judging
-npx devvit upload
+# Private upload only after slug/ownership verification and explicit approval
+npx devvit upload --copy-paste
+
+# Install only after the target subreddit and install action are approved
 npx devvit install <your_test_subreddit_name>
 ```
 

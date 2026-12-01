@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "zen-town-rise-and-shine",
+  "name": "zen-town-rise-shine",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -38,7 +38,6 @@
       "geminiApiKey": {
         "type": "string",
         "label": "Gemini API Key (optional, server-only)",
-        "defaultValue": "",
         "isSecret": true
       }
     }

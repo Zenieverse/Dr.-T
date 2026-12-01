@@ -3,6 +3,9 @@
 **Competition:** Reddit Game of the Day 2026 (Nov 11 – Dec 8, 2026)  
 **Primary Track:** Best Daily Game  
 **Developer:** Zenieverse × Dr. T  
+**Devvit app slug:** `zen-town-rise-shine`
+
+**Tagline:** *Build together. Rise together. Make every day count.*
 
 ---
 
@@ -32,7 +35,23 @@ Financial precision and invoice sustainability logic in `engine/microbizBridge.t
 ## Competition Readiness Checklist
 
 - [x] Dedicated Devvit Interactive Post configuration (`devvit.json`, `post.dir`, `server.entry`, scheduler daily reset, moderator menu action)
+- [x] App named `zen-town-rise-shine` appears in the authenticated account's Devvit app list; this does not independently verify portal ownership or version history
 - [x] App-root `README.md` inside `/reddit-games/zen-town-rise-and-shine/`
 - [x] Automated unit, concurrency (20 parallel players), rollover, MicroBiz parity, and Devvit Redis/scheduler tests passing
-- [ ] Live `npx devvit upload` & `<200`-member public test subreddit verification (requires creator's Reddit Devvit CLI authentication outside sandbox)
-- [ ] `<1`-minute gameplay demo video recorded (plan ready in `DEMO_AND_VIDEO_PLAN.md`)
+- [ ] First upload/version (requires explicit upload approval)
+- [ ] Developers app page access and ownership independently verified
+- [ ] Live playtest and Reddit test post in an approved `<200`-member subreddit
+- [ ] Gameplay demo video recorded (storyboard ready in `DEMO_AND_VIDEO_PLAN.md`)
+
+## Submission Links and Test-Post Checklist
+
+- **Devvit app page:** `https://developers.reddit.com/apps/zen-town-rise-shine` — canonical URL supplied for the claimed slug; page access and app details have not been independently verified.
+- **Public Reddit test post:** Pending. No post has been created and no permalink is available.
+
+Before creating or submitting the public test-post link:
+
+1. Confirm the selected subreddit is public, the account can moderate it, and it meets the competition's membership limit.
+2. Obtain approval for any required upload, installation, playtest, and post-creation actions. The current CLI upload flow may create a default playtest subreddit and install the app.
+3. Create the daily challenge post using the **New Zen Town Daily Post** moderator action in the approved subreddit.
+4. Verify the post is publicly accessible and launches the interactive game; test the six actions, shift completion, and saved game state.
+5. Record the actual Reddit permalink only after confirming it works from a public or logged-out view.

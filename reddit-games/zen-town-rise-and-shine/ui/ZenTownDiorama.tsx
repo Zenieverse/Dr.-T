@@ -177,8 +177,18 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
               <g
                 key={b.id}
                 transform={`translate(${pos.x}, ${pos.y}) scale(${scaleBoost})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${b.name}, level ${b.level}, ${b.condition}. Select building.`}
+                aria-pressed={isSelected}
                 onClick={() => handleBuildingClick(b)}
-                className="cursor-pointer transition-transform duration-200 hover:scale-105"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleBuildingClick(b);
+                  }
+                }}
+                className="cursor-pointer transition-transform duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700"
               >
                 {/* Selection Halo */}
                 {isSelected && (
@@ -296,7 +306,7 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
           <button
             type="button"
             onClick={() => onTriggerAction(selectedBuilding.bonusAction)}
-            className="shrink-0 min-h-[40px] px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors whitespace-nowrap"
+            className="shrink-0 min-h-[44px] px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors whitespace-nowrap"
           >
             Run {selectedBuilding.bonusAction} Here
           </button>

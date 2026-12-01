@@ -2,6 +2,8 @@
 
 **Build together. Rise together. Make every day count.**
 
+**Devvit app slug:** `zen-town-rise-shine`
+
 **Developer:** Zenieverse  
 **Parent Ecosystem:** Dr. T  
 **Target Platform:** Reddit Devvit Interactive Post (`@devvit/web`) & Dr. T Web Module  
@@ -67,6 +69,9 @@ From the Dr. T repo root:
 
 From `reddit-games/zen-town-rise-and-shine/`:
 - Install Devvit dependencies & build: `npm install && npm run check && npm test && npm run build`
-- Live playtest on Reddit: `npx devvit login && npx devvit playtest <your_test_subreddit>`
+- If login is needed in Codespaces: `npx devvit login --copy-paste`
+- Verify the CLI and authenticated app: `npx devvit --version` (0.13.9+ required for uploads), `npx devvit whoami`, and `npx devvit list apps`; confirm the claimed slug and owner in the Developer Portal. `devvit view` may fail before the first stable version exists.
+- Live playtest on an authorized test subreddit: `npx devvit playtest <your_test_subreddit>`
+- Private upload after explicit approval: `npm run upload`. With no `dev.subreddit` configured, the CLI automatically creates a default playtest subreddit and installs the app; approve those side effects as well.
 
 See `DEPLOYMENT.md` for full upload, secret setup, and test subreddit steps.
