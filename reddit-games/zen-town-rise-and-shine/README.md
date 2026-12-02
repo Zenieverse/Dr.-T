@@ -2,7 +2,9 @@
 
 **Build together. Rise together. Make every day count.**
 
-**Devvit app slug:** `zen-town-rise-shine`
+- **Devvit app slug:** `zen-town-rise-shine`
+- **Live Reddit game post:** [Play Zen Town](https://www.reddit.com/r/zen_town_rise_shi_dev/comments/1yajdtb/zen_town_rise_and_shine_20261202_festival_plaza/)
+- **Gameplay demo:** [Watch the gameplay demo](https://youtu.be/EcG4NIuHniQ?si=VIsj3ZZscnZXle_e)
 
 **Developer:** Zenieverse  
 **Parent Ecosystem:** Dr. T  
@@ -42,7 +44,8 @@ Each player spends **4 Action Points (AP)** per day choosing among 6 strategic c
 
 ## Reddit Devvit Integration & Tech Stack
 
-- **Runtime:** `@devvit/web/server` (`createServer`, `getServerPort`, `reddit`, `redis`, `context`, `settings`) + React 18 + Tailwind CSS v4 + Lucide icons.
+- **Client & build:** React 18 + TypeScript, built with Vite (`vite.devvit.config.ts`); the Devvit server uses `@devvit/web/server` (`createServer`, `getServerPort`, `reddit`, `redis`, `context`, `settings`) and is bundled as CommonJS with esbuild.
+- **UI libraries:** Tailwind CSS v4 + Lucide icons.
 - **Persistence:** Devvit Redis (`zen_town:town:<day>`, `zen_town:profile:<actorId>`, `zen_town:run:<day>:<actorId>`, `zen_town:lb:*`, `zen_town:share:<day>:<actorId>`) with atomic transaction guards in hosted mode and mutex-protected JSON storage for local Dr. T preview.
 - **Reddit Permissions & Menu:** Moderator menu action **"New Zen Town Daily Post"** (`/internal/menu/create-daily-post`) and explicit player-confirmed comment sharing (`asUser: ["SUBMIT_COMMENT"]`, one share per UTC day).
 - **Server-Side AI Enrichment (Optional):** Gemma 4 -> Gemini 4 Hydrogen -> deterministic advisor (`generativelanguage.googleapis.com` allowlisted in `devvit.json`, secret stored via `npx devvit settings set geminiApiKey`).
@@ -68,10 +71,14 @@ From the Dr. T repo root:
 - Launch Dr. T preview: `npm run dev` -> `http://localhost:3000/?tab=zen-town` or `http://localhost:3000/zen-town`
 
 From `reddit-games/zen-town-rise-and-shine/`:
-- Install Devvit dependencies & build: `npm install && npm run check && npm test && npm run build`
+- Install dependencies: `npm install`
+- Type-check: `npm run check`
+- Run the Zen Town test suite: `npm run test:zentown`
+- Build the Vite client and Devvit server bundle: `npm run build`
+- Launch the local Vite client: `npm run dev`
 - If login is needed in Codespaces: `npx devvit login --copy-paste`
 - Verify the CLI and authenticated app: `npx devvit --version` (0.13.9+ required for uploads), `npx devvit whoami`, and `npx devvit list apps`; confirm the claimed slug and owner in the Developer Portal. `devvit view` may fail before the first stable version exists.
-- Live playtest on an authorized test subreddit: `npx devvit playtest <your_test_subreddit>`
+- Live playtest on an authorized test subreddit: `npm run playtest -- <your_test_subreddit>`
 - Private upload after explicit approval: `npm run upload`. With no `dev.subreddit` configured, the CLI automatically creates a default playtest subreddit and installs the app; approve those side effects as well.
 
 See `DEPLOYMENT.md` for full upload, secret setup, and test subreddit steps.
