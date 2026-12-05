@@ -14,3 +14,13 @@ declare module '@devvit/web/server' {
     listen(port: number, cb?: () => void): void;
   };
 }
+
+declare module '@devvit/web/client' {
+  export function requestExpandedMode(
+    event: MouseEvent,
+    entry?: string,
+    options?: { title?: string }
+  ): void;
+  export function exitExpandedMode(event: MouseEvent): void;
+  export function getWebViewMode(): 'inline' | 'expanded';
+}

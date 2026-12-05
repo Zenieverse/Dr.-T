@@ -14,6 +14,7 @@ import {
 } from '../engine/gameEngine';
 import { ACHIEVEMENTS_CATALOG } from '../engine/achievements';
 import {
+  BuildingId,
   GameSnapshotResponse,
   PlayerDailyRun,
   PlayerProfile,
@@ -33,6 +34,16 @@ const VALID_ACTIONS = new Set<ZenActionId>([
   'HELP',
   'INNOVATE',
   'RESTOCK',
+]);
+
+const VALID_BUILDINGS = new Set<BuildingId>([
+  'bakery',
+  'market',
+  'garden',
+  'workshop',
+  'treasury',
+  'lab',
+  'plaza',
 ]);
 
 let ephemeralSessionSecret: string | null = null;
@@ -308,7 +319,10 @@ export function registerZenTownRoutes(
       if (!actor) {
         return res.status(401).json({
           error: 'UNAUTHENTICATED_SESSION',
-          message: 'Initialize a server session via POST /api/zen-town/auth/session first.',
+          message:
+            platform === 'reddit_devvit'
+              ? 'Sign in to Reddit to play Zen Town, save your daily streak, and contribute to the town.'
+              : 'Initialize a server session via POST /api/zen-town/auth/session first.',
         });
       }
       const dayKey = getDayKey();
@@ -327,7 +341,13 @@ export function registerZenTownRoutes(
       }
       const actor = await resolveActorFromReq(req);
       if (!actor) {
-        return res.status(401).json({ error: 'UNAUTHENTICATED_SESSION' });
+        return res.status(401).json({
+          error: 'UNAUTHENTICATED_SESSION',
+          message:
+            platform === 'reddit_devvit'
+              ? 'Sign in to Reddit to take actions in Zen Town.'
+              : 'Initialize a server session via POST /api/zen-town/auth/session first.',
+        });
       }
       if (!checkSimpleRateLimit(`action:${actor.actorId}`, 60, 60_000)) {
         return res.status(429).json({ error: 'Action rate limit exceeded.' });
@@ -338,6 +358,17 @@ export function registerZenTownRoutes(
         return res.status(400).json({ error: 'INVALID_ACTION_ID' });
       }
       const actionId = rawAction as ZenActionId;
+
+      let buildingId: BuildingId | undefined;
+      if (req.body?.buildingId !== undefined && req.body?.buildingId !== null) {
+        if (
+          typeof req.body.buildingId !== 'string' ||
+          !VALID_BUILDINGS.has(req.body.buildingId as BuildingId)
+        ) {
+          return res.status(400).json({ error: 'INVALID_BUILDING_ID' });
+        }
+        buildingId = req.body.buildingId as BuildingId;
+      }
       const dayKey = getDayKey();
 
       const [challenge, town, existingRun] = await Promise.all([
@@ -349,7 +380,7 @@ export function registerZenTownRoutes(
       const run =
         existingRun ?? createInitialDailyRun(challenge, town, actor.actorId, actor.username);
 
-      const updatedRun = applyPlayerAction({ challenge, run, actionId });
+      const updatedRun = applyPlayerAction({ challenge, run, actionId, buildingId });
       await store.saveDailyRun(updatedRun);
 
       return res.json({ dailyRun: updatedRun });

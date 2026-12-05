@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import express from 'express';
 import {
@@ -16,6 +17,7 @@ import {
   generateDailyChallenge,
   sortLeaderboardEntries,
 } from '../engine/gameEngine';
+import { GameSnapshotResponse } from '../engine/types';
 import { calculateTownInvoiceCashflow, roundZenMoney } from '../engine/microbizBridge';
 import { calculateInvoiceTotals } from '../../../src/services/payflowMath';
 import {
@@ -179,7 +181,92 @@ async function runTests() {
     );
   });
 
-  // 4. Concurrency & Duplicate submission protection
+  await check('All six actions keep indicators bounded, including at the indicator caps', () => {
+    const challenge = generateDailyChallenge('2026-11-19');
+    const town = createInitialCollectiveTownState('2026-11-19');
+    const indicatorKeys: Array<keyof ReturnType<typeof createInitialDailyRun>['localIndicators']> = [
+      'prosperity',
+      'happiness',
+      'supplies',
+      'sustainability',
+      'innovation',
+    ];
+
+    for (const definition of ACTION_CATALOG) {
+      const run = {
+        ...createInitialDailyRun(challenge, town, 'zt_action_tester', 'ActionTester'),
+        playerCash: 100,
+        playerSupplies: 20,
+      };
+      const actionChallenge = {
+        ...challenge,
+        favoredAction: definition.id === 'HELP' ? 'SAVE' as const : 'HELP' as const,
+      };
+      const updated = applyPlayerAction({
+        challenge: actionChallenge,
+        run,
+        actionId: definition.id,
+      });
+
+      assert.equal(updated.actions.length, 1);
+      assert.equal(updated.actions[0].actionId, definition.id);
+      assert.deepEqual(updated.actions[0].deltasApplied, definition.deltas);
+      assert.equal(updated.remainingAp, run.remainingAp - definition.apCost);
+      assert.equal(updated.playerCash, run.playerCash + definition.cashDelta);
+      assert.equal(updated.playerSupplies, run.playerSupplies + definition.supplyUnitsDelta);
+      for (const key of indicatorKeys) {
+        assert.ok(updated.localIndicators[key] >= 0 && updated.localIndicators[key] <= 100);
+      }
+    }
+
+    const cappedRun = {
+      ...createInitialDailyRun(challenge, town, 'zt_cap_tester', 'CapTester'),
+      playerCash: 100,
+      playerSupplies: 20,
+      localIndicators: {
+        prosperity: 99,
+        happiness: 99,
+        supplies: 1,
+        sustainability: 99,
+        innovation: 99,
+      },
+    };
+    const capped = applyPlayerAction({
+      challenge: { ...challenge, favoredAction: 'HELP' },
+      run: cappedRun,
+      actionId: 'BUILD',
+    });
+    assert.deepEqual(capped.localIndicators, {
+      prosperity: 100,
+      happiness: 100,
+      supplies: 0,
+      sustainability: 100,
+      innovation: 100,
+    });
+  });
+
+  await check('A low-cash, empty-stock run can recover with SAVE, RESTOCK, and TRADE', () => {
+    const challenge = generateDailyChallenge('2026-11-19');
+    const town = createInitialCollectiveTownState('2026-11-19');
+    let run = {
+      ...createInitialDailyRun(challenge, town, 'zt_recovery_tester', 'RecoveryTester'),
+      playerCash: 5,
+      playerSupplies: 0,
+    };
+
+    run = applyPlayerAction({ challenge, run, actionId: 'SAVE' });
+    run = applyPlayerAction({ challenge, run, actionId: 'RESTOCK' });
+    run = applyPlayerAction({ challenge, run, actionId: 'TRADE' });
+    assert.equal(run.playerCash, 21);
+    assert.equal(run.playerSupplies, 3);
+    assert.equal(run.remainingAp, 1);
+    assert.deepEqual(
+      run.actions.map((action) => action.actionId),
+      ['SAVE', 'RESTOCK', 'TRADE']
+    );
+  });
+
+  // 6. Concurrency & Duplicate submission protection
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zen-town-test-'));
   const tmpDbPath = path.join(tmpDir, 'store.json');
   try {
@@ -346,12 +433,132 @@ async function runTests() {
         const hintBody = await hintRes.json();
         assert.equal(hintBody.source, 'deterministic_fallback');
 
+        const invalidActRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ actionId: 'NOT_AN_ACTION' }),
+        });
+        assert.equal(invalidActRes.status, 400);
+        assert.equal((await invalidActRes.json()).error, 'INVALID_ACTION_ID');
+
         const actRes = await fetch(`${baseUrl}/api/zen-town/action`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ actionId: 'RESTOCK' }),
+          body: JSON.stringify({ actionId: 'BUILD' }),
         });
         assert.equal(actRes.status, 200);
+        const actionBody = await actRes.json();
+        assert.equal(actionBody.dailyRun.actions.length, 1);
+        assert.equal(actionBody.dailyRun.actions[0].actionId, 'BUILD');
+        assert.ok(
+          actionBody.dailyRun.localIndicators.prosperity > snap.dailyRun.localIndicators.prosperity
+        );
+
+        const reloadedStateRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        assert.equal(reloadedStateRes.status, 200);
+        const reloadedState = await reloadedStateRes.json();
+        assert.equal(reloadedState.dailyRun.actions.length, 1);
+        assert.equal(reloadedState.dailyRun.remainingAp, actionBody.dailyRun.remainingAp);
+        assert.deepEqual(reloadedState.dailyRun, actionBody.dailyRun);
+
+        await check(
+          'Standalone guest mode applies all six actions through the server and starts a new guest run',
+          async () => {
+            const demoActorIds = new Set<string>();
+
+            for (const definition of ACTION_CATALOG) {
+              const demoAuthRes = await fetch(`${baseUrl}/api/zen-town/auth/session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: `Demo${definition.id}` }),
+              });
+              assert.equal(demoAuthRes.status, 201);
+              const demoAuth = (await demoAuthRes.json()) as {
+                token: string;
+                actor: { actorId: string };
+              };
+              demoActorIds.add(demoAuth.actor.actorId);
+
+              const beforeRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+                headers: { Authorization: `Bearer ${demoAuth.token}` },
+              });
+              assert.equal(beforeRes.status, 200);
+              const before = (await beforeRes.json()) as GameSnapshotResponse;
+
+              const demoActionRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${demoAuth.token}`,
+                },
+                body: JSON.stringify({ actionId: definition.id }),
+              });
+              assert.equal(demoActionRes.status, 200, `${definition.id} should be playable`);
+              const actionResponse = (await demoActionRes.json()) as {
+                dailyRun: GameSnapshotResponse['dailyRun'];
+              };
+              assert.equal(actionResponse.dailyRun.actions[0].actionId, definition.id);
+              assert.notDeepEqual(actionResponse.dailyRun.localIndicators, before.dailyRun.localIndicators);
+
+              const afterRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+                headers: { Authorization: `Bearer ${demoAuth.token}` },
+              });
+              assert.equal(afterRes.status, 200);
+              const after = (await afterRes.json()) as GameSnapshotResponse;
+              assert.deepEqual(after.dailyRun, actionResponse.dailyRun);
+            }
+
+            assert.equal(demoActorIds.size, ACTION_CATALOG.length);
+
+            const replayRes = await fetch(`${baseUrl}/api/zen-town/auth/session`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({}),
+            });
+            assert.equal(replayRes.status, 201);
+            const replay = (await replayRes.json()) as {
+              token: string;
+              actor: { actorId: string };
+            };
+            assert.ok(!demoActorIds.has(replay.actor.actorId));
+
+            const replayStateRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+              headers: { Authorization: `Bearer ${replay.token}` },
+            });
+            assert.equal(replayStateRes.status, 200);
+            const replayState = (await replayStateRes.json()) as GameSnapshotResponse;
+            assert.equal(replayState.dailyRun.actions.length, 0);
+            assert.equal(replayState.dailyRun.status, 'IN_PROGRESS');
+          }
+        );
+
+        const badBuildingRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ actionId: 'INNOVATE', buildingId: 'unknown_bldg' }),
+        });
+        assert.equal(badBuildingRes.status, 400);
+        assert.equal((await badBuildingRes.json()).error, 'INVALID_BUILDING_ID');
+
+        const mismatchBuildingRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ actionId: 'SAVE', buildingId: 'bakery' }),
+        });
+        assert.equal(mismatchBuildingRes.status, 400);
+        assert.equal((await mismatchBuildingRes.json()).error, 'INVALID_BUILDING_ACTION');
+
+        const workshopRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ actionId: 'INNOVATE', buildingId: 'workshop' }),
+        });
+        assert.equal(workshopRes.status, 200);
+        const workshopBody = await workshopRes.json();
+        assert.equal(workshopBody.dailyRun.actions.length, 2);
+        assert.equal(workshopBody.dailyRun.actions[1].targetBuilding, 'workshop');
 
         const completeRes = await fetch(`${baseUrl}/api/zen-town/complete`, {
           method: 'POST',
@@ -359,6 +566,11 @@ async function runTests() {
           body: JSON.stringify({}),
         });
         assert.equal(completeRes.status, 200);
+        const completeBody = await completeRes.json();
+        const workshopState = completeBody.town.buildings.find(
+          (b: { id: string; xp: number }) => b.id === 'workshop'
+        );
+        assert.ok(workshopState && workshopState.xp >= 25);
 
         const dupRes = await fetch(`${baseUrl}/api/zen-town/complete`, {
           method: 'POST',
@@ -385,7 +597,8 @@ async function runTests() {
         });
         assert.equal(crossOriginHostRes.status, 403);
       } finally {
-        server.close();
+        server.closeAllConnections?.();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
       }
     });
 
@@ -485,17 +698,71 @@ async function runTests() {
         assert.equal(menuRes.status, 200);
         assert.equal(createdPosts.length, 2);
       } finally {
-        server.close();
+        server.closeAllConnections?.();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
       }
     });
 
-    // 9. Devvit manifest, visual assets & UI safety checks
-    await check('devvit.json manifest, visual assets, and UI safety guards are intact', () => {
-      const rootDir = path.resolve(process.cwd(), 'reddit-games/zen-town-rise-and-shine');
+    // 9. Logged-out Reddit visitors get actionable sign-in guidance without auth bypass
+    await check('Logged-out Devvit visitors receive clear sign-in guidance without bypassing authentication', async () => {
+      const redis = new InMemoryDevvitRedis();
+      const { app: loggedOutApp } = createDevvitZenTownApp({
+        redis,
+        dayKeyProvider: () => '2026-11-26',
+        context: {
+          postId: 't3_loggedout',
+          subredditName: 'ZenTownPlaytest',
+        },
+        reddit: {
+          async getCurrentUsername() {
+            return undefined;
+          },
+          async submitComment() {
+            throw new Error('Should not submit while logged out');
+          },
+        },
+      });
+
+      const server = http.createServer(loggedOutApp);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      try {
+        const stateRes = await fetch(`${baseUrl}/api/zen-town/state`);
+        assert.equal(stateRes.status, 401);
+        const stateBody = await stateRes.json();
+        assert.equal(stateBody.error, 'UNAUTHENTICATED_SESSION');
+        assert.ok(stateBody.message.includes('Sign in to Reddit'));
+
+        const actRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actionId: 'SAVE' }),
+        });
+        assert.equal(actRes.status, 401);
+        const actBody = await actRes.json();
+        assert.equal(actBody.error, 'UNAUTHENTICATED_SESSION');
+        assert.ok(actBody.message.includes('Sign in to Reddit'));
+      } finally {
+        server.closeAllConnections?.();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
+
+    // 10. Devvit manifest, visual assets & UI safety checks
+    await check('devvit.json manifest, expanded mode, visual assets, and UI cleanup guards are intact', () => {
+      const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+      const repoRoot = path.resolve(rootDir, '../..');
       const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'devvit.json'), 'utf8'));
-      assert.equal(manifest.name, 'zen-town-rise-and-shine');
+      const packageJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+      assert.equal(manifest.name, 'zen-town-rise-shine');
+      assert.equal(packageJson.name, 'zen-town-rise-shine');
       assert.equal(manifest.post.dir, 'dist/client');
       assert.equal(manifest.post.entrypoints.default.entry, 'index.html');
+      assert.equal(manifest.post.entrypoints.default.inline, true);
+      assert.equal(manifest.post.entrypoints.game.entry, 'index.html');
       assert.equal(manifest.server.dir, 'dist/server');
       assert.equal(manifest.server.entry, 'index.cjs');
       assert.equal(manifest.permissions.redis, true);
@@ -508,18 +775,42 @@ async function runTests() {
       assert.ok(cssContent.includes('@import "tailwindcss";'));
       assert.ok(cssContent.includes('@source "../ui";'));
 
+      const mainCode = fs.readFileSync(path.join(rootDir, 'client/main.tsx'), 'utf8');
+      assert.ok(mainCode.includes('requestExpandedMode'));
+      assert.ok(mainCode.includes('exitExpandedMode'));
+      assert.ok(mainCode.includes('getWebViewMode'));
+
       for (const file of ['dawn-hero.jpg', 'mascot-sunny.jpg', 'crest-emblem.jpg']) {
         assert.ok(fs.existsSync(path.join(rootDir, 'assets', file)), `Missing assets/${file}`);
         assert.ok(
-          fs.existsSync(path.resolve(process.cwd(), 'public/zen-town', file)),
+          fs.existsSync(path.resolve(repoRoot, 'public/zen-town', file)),
           `Missing public/zen-town/${file}`
         );
       }
 
       const uiCode = fs.readFileSync(path.join(rootDir, 'ui/ZenTownGame.tsx'), 'utf8');
+      const dioramaCode = fs.readFileSync(path.join(rootDir, 'ui/ZenTownDiorama.tsx'), 'utf8');
       assert.ok(!uiCode.includes('window.alert('));
       assert.ok(!uiCode.includes('window.open('));
+      assert.ok(!uiCode.includes('PLAY DEMO'));
+      assert.ok(!uiCode.includes('REPLAY DEMO'));
+      assert.ok(!uiCode.includes('Replay Demo'));
+      assert.ok(!uiCode.includes('Preview experience only'));
+      assert.ok(!uiCode.includes('Preview only, not a public Reddit release'));
+      assert.ok(!uiCode.includes('standalone demo'));
       assert.ok(uiCode.includes('min-h-[44px]'));
+      assert.ok(uiCode.includes('Your first shift'));
+      assert.ok(uiCode.includes('role="progressbar"'));
+      assert.ok(uiCode.includes('Play Today’s Shift'));
+      assert.ok(uiCode.includes('View Today’s Outcome'));
+      assert.ok(uiCode.includes('First-time walkthrough'));
+      assert.ok(uiCode.includes('Five community indicators'));
+      assert.ok(uiCode.includes('How to Play'));
+      assert.ok(uiCode.includes('New Guest Run'));
+      assert.ok(uiCode.includes('mutationInFlightRef'));
+      assert.ok(uiCode.includes('Sign in to Reddit to Play Zen Town'));
+      assert.ok(dioramaCode.includes('Shift Completed Today'));
+      assert.ok(dioramaCode.includes('selectedBuilding.id'));
     });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

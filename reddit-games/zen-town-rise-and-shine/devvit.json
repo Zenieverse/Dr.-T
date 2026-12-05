@@ -1,12 +1,16 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "zen-town-rise-and-shine",
+  "name": "zen-town-rise-shine",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
       "default": {
         "entry": "index.html",
-        "height": "tall"
+        "height": "tall",
+        "inline": true
+      },
+      "game": {
+        "entry": "index.html"
       }
     }
   },
@@ -38,7 +42,6 @@
       "geminiApiKey": {
         "type": "string",
         "label": "Gemini API Key (optional, server-only)",
-        "defaultValue": "",
         "isSecret": true
       }
     }

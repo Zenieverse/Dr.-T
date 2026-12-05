@@ -2,6 +2,8 @@
 
 ## 1. Dual-Runtime Design & Isolation
 
+**Canonical Reddit Devvit app slug:** `zen-town-rise-shine`
+
 Zen Town lives completely inside `/reddit-games/zen-town-rise-and-shine/` so it builds both:
 1. **As a standalone Reddit Devvit Interactive Post (`@devvit/web`)** via `vite.devvit.config.ts` (`publicDir: 'assets'`) and `server/devvitRuntimeEntry.ts`.
 2. **As a native module inside the Dr. T platform** via `?tab=zen-town` / `#zen-town` / `/zen-town` and `/api/zen-town/*` mounted on `server.impl.ts`.

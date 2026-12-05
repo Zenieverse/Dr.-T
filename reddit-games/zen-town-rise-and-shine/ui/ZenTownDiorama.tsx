@@ -6,7 +6,10 @@ export interface ZenTownDioramaProps {
   activeIndicators: TownIndicators;
   highlightedBuilding?: BuildingId | null;
   onSelectBuilding?: (building: TownBuildingState) => void;
-  onTriggerAction?: (actionId: ZenActionId) => void;
+  onTriggerAction?: (actionId: ZenActionId, buildingId: BuildingId) => void;
+  actionDisabled?: boolean;
+  shiftCompleted?: boolean;
+  onViewOutcome?: () => void;
 }
 
 const BUILDING_POSITIONS: Record<
@@ -28,6 +31,9 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
   highlightedBuilding,
   onSelectBuilding,
   onTriggerAction,
+  actionDisabled = false,
+  shiftCompleted = false,
+  onViewOutcome,
 }) => {
   const [selectedId, setSelectedId] = useState<BuildingId>('plaza');
   const activeId = highlightedBuilding ?? selectedId;
@@ -177,8 +183,18 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
               <g
                 key={b.id}
                 transform={`translate(${pos.x}, ${pos.y}) scale(${scaleBoost})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${b.name}, level ${b.level}, ${b.condition}. Select building.`}
+                aria-pressed={isSelected}
                 onClick={() => handleBuildingClick(b)}
-                className="cursor-pointer transition-transform duration-200 hover:scale-105"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleBuildingClick(b);
+                  }
+                }}
+                className="cursor-pointer transition-transform duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700"
               >
                 {/* Selection Halo */}
                 {isSelected && (
@@ -293,13 +309,32 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
           </div>
         </div>
         {onTriggerAction && (
-          <button
-            type="button"
-            onClick={() => onTriggerAction(selectedBuilding.bonusAction)}
-            className="shrink-0 min-h-[40px] px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors whitespace-nowrap"
-          >
-            Run {selectedBuilding.bonusAction} Here
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={shiftCompleted || actionDisabled}
+              aria-disabled={shiftCompleted || actionDisabled}
+              onClick={() => onTriggerAction(selectedBuilding.bonusAction, selectedBuilding.id)}
+              className={`min-h-[44px] px-3.5 py-2 rounded-lg font-semibold transition-colors whitespace-nowrap ${
+                shiftCompleted || actionDisabled
+                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                  : 'bg-amber-600 hover:bg-amber-700 text-white'
+              }`}
+            >
+              {shiftCompleted
+                ? 'Shift Completed Today'
+                : `Run ${selectedBuilding.bonusAction} Here`}
+            </button>
+            {shiftCompleted && onViewOutcome && (
+              <button
+                type="button"
+                onClick={onViewOutcome}
+                className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-semibold transition-colors whitespace-nowrap"
+              >
+                View Today’s Outcome
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

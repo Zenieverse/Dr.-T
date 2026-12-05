@@ -698,8 +698,9 @@ export function applyPlayerAction(params: {
   challenge: DailyChallenge;
   run: PlayerDailyRun;
   actionId: ZenActionId;
+  buildingId?: BuildingId;
 }): PlayerDailyRun {
-  const { challenge, run, actionId } = params;
+  const { challenge, run, actionId, buildingId } = params;
 
   if (run.dayKey !== challenge.dayKey) {
     throw new GameRuleError(
@@ -718,6 +719,26 @@ export function applyPlayerAction(params: {
   }
 
   const def = getActionDefinition(actionId);
+
+  let resolvedTargetBuilding: BuildingId = def.targetBuilding;
+  if (buildingId !== undefined) {
+    const building = createInitialBuildings().find((b) => b.id === buildingId);
+    if (!building) {
+      throw new GameRuleError(
+        400,
+        'INVALID_BUILDING_ID',
+        `Unknown town building: ${String(buildingId)}.`
+      );
+    }
+    if (building.bonusAction !== actionId) {
+      throw new GameRuleError(
+        400,
+        'INVALID_BUILDING_ACTION',
+        `${building.name} supports ${building.bonusAction}, not ${actionId}.`
+      );
+    }
+    resolvedTargetBuilding = building.id;
+  }
 
   if (run.remainingAp < def.apCost) {
     throw new GameRuleError(
@@ -777,7 +798,7 @@ export function applyPlayerAction(params: {
   const record: AppliedActionRecord = {
     step: run.actions.length + 1,
     actionId,
-    targetBuilding: def.targetBuilding,
+    targetBuilding: resolvedTargetBuilding,
     apSpent: def.apCost,
     cashDelta: def.cashDelta,
     supplyUnitsDelta: def.supplyUnitsDelta,
