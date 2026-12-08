@@ -161,7 +161,7 @@ export async function generateStrategicHint(
     recommendedAction: fallbackAction,
     hintText:
       run.remainingAp === 0
-        ? 'You have spent all Action Points for today—tap Finish Day to claim your neighborhood contribution.'
+        ? 'You have spent all Action Points for today—tap Finish Shift & See Outcome to lock in your contribution.'
         : `Try ${fallbackDef.label} (${fallbackDef.apCost} AP): it advances today’s ${INDICATOR_META[challenge.targetMetric].label} goal (${run.localIndicators[challenge.targetMetric]}/${challenge.targetThreshold}) while preserving liquid cash.`,
     microbizReasoning: fallbackDef.microbizPrinciple,
     source: 'deterministic_fallback',

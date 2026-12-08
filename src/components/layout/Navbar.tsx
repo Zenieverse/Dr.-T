@@ -43,7 +43,8 @@ import {
   Flower2,
   Layers,
   Glasses,
-  Sunrise
+  Sunrise,
+  TrendingUp
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -139,6 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'economy', label: 'Agent Economy', icon: <Zap className="w-4 h-4 text-amber-500" /> },
     { id: 'solarfilament', label: '☀️ Solar Filament Lab', icon: <Sun className="w-4 h-4 text-amber-500" />, badge: 'Kaggle PQ' },
     { id: 'buildarena', label: '🚀 BuildArena S02', icon: <Rocket className="w-4 h-4 text-cyan-500" />, badge: 'Zenith-01' },
+    { id: 'cmc-intelligence', label: 'CMC Market Intel', icon: <TrendingUp className="w-4 h-4 text-emerald-600" />, badge: 'CMC 2026' },
     { id: 'gcp', label: 'Google Cloud & Firestore', icon: <Cloud className="w-4 h-4 text-sky-500" />, badge: 'GCP' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-slate-400" /> },
   ];
@@ -335,6 +337,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   return 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black shadow-md shadow-amber-500/25 ring-1 ring-amber-300/40';
                 case 'buildarena':
                   return 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-md shadow-cyan-500/25 ring-1 ring-cyan-300/40';
+                case 'cmc-intelligence':
+                  return 'bg-slate-900 text-white shadow-md shadow-slate-900/25 ring-1 ring-emerald-400/40';
                 case 'gcp':
                   return 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25 ring-1 ring-sky-300/40';
                 case 'population-health':

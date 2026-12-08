@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zen Town: Rise and Shine — Gameplay Source Package Download</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b1117;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      max-width: 680px;
+      width: 100%;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.38);
+      color: #34d399;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 8px 0; font-size: 20px; color: #fbbf24; word-break: break-word; }
+    h2 { margin: 20px 0 8px 0; font-size: 15px; color: #f8fafc; }
+    p { margin: 0 0 12px 0; font-size: 14px; line-height: 1.5; color: #94a3b8; }
+    .meta {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      word-break: break-all;
+      margin-bottom: 16px;
+    }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      box-sizing: border-box;
+    }
+    .btn-primary { background: #10b981; color: #022c22; }
+    .btn-accent { background: #38bdf8; color: #082f49; }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; font-size: 13px; }
+    .status { margin-top: 10px; font-size: 13px; font-weight: 600; color: #52f28d; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">VERIFIED PORTABLE PACKAGE · 20 FILES (15 SOURCE/ASSET + 5 DOCS)</div>
+    <h1>ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip</h1>
+    <p>
+      Portable gameplay source archive for <strong>Zen Town: Rise and Shine</strong>
+      targeting <code>Zenieverse/Dr.-T</code> branch <code>feat/zen-town-reddit-game</code>
+      (<code>reddit-games/zen-town-rise-and-shine/</code>). The 10 protected Codespaces Devvit files are excluded.
+    </p>
+    <div class="meta">
+      <div><strong>Archive:</strong> ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip</div>
+      <div><strong>Byte Size:</strong> 2,796,983 bytes</div>
+      <div><strong>SHA-256:</strong> 8cbb195b93dab60a0a052bdc3ed8c0d2aedcf988d992d6b4362ab30a130185f0</div>
+      <div><strong>Contents:</strong> 20 files total (15 gameplay source &amp; asset files + 5 manifest/guide docs)</div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="blobDownloadBtn">
+        Download ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip (2.80 MB)
+      </button>
+      <a class="btn btn-accent" href="/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip" download="ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip">
+        Direct ZIP Download Link
+      </a>
+      <button type="button" class="btn btn-secondary" id="copyVerifyBtn">
+        Copy Codespaces Checksum &amp; Unzip Verification Command
+      </button>
+    </div>
+    <div class="status" id="statusMsg"></div>
+
+    <h2>Codespaces Verification Command</h2>
+    <div class="meta">
+      sha256sum ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip &amp;&amp; unzip -t ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip
+    </div>
+  </main>
+
+  <script>
+    const statusEl = document.getElementById('statusMsg');
+    const blobBtn = document.getElementById('blobDownloadBtn');
+    const copyBtn = document.getElementById('copyVerifyBtn');
+
+    blobBtn.addEventListener('click', async () => {
+      statusEl.textContent = 'Downloading ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip...';
+      try {
+        const res = await fetch('/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip', { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error('HTTP ' + res.status);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(new Blob([blob], { type: 'application/zip' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        statusEl.textContent = 'Downloaded ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip (' + blob.size.toLocaleString() + ' bytes).';
+      } catch (err) {
+        statusEl.textContent = 'Direct download fallback: tap "Direct ZIP Download Link" above.';
+      }
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const cmd = 'sha256sum ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip && unzip -t ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip';
+      try {
+        await navigator.clipboard.writeText(cmd);
+        statusEl.textContent = 'Copied verification command to clipboard.';
+      } catch {
+        statusEl.textContent = 'Clipboard unavailable; copy the command shown below manually.';
+      }
+    });
+  </script>
+</body>
+</html>

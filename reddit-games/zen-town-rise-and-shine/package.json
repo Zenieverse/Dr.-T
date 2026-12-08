@@ -6,7 +6,7 @@
   "description": "Zen Town: Rise and Shine — Cooperative daily miniature-town strategy game for Reddit Devvit (Zenieverse x Dr. T).",
   "scripts": {
     "dev": "vite --config vite.devvit.config.ts",
-    "build:client": "vite build --config vite.devvit.config.ts",
+    "build:client": "NODE_ENV=production vite build --config vite.devvit.config.ts --mode production",
     "build:server": "esbuild server/devvitRuntimeEntry.ts --bundle --platform=node --format=cjs --outfile=dist/server/index.cjs",
     "build": "npm run build:client && npm run build:server",
     "playtest": "devvit playtest",

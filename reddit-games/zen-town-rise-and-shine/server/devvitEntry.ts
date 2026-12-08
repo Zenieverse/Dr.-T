@@ -13,9 +13,10 @@ import { registerZenTownRoutes, sanitizeDisplayName } from './expressRouter';
  */
 export interface DevvitRedditApiLike {
   getCurrentUsername(): Promise<string | undefined>;
+  getCurrentSubreddit?(): Promise<{ name: string }>;
   getCurrentSubredditName?(): Promise<string>;
   submitComment(params: {
-    id: string;
+    id: `t1_${string}` | `t3_${string}`;
     text: string;
     runAs?: 'USER' | 'APP';
   }): Promise<{ id: string }>;
@@ -72,7 +73,8 @@ export function createDevvitZenTownApp(deps: DevvitServerDependencies): {
       };
     },
     shareToRedditImpl: async ({ markdown }) => {
-      if (!deps.context.postId) {
+      const postId = deps.context.postId;
+      if (!postId || (!postId.startsWith('t3_') && !postId.startsWith('t1_'))) {
         return {
           posted: false,
           commentId: null,
@@ -80,17 +82,29 @@ export function createDevvitZenTownApp(deps: DevvitServerDependencies): {
         };
       }
       const comment = await deps.reddit.submitComment({
-        id: deps.context.postId,
+        id: postId as `t1_${string}` | `t3_${string}`,
         text: markdown,
         runAs: 'USER',
       });
       return {
         posted: true,
         commentId: comment.id,
-        note: `Published directly to Reddit post ${deps.context.postId}.`,
+        note: `Published directly to Reddit post ${postId}.`,
       };
     },
   });
+
+  const resolveSubredditName = async (): Promise<string> => {
+    if (deps.context.subredditName) return deps.context.subredditName;
+    if (deps.reddit.getCurrentSubreddit) {
+      const sub = await deps.reddit.getCurrentSubreddit();
+      if (sub?.name) return sub.name;
+    }
+    if (deps.reddit.getCurrentSubredditName) {
+      return await deps.reddit.getCurrentSubredditName();
+    }
+    return '';
+  };
 
   // Devvit Scheduler endpoint (configured in devvit.json -> scheduler.tasks.daily-town-sunrise)
   app.post('/internal/scheduler/daily-reset', async (_req: Request, res: Response) => {
@@ -101,11 +115,7 @@ export function createDevvitZenTownApp(deps: DevvitServerDependencies): {
 
       let postId: string | null = null;
       if (deps.reddit.submitCustomPost) {
-        const subredditName =
-          deps.context.subredditName ||
-          (deps.reddit.getCurrentSubredditName
-            ? await deps.reddit.getCurrentSubredditName()
-            : '');
+        const subredditName = await resolveSubredditName();
         if (subredditName) {
           const post = await deps.reddit.submitCustomPost({
             subredditName,
@@ -126,9 +136,8 @@ export function createDevvitZenTownApp(deps: DevvitServerDependencies): {
         challengeTitle: challenge.title,
         postId,
       });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Daily scheduler task failed';
-      return res.status(500).json({ success: false, error: msg });
+    } catch {
+      return res.status(500).json({ success: false, error: 'Daily scheduler task failed' });
     }
   });
 
@@ -137,11 +146,7 @@ export function createDevvitZenTownApp(deps: DevvitServerDependencies): {
     try {
       const todayKey = getDayKey();
       const challenge = generateDailyChallenge(todayKey);
-      const subredditName =
-        deps.context.subredditName ||
-        (deps.reddit.getCurrentSubredditName
-          ? await deps.reddit.getCurrentSubredditName()
-          : '');
+      const subredditName = await resolveSubredditName();
 
       if (!subredditName || !deps.reddit.submitCustomPost) {
         return res.status(400).json({
@@ -162,9 +167,8 @@ export function createDevvitZenTownApp(deps: DevvitServerDependencies): {
         navigateTo: `https://reddit.com/r/${subredditName}/comments/${post.id.replace(/^t3_/, '')}`,
         postId: post.id,
       });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Menu post creation failed';
-      return res.status(500).json({ error: msg });
+    } catch {
+      return res.status(500).json({ error: 'Menu post creation failed' });
     }
   });
 

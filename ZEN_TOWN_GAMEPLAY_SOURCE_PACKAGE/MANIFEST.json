@@ -1,0 +1,198 @@
+{
+  "packageName": "ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE",
+  "packageVersion": "1.0.1-hardened-20261206",
+  "supersedesVersion": "1.0.0-source-freeze-20261206",
+  "generatedAtUtc": "2026-12-07T04:47:20.000Z",
+  "projectIdentity": {
+    "repository": "Zenieverse/Dr.-T",
+    "branch": "feat/zen-town-reddit-game",
+    "subproject": "reddit-games/zen-town-rise-and-shine/",
+    "devvitSlug": "zen-town-rise-shine",
+    "displayName": "Zen Town: Rise and Shine"
+  },
+  "builtAgainstCodespacesDevvitSdk": false,
+  "verification": {
+    "typescriptCheckExit": 0,
+    "testSuiteName": "npm run test:zentown",
+    "testAssertionsPassed": 17,
+    "testAssertionsTotal": 17,
+    "rootLintExit": 0
+  },
+  "standaloneConfig": {
+    "hostRuntimeContext": "drt_host",
+    "standaloneFlag": true,
+    "routes": [
+      "/zen-town",
+      "/?tab=zen-town",
+      "/api/zen-town/*"
+    ],
+    "staticAssetPath": "public/zen-town/",
+    "backendRouterMount": "registerZenTownRoutes(app, getGemini) in server.impl.ts",
+    "scripts": {
+      "dev": "npm run dev",
+      "lint": "npm run lint",
+      "test": "npm run test:zentown",
+      "build": "npm run build"
+    },
+    "excludedSecretsAndCaches": [
+      ".env",
+      ".env.*",
+      "*.key",
+      "*.pem",
+      ".data/",
+      "node_modules/",
+      "dist/",
+      "build/",
+      ".next/"
+    ]
+  },
+  "protectedCodespacesFilesNotPackaged": [
+    "reddit-games/zen-town-rise-and-shine/client/game.tsx",
+    "reddit-games/zen-town-rise-and-shine/client/main.tsx",
+    "reddit-games/zen-town-rise-and-shine/client/index.html",
+    "reddit-games/zen-town-rise-and-shine/client/index.css",
+    "reddit-games/zen-town-rise-and-shine/devvit.json",
+    "reddit-games/zen-town-rise-and-shine/vite.devvit.config.ts",
+    "reddit-games/zen-town-rise-and-shine/server/devvitRuntimeEntry.ts",
+    "reddit-games/zen-town-rise-and-shine/server/devvit.d.ts",
+    "reddit-games/zen-town-rise-and-shine/package.json",
+    "reddit-games/zen-town-rise-and-shine/tsconfig.json"
+  ],
+  "monorepoRootExternalDependencies": {
+    "tests/zenTown.test.ts": [
+      "../../../src/services/payflowMath"
+    ]
+  },
+  "includedSourceAndAssetCount": 15,
+  "includedDocumentationCount": 5,
+  "totalPackagedFiles": 20,
+  "files": [
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/engine/types.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/engine/types.ts",
+      "category": "engine",
+      "bytes": 6113,
+      "sha256": "8e959c9904b78ce56dfe79010948f56757a40e01fe516edbb3408590483ba402"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/engine/gameEngine.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/engine/gameEngine.ts",
+      "category": "engine",
+      "bytes": 36369,
+      "sha256": "46611f167a1651029564c3f61645ee6748f904502ec80d8bf9dd097b1f8d937c"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/engine/achievements.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/engine/achievements.ts",
+      "category": "engine",
+      "bytes": 3250,
+      "sha256": "1368aa743ccc9c40b9e03752a5f047f66af161f7c026116f842396099d68402e"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/engine/microbizBridge.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/engine/microbizBridge.ts",
+      "category": "engine",
+      "bytes": 6473,
+      "sha256": "fa3677580a560ec43a482c09410f149a30d525a6dbd9a29b2ae0b00e1629d833"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/ui/ZenTownGame.tsx",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/ui/ZenTownGame.tsx",
+      "category": "ui",
+      "bytes": 105834,
+      "sha256": "f7df617bc70356191da791ca042b705d1fe713c27f85148092700a74d2c4ec01"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/ui/ZenTownDiorama.tsx",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/ui/ZenTownDiorama.tsx",
+      "category": "ui",
+      "bytes": 17362,
+      "sha256": "dbe0282b41c843b34666eafff6c3d0bd26c92e37236d3a3d10b3e7222ff4ee82"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/ui/soundFx.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/ui/soundFx.ts",
+      "category": "ui",
+      "bytes": 1661,
+      "sha256": "1ebb6f54f6d88fe49d7a76cc0c719417c153ab593d7449a16a247ab824877d3d"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/server/expressRouter.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/server/expressRouter.ts",
+      "category": "server",
+      "bytes": 23643,
+      "sha256": "549ff814e2167332978b941bea10977e059546e285090cf86b2004269dbdb8ff"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/server/storage.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/server/storage.ts",
+      "category": "server",
+      "bytes": 15306,
+      "sha256": "7262a38a2c905ee4ba625a243f93902436700f923c33b425cb300e2acfbf626c"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/server/aiService.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/server/aiService.ts",
+      "category": "server",
+      "bytes": 9652,
+      "sha256": "537a1c7093a1a225b51ffb48a5cae7b4424a8a29f94a05dedd29fdb397a438ff"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/server/devvitEntry.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/server/devvitEntry.ts",
+      "category": "server",
+      "bytes": 5838,
+      "sha256": "75c952a92cfef001445443b4b375b828bd080d99e4a067e7d4259f831f288eff"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/tests/zenTown.test.ts",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/tests/zenTown.test.ts",
+      "category": "tests",
+      "bytes": 55373,
+      "sha256": "af8f12ce215e93242c5706e23b3cbeba32aad3aefcd41248c434ba1fd4091ac1"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/assets/crest-emblem.jpg",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/assets/crest-emblem.jpg",
+      "category": "assets",
+      "bytes": 856545,
+      "sha256": "a4bf71b27d0e52057ad529476f0d2bff6794e4aa7b4927824ba73d07cd670fe3"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/assets/dawn-hero.jpg",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/assets/dawn-hero.jpg",
+      "category": "assets",
+      "bytes": 1141548,
+      "sha256": "3d3de2c5d1d802670660b09ee1754e97f11c9e114ad8e5e1b858999aba4ec12b"
+    },
+    {
+      "packagePath": "reddit-games/zen-town-rise-and-shine/assets/mascot-sunny.jpg",
+      "sourcePath": "reddit-games/zen-town-rise-and-shine/assets/mascot-sunny.jpg",
+      "category": "assets",
+      "bytes": 749587,
+      "sha256": "b9a73726386f6ebe3ee4cd143ff344a2aba1f3411c8c2e094e0486282e965fa8"
+    }
+  ],
+  "documentationFiles": [
+    {
+      "packagePath": "DEPENDENCY_MAP.md",
+      "bytes": 5704,
+      "sha256": "d43c7ce8871e7aca7da2adf69f7941470d153131f25029e46a5990091745df17"
+    },
+    {
+      "packagePath": "RECONCILIATION_GUIDE.md",
+      "bytes": 8302,
+      "sha256": "2edcec1ee0ff7d6a355e9646c0f8734eac747e335d0fa070f51ce91f35f01467"
+    },
+    {
+      "packagePath": "VERIFICATION_CHECKLIST.md",
+      "bytes": 5512,
+      "sha256": "17a2f1fa0b92b4c58407b8ab30b55604fcc24ddd86c1c934682b9b649ac701b3"
+    },
+    {
+      "packagePath": "MANIFEST.md",
+      "bytes": 8817,
+      "sha256": "e80fbab612986fc75c8cad85e74be4473b07fb1e5cca36fba09f11aedd208664"
+    }
+  ]
+}

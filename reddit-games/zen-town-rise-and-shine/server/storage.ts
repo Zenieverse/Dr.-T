@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -34,6 +35,7 @@ export interface ZenTownStore {
     streaks: LeaderboardEntry[];
   }>;
   resetForDailyRollover(newDayKey: string): Promise<CollectiveTownState>;
+  withActorLock?<T>(actorId: string, task: () => Promise<T>): Promise<T>;
 }
 
 interface PersistedDbShape {
@@ -287,22 +289,32 @@ export class FileBackedZenTownStore implements ZenTownStore {
  */
 export interface DevvitRedisLike {
   get(key: string): Promise<string | undefined>;
-  set(key: string, value: string): Promise<string | void>;
+  set(
+    key: string,
+    value: string,
+    options?: { nx?: boolean; xx?: boolean; expiration?: Date }
+  ): Promise<string | void>;
+  del(...keys: string[]): Promise<void | number>;
   hGet(key: string, field: string): Promise<string | undefined>;
   hSet(key: string, fieldValues: Record<string, string>): Promise<number>;
   hGetAll(key: string): Promise<Record<string, string>>;
   zAdd(key: string, ...members: Array<{ member: string; score: number }>): Promise<number>;
   zRange(
     key: string,
-    start: number,
-    stop: number,
-    options?: { by?: 'rank' | 'score'; reverse?: boolean }
+    start: number | string,
+    stop: number | string,
+    options?: {
+      by: 'rank' | 'score' | 'lex';
+      reverse?: boolean;
+      limit?: { offset: number; count: number };
+    }
   ): Promise<Array<{ member: string; score: number }>>;
 }
 
 export class DevvitRedisZenTownStore implements ZenTownStore {
   private readonly redis: DevvitRedisLike;
   private mutexQueue: Promise<unknown> = Promise.resolve();
+  private readonly actorQueues = new Map<string, Promise<unknown>>();
 
   constructor(redisClient: DevvitRedisLike) {
     this.redis = redisClient;
@@ -314,40 +326,108 @@ export class DevvitRedisZenTownStore implements ZenTownStore {
     return next;
   }
 
-  public async getOrCreateTownState(dayKey: string = getUtcDayKey()): Promise<CollectiveTownState> {
-    return this.runSerialized(async () => {
-      const raw = await this.redis.get('zt:town');
-      const parsed = raw ? (JSON.parse(raw) as CollectiveTownState) : null;
-      const rolled = rollTownStateToNewDay(parsed, dayKey);
-      if (!parsed || parsed.dayKey !== rolled.dayKey) {
-        await this.redis.set('zt:town', JSON.stringify(rolled));
+  private async acquireRedisLockAndRun<T>(
+    lockKey: string,
+    task: () => Promise<T>,
+    options: { ttlMs?: number; maxWaitMs?: number } = {}
+  ): Promise<T> {
+    const ttlMs = options.ttlMs ?? 10_000;
+    const maxWaitMs = options.maxWaitMs ?? 6_000;
+    const token = crypto.randomBytes(12).toString('hex');
+    const deadline = Date.now() + maxWaitMs;
+    let acquired = false;
+
+    while (!acquired) {
+      const setResult = await this.redis.set(lockKey, token, {
+        nx: true,
+        expiration: new Date(Date.now() + ttlMs),
+      });
+      if (setResult === 'OK') {
+        acquired = true;
+        break;
       }
-      return rolled;
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for Redis lock ${lockKey}`);
+      }
+      const jitterMs = 15 + Math.floor(Math.random() * 25);
+      await new Promise((resolve) => setTimeout(resolve, jitterMs));
+    }
+
+    try {
+      return await task();
+    } finally {
+      try {
+        const owner = await this.redis.get(lockKey);
+        if (owner === token) {
+          await this.redis.del(lockKey);
+        }
+      } catch {
+        // Ignore cleanup failure; lease TTL bounds lock lifetime.
+      }
+    }
+  }
+
+  public async withActorLock<T>(actorId: string, task: () => Promise<T>): Promise<T> {
+    const prev = this.actorQueues.get(actorId) ?? Promise.resolve();
+    const next = prev
+      .catch(() => undefined)
+      .then(() => this.acquireRedisLockAndRun(`zt:lock:actor:${actorId}`, task));
+    const tail = next.catch(() => undefined).finally(() => {
+      if (this.actorQueues.get(actorId) === tail) {
+        this.actorQueues.delete(actorId);
+      }
     });
+    this.actorQueues.set(actorId, tail);
+    return next;
+  }
+
+  public async getOrCreateTownState(dayKey: string = getUtcDayKey()): Promise<CollectiveTownState> {
+    const rawFast = await this.redis.get('zt:town');
+    if (rawFast) {
+      const parsedFast = JSON.parse(rawFast) as CollectiveTownState;
+      if (parsedFast.dayKey === dayKey) {
+        return parsedFast;
+      }
+    }
+    return this.runSerialized(() =>
+      this.acquireRedisLockAndRun('zt:lock:town', async () => {
+        const raw = await this.redis.get('zt:town');
+        const parsed = raw ? (JSON.parse(raw) as CollectiveTownState) : null;
+        const rolled = rollTownStateToNewDay(parsed, dayKey);
+        if (!parsed || parsed.dayKey !== rolled.dayKey) {
+          await this.redis.set('zt:town', JSON.stringify(rolled));
+        }
+        return rolled;
+      })
+    );
   }
 
   public async updateTownState(
     dayKey: string,
     updater: (current: CollectiveTownState) => Promise<CollectiveTownState> | CollectiveTownState
   ): Promise<CollectiveTownState> {
-    return this.runSerialized(async () => {
-      const raw = await this.redis.get('zt:town');
-      const parsed = raw ? (JSON.parse(raw) as CollectiveTownState) : null;
-      const current = rollTownStateToNewDay(parsed, dayKey);
-      const updated = await updater(current);
-      await this.redis.set('zt:town', JSON.stringify(updated));
-      return updated;
-    });
+    return this.runSerialized(() =>
+      this.acquireRedisLockAndRun('zt:lock:town', async () => {
+        const raw = await this.redis.get('zt:town');
+        const parsed = raw ? (JSON.parse(raw) as CollectiveTownState) : null;
+        const current = rollTownStateToNewDay(parsed, dayKey);
+        const updated = await updater(current);
+        await this.redis.set('zt:town', JSON.stringify(updated));
+        return updated;
+      })
+    );
   }
 
   public async resetForDailyRollover(newDayKey: string): Promise<CollectiveTownState> {
-    return this.runSerialized(async () => {
-      const raw = await this.redis.get('zt:town');
-      const parsed = raw ? (JSON.parse(raw) as CollectiveTownState) : null;
-      const rolled = rollTownStateToNewDay(parsed, newDayKey);
-      await this.redis.set('zt:town', JSON.stringify(rolled));
-      return rolled;
-    });
+    return this.runSerialized(() =>
+      this.acquireRedisLockAndRun('zt:lock:town', async () => {
+        const raw = await this.redis.get('zt:town');
+        const parsed = raw ? (JSON.parse(raw) as CollectiveTownState) : null;
+        const rolled = rollTownStateToNewDay(parsed, newDayKey);
+        await this.redis.set('zt:town', JSON.stringify(rolled));
+        return rolled;
+      })
+    );
   }
 
   public async getChallengeFlavor(dayKey: string): Promise<DailyChallenge | null> {

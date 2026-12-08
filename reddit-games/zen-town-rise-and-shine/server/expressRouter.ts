@@ -202,14 +202,34 @@ export function registerZenTownRoutes(
   options: ZenTownRouterOptions = {}
 ): ZenTownStore {
   const router = express.Router();
-  const store = options.store ?? new FileBackedZenTownStore();
+  const store: ZenTownStore = options.store ?? new FileBackedZenTownStore();
   const platform = options.platform ?? 'drt_host';
   const getDayKey = options.dayKeyProvider ?? (() => getUtcDayKey());
+  const actorMutationQueues = new Map<string, Promise<unknown>>();
+
+  const runSerializedForActor = <T>(actorId: string, task: () => Promise<T>): Promise<T> => {
+    if (store.withActorLock) {
+      return store.withActorLock(actorId, task);
+    }
+    const prev = actorMutationQueues.get(actorId) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(() => task());
+    const tail = next.catch(() => undefined).finally(() => {
+      if (actorMutationQueues.get(actorId) === tail) {
+        actorMutationQueues.delete(actorId);
+      }
+    });
+    actorMutationQueues.set(actorId, tail);
+    return next;
+  };
 
   const resolveActorFromReq = async (req: Request): Promise<ZenTownActorContext | null> => {
     if (options.resolveActor) {
       const resolved = await options.resolveActor(req);
       if (resolved) return resolved;
+    }
+
+    if (platform === 'reddit_devvit') {
+      return null;
     }
 
     const authHeader = (req.headers.authorization || '').trim();
@@ -292,6 +312,12 @@ export function registerZenTownRoutes(
     if (!checkSameOriginIfPresent(req, platform)) {
       return res.status(403).json({ error: 'Origin mismatch rejected.' });
     }
+    if (platform === 'reddit_devvit') {
+      return res.status(403).json({
+        error: 'GUEST_SESSION_DISABLED_IN_DEVVIT',
+        message: 'Sign in to Reddit to continue playing Zen Town.',
+      });
+    }
     if (!checkSimpleRateLimit(`auth:${req.ip}`, 30, 60_000)) {
       return res.status(429).json({ error: 'Too many session requests. Please wait a moment.' });
     }
@@ -328,9 +354,11 @@ export function registerZenTownRoutes(
       const dayKey = getDayKey();
       const snapshot = await buildSnapshot(actor, dayKey);
       return res.json(snapshot);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to load Zen Town state';
-      return res.status(500).json({ error: msg });
+    } catch {
+      return res.status(500).json({
+        error: 'STATE_LOAD_FAILED',
+        message: 'Unable to load Zen Town right now. Please try again.',
+      });
     }
   });
 
@@ -371,25 +399,30 @@ export function registerZenTownRoutes(
       }
       const dayKey = getDayKey();
 
-      const [challenge, town, existingRun] = await Promise.all([
-        getOrBuildDailyChallenge(dayKey),
-        store.getOrCreateTownState(dayKey),
-        store.getDailyRun(dayKey, actor.actorId),
-      ]);
+      const updatedRun = await runSerializedForActor(actor.actorId, async () => {
+        const [challenge, town, existingRun] = await Promise.all([
+          getOrBuildDailyChallenge(dayKey),
+          store.getOrCreateTownState(dayKey),
+          store.getDailyRun(dayKey, actor.actorId),
+        ]);
 
-      const run =
-        existingRun ?? createInitialDailyRun(challenge, town, actor.actorId, actor.username);
+        const run =
+          existingRun ?? createInitialDailyRun(challenge, town, actor.actorId, actor.username);
 
-      const updatedRun = applyPlayerAction({ challenge, run, actionId, buildingId });
-      await store.saveDailyRun(updatedRun);
+        const nextRun = applyPlayerAction({ challenge, run, actionId, buildingId });
+        await store.saveDailyRun(nextRun);
+        return nextRun;
+      });
 
       return res.json({ dailyRun: updatedRun });
     } catch (err) {
       if (err instanceof GameRuleError) {
         return res.status(err.statusCode).json({ error: err.code, message: err.message });
       }
-      const msg = err instanceof Error ? err.message : 'Action validation failed';
-      return res.status(500).json({ error: msg });
+      return res.status(500).json({
+        error: 'ACTION_FAILED',
+        message: 'Unable to apply that action right now. Please try again.',
+      });
     }
   });
 
@@ -400,91 +433,111 @@ export function registerZenTownRoutes(
       }
       const actor = await resolveActorFromReq(req);
       if (!actor) {
-        return res.status(401).json({ error: 'UNAUTHENTICATED_SESSION' });
+        return res.status(401).json({
+          error: 'UNAUTHENTICATED_SESSION',
+          message:
+            platform === 'reddit_devvit'
+              ? 'Sign in to Reddit to continue playing Zen Town.'
+              : 'Initialize a server session via POST /api/zen-town/auth/session first.',
+        });
       }
       if (!checkSimpleRateLimit(`complete:${actor.actorId}`, 20, 60_000)) {
         return res.status(429).json({ error: 'Completion rate limit exceeded.' });
       }
 
       const dayKey = getDayKey();
-      const challenge = await getOrBuildDailyChallenge(dayKey);
-      const existingProfile =
-        (await store.getProfile(actor.actorId)) ??
-        createInitialPlayerProfile(actor.actorId, actor.username, actor.isRedditUser);
 
-      // Atomic read + finalize inside serialized store lock for collective town updates
-      const finalizedHolder: { value: ReturnType<typeof finalizePlayerDay> | null } = { value: null };
-      const currentRunPre = await store.getDailyRun(dayKey, actor.actorId);
-      if (!currentRunPre) {
-        return res.status(400).json({
-          error: 'NO_ACTIONS_TAKEN',
-          message: 'Play at least one action before completing today’s Zen Town shift.',
-        });
-      }
-      if (currentRunPre.status === 'COMPLETED') {
-        return res.status(409).json({
-          error: 'ALREADY_SUBMITTED_TODAY',
-          message: 'Duplicate submission blocked: today’s shift is already locked.',
-        });
-      }
+      const completionPayload = await runSerializedForActor(actor.actorId, async () => {
+        const challenge = await getOrBuildDailyChallenge(dayKey);
 
-      // Compute deterministic outcome inside serialized updateTownState to guarantee concurrent safety
-      const updatedTown = await store.updateTownState(dayKey, async (latestTown) => {
-        const latestRun = await store.getDailyRun(dayKey, actor.actorId);
-        if (!latestRun) {
-          throw new GameRuleError(400, 'NO_ACTIONS_TAKEN', 'Take at least one action first.');
+        // Atomic read + finalize inside serialized store lock for collective town updates
+        const finalizedHolder: { value: ReturnType<typeof finalizePlayerDay> | null } = {
+          value: null,
+        };
+        const currentRunPre = await store.getDailyRun(dayKey, actor.actorId);
+        if (!currentRunPre) {
+          throw new GameRuleError(
+            400,
+            'NO_ACTIONS_TAKEN',
+            'Play at least one action before completing today’s Zen Town shift.'
+          );
         }
-        const computed = finalizePlayerDay({
-          challenge,
-          run: latestRun,
-          profile: existingProfile,
-          town: latestTown,
-          aiExplanation: null,
+        if (currentRunPre.status === 'COMPLETED') {
+          throw new GameRuleError(
+            409,
+            'ALREADY_SUBMITTED_TODAY',
+            'Duplicate submission blocked: today’s shift is already locked.'
+          );
+        }
+
+        // Compute deterministic outcome inside serialized updateTownState to guarantee concurrent safety
+        const updatedTown = await store.updateTownState(dayKey, async (latestTown) => {
+          const [latestRun, latestProfile] = await Promise.all([
+            store.getDailyRun(dayKey, actor.actorId),
+            store.getProfile(actor.actorId),
+          ]);
+          if (!latestRun) {
+            throw new GameRuleError(400, 'NO_ACTIONS_TAKEN', 'Take at least one action first.');
+          }
+          const profileForCompletion =
+            latestProfile ??
+            createInitialPlayerProfile(actor.actorId, actor.username, actor.isRedditUser);
+          const computed = finalizePlayerDay({
+            challenge,
+            run: latestRun,
+            profile: profileForCompletion,
+            town: latestTown,
+            aiExplanation: null,
+          });
+          finalizedHolder.value = computed;
+          await store.saveDailyRun(computed.completedRun);
+          await store.saveProfile(computed.updatedProfile);
+          return computed.updatedTown;
         });
-        finalizedHolder.value = computed;
-        await store.saveDailyRun(computed.completedRun);
-        await store.saveProfile(computed.updatedProfile);
-        return computed.updatedTown;
+
+        const finalizedResult = finalizedHolder.value;
+        if (!finalizedResult) {
+          throw new Error('Finalization failed unexpectedly.');
+        }
+
+        // Optional non-scoring AI narrative enrichment after deterministic commit
+        const aiSummary = await generateOutcomeExplanation(
+          challenge,
+          finalizedResult.completedRun,
+          updatedTown,
+          await getGemini()
+        );
+        if (aiSummary) {
+          finalizedResult.completedRun.outcomeExplanation = aiSummary;
+          await store.saveDailyRun(finalizedResult.completedRun);
+        }
+
+        const leaderboards = await store.getLeaderboards(dayKey);
+        const shareMarkdown = buildRedditShareMarkdown(
+          challenge,
+          finalizedResult.completedRun,
+          updatedTown,
+          finalizedResult.updatedProfile.currentStreak
+        );
+
+        return {
+          dailyRun: finalizedResult.completedRun,
+          player: finalizedResult.updatedProfile,
+          town: updatedTown,
+          leaderboards,
+          shareMarkdown,
+        };
       });
 
-      const finalizedResult = finalizedHolder.value;
-      if (!finalizedResult) {
-        return res.status(500).json({ error: 'Finalization failed unexpectedly.' });
-      }
-
-      // Optional non-scoring AI narrative enrichment after deterministic commit
-      const aiSummary = await generateOutcomeExplanation(
-        challenge,
-        finalizedResult.completedRun,
-        updatedTown,
-        await getGemini()
-      );
-      if (aiSummary) {
-        finalizedResult.completedRun.outcomeExplanation = aiSummary;
-        await store.saveDailyRun(finalizedResult.completedRun);
-      }
-
-      const leaderboards = await store.getLeaderboards(dayKey);
-      const shareMarkdown = buildRedditShareMarkdown(
-        challenge,
-        finalizedResult.completedRun,
-        updatedTown,
-        finalizedResult.updatedProfile.currentStreak
-      );
-
-      return res.json({
-        dailyRun: finalizedResult.completedRun,
-        player: finalizedResult.updatedProfile,
-        town: updatedTown,
-        leaderboards,
-        shareMarkdown,
-      });
+      return res.json(completionPayload);
     } catch (err) {
       if (err instanceof GameRuleError) {
         return res.status(err.statusCode).json({ error: err.code, message: err.message });
       }
-      const msg = err instanceof Error ? err.message : 'Failed to complete shift';
-      return res.status(500).json({ error: msg });
+      return res.status(500).json({
+        error: 'COMPLETE_FAILED',
+        message: 'Unable to finalize today’s shift right now. Please try again.',
+      });
     }
   });
 
@@ -495,7 +548,13 @@ export function registerZenTownRoutes(
       }
       const actor = await resolveActorFromReq(req);
       if (!actor) {
-        return res.status(401).json({ error: 'UNAUTHENTICATED_SESSION' });
+        return res.status(401).json({
+          error: 'UNAUTHENTICATED_SESSION',
+          message:
+            platform === 'reddit_devvit'
+              ? 'Sign in to Reddit to continue playing Zen Town.'
+              : 'Initialize a server session via POST /api/zen-town/auth/session first.',
+        });
       }
       if (!checkSimpleRateLimit(`hint:${actor.actorId}`, 15, 60_000)) {
         return res.status(429).json({ error: 'Hint rate limit exceeded.' });
@@ -512,9 +571,11 @@ export function registerZenTownRoutes(
 
       const hint = await generateStrategicHint(challenge, run, await getGemini());
       return res.json(hint);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Hint service unavailable';
-      return res.status(500).json({ error: msg });
+    } catch {
+      return res.status(500).json({
+        error: 'HINT_UNAVAILABLE',
+        message: 'Sunny advisor is temporarily unavailable. Please try again.',
+      });
     }
   });
 
@@ -525,7 +586,13 @@ export function registerZenTownRoutes(
       }
       const actor = await resolveActorFromReq(req);
       if (!actor) {
-        return res.status(401).json({ error: 'UNAUTHENTICATED_SESSION' });
+        return res.status(401).json({
+          error: 'UNAUTHENTICATED_SESSION',
+          message:
+            platform === 'reddit_devvit'
+              ? 'Sign in to Reddit to continue playing Zen Town.'
+              : 'Initialize a server session via POST /api/zen-town/auth/session first.',
+        });
       }
       if (req.body?.confirmedByPlayer !== true) {
         return res.status(403).json({
@@ -535,58 +602,84 @@ export function registerZenTownRoutes(
       }
 
       const dayKey = getDayKey();
-      const [challenge, town, run, profile] = await Promise.all([
-        getOrBuildDailyChallenge(dayKey),
-        store.getOrCreateTownState(dayKey),
-        store.getDailyRun(dayKey, actor.actorId),
-        store.getProfile(actor.actorId),
-      ]);
+      const shareOutcome = await runSerializedForActor(actor.actorId, async () => {
+        const [challenge, town, run, profile] = await Promise.all([
+          getOrBuildDailyChallenge(dayKey),
+          store.getOrCreateTownState(dayKey),
+          store.getDailyRun(dayKey, actor.actorId),
+          store.getProfile(actor.actorId),
+        ]);
 
-      if (!run || run.status !== 'COMPLETED') {
-        return res.status(400).json({
-          error: 'SHIFT_NOT_COMPLETED',
-          message: 'Finish today’s shift before sharing your Zen Town result card.',
-        });
-      }
-
-      if (run.redditCommentId) {
-        return res.status(409).json({
-          error: 'ALREADY_SHARED_ON_REDDIT',
-          commentId: run.redditCommentId,
-          message: 'Your Zen Town result card was already posted for today’s shift.',
-        });
-      }
-
-      const markdown = buildRedditShareMarkdown(
-        challenge,
-        run,
-        town,
-        profile?.currentStreak ?? 1
-      );
-
-      if (options.shareToRedditImpl) {
-        const result = await options.shareToRedditImpl({
-          req,
-          actor,
-          markdown,
-          run,
-        });
-        if (result.posted && result.commentId) {
-          const updated: PlayerDailyRun = { ...run, redditCommentId: result.commentId };
-          await store.saveDailyRun(updated);
+        if (!run || run.status !== 'COMPLETED') {
+          throw new GameRuleError(
+            400,
+            'SHIFT_NOT_COMPLETED',
+            'Finish today’s shift before sharing your Zen Town result card.'
+          );
         }
-        return res.json({ ...result, markdown });
-      }
 
-      return res.json({
-        posted: false,
-        commentId: null,
-        markdown,
-        note: 'Copy this formatted summary into the Reddit thread, or run inside a Devvit Interactive Post to publish directly with one tap.',
+        if (run.redditCommentId) {
+          return {
+            statusCode: 409 as const,
+            body: {
+              error: 'ALREADY_SHARED_ON_REDDIT',
+              commentId: run.redditCommentId,
+              message: 'Your Zen Town result card was already posted for today’s shift.',
+            },
+          };
+        }
+
+        const markdown = buildRedditShareMarkdown(
+          challenge,
+          run,
+          town,
+          profile?.currentStreak ?? 1
+        );
+
+        if (options.shareToRedditImpl) {
+          const result = await options.shareToRedditImpl({
+            req,
+            actor,
+            markdown,
+            run,
+          });
+          if (result.posted && result.commentId) {
+            const updated: PlayerDailyRun = { ...run, redditCommentId: result.commentId };
+            try {
+              await store.saveDailyRun(updated);
+            } catch {
+              try {
+                await store.saveDailyRun(updated);
+              } catch {
+                // External comment already succeeded; return commentId to lock current UI session
+                // while documenting that a page reload before persistence recovery could re-enable retry.
+                console.error('[zen-town] Reddit comment posted, but persisting redditCommentId failed.');
+              }
+            }
+          }
+          return { statusCode: 200 as const, body: { ...result, markdown } };
+        }
+
+        return {
+          statusCode: 200 as const,
+          body: {
+            posted: false,
+            commentId: null,
+            markdown,
+            note: 'Copy this formatted summary into the Reddit thread, or run inside a Devvit Interactive Post to publish directly with one tap.',
+          },
+        };
       });
+
+      return res.status(shareOutcome.statusCode).json(shareOutcome.body);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Reddit share failed';
-      return res.status(500).json({ error: msg });
+      if (err instanceof GameRuleError) {
+        return res.status(err.statusCode).json({ error: err.code, message: err.message });
+      }
+      return res.status(500).json({
+        error: 'REDDIT_SHARE_FAILED',
+        message: 'Unable to share to Reddit right now. Please try again in a moment.',
+      });
     }
   });
 

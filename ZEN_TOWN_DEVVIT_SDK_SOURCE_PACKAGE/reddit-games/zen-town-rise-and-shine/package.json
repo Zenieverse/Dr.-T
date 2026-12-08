@@ -1,0 +1,40 @@
+{
+  "name": "zen-town-rise-shine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zen Town: Rise and Shine — Cooperative daily miniature-town strategy game for Reddit Devvit (Zenieverse x Dr. T).",
+  "scripts": {
+    "dev": "vite --config vite.devvit.config.ts",
+    "build:client": "vite build --config vite.devvit.config.ts",
+    "build:server": "esbuild server/devvitRuntimeEntry.ts --bundle --platform=node --format=cjs --outfile=dist/server/index.cjs",
+    "build": "npm run build:client && npm run build:server",
+    "playtest": "devvit playtest",
+    "upload": "devvit upload --copy-paste",
+    "check": "tsc --noEmit",
+    "test:zentown": "tsx tests/zenTown.test.ts",
+    "test": "tsx tests/zenTown.test.ts"
+  },
+  "dependencies": {
+    "@devvit/web": "^0.15.6",
+    "@google/genai": "^1.0.0",
+    "express": "^5.0.0",
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "devvit": "^0.15.6",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

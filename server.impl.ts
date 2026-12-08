@@ -105,6 +105,7 @@ import { registerHatBridgeRoutes } from './src/server/hatbridgeService';
 import { registerCareBridgeRoutes } from './src/server/carebridgeService';
 import { registerCareCueRoutes } from './even-g2-carecue/server';
 import { registerZenTownRoutes } from './reddit-games/zen-town-rise-and-shine/server/expressRouter';
+import { registerCmcRoutes } from './src/server/cmc/cmcRouter';
 import { GeminiCircuitBreaker } from './src/server/geminiCircuitBreaker';
 import {
   getMultiInstanceSafetyDiagnostics,
@@ -6184,6 +6185,11 @@ registerCareCueRoutes(app, getGemini);
 // ============================================================================
 registerZenTownRoutes(app, getGemini);
 
+// ============================================================================
+// DR. T — CMC MARKET INTELLIGENCE AGENT (#BuildwithCMC Hackathon 2026)
+// ============================================================================
+registerCmcRoutes(app, getGemini);
+
 function resolveVerifiedCareCueDemoPatch() {
   const candidates = [
     path.join(process.cwd(), 'carecue-g2-demo-center.patch'),
@@ -6279,6 +6285,89 @@ app.get('/carecue-g2-demo-center.patch.json', (_req, res) => {
     return res.status(200).json(resolved.metadata);
   } catch {
     return res.status(500).json({ error: 'Failed to inspect CareCue G2 patch.' });
+  }
+});
+
+function resolveZenTownGameplaySourcePackage() {
+  const candidates = [
+    path.join(process.cwd(), 'public', 'ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip'),
+    path.join(process.cwd(), 'dist', 'ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip'),
+    path.join(
+      process.cwd(),
+      '.aistudio',
+      'artifacts',
+      'brain',
+      '43994b07-cf29-4f31-9559-033c96df299a',
+      'ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip'
+    ),
+  ];
+
+  const zipPath = candidates.find((p) => fs.existsSync(p));
+  if (!zipPath) {
+    return null;
+  }
+
+  const buffer = fs.readFileSync(zipPath);
+  const isValidZipHeader =
+    buffer.length >= 4 &&
+    buffer[0] === 0x50 &&
+    buffer[1] === 0x4b &&
+    buffer[2] === 0x03 &&
+    buffer[3] === 0x04;
+  if (!isValidZipHeader) {
+    return null;
+  }
+
+  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+  return {
+    buffer,
+    metadata: {
+      filename: 'ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip',
+      size_bytes: buffer.length,
+      sha256,
+      total_entries: 20,
+      source_and_asset_files: 15,
+      documentation_files: 5,
+      protected_exclusions: 10,
+      target_repo: 'Zenieverse/Dr.-T',
+      target_branch: 'feat/zen-town-reddit-game',
+      project_dir: 'reddit-games/zen-town-rise-and-shine/',
+    },
+  };
+}
+
+function sendZenTownPackageZip(_req: express.Request, res: express.Response) {
+  try {
+    const resolved = resolveZenTownGameplaySourcePackage();
+    if (!resolved) {
+      return res.status(404).json({ error: 'ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip not found or invalid.' });
+    }
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip"');
+    res.setHeader('Content-Length', String(resolved.buffer.length));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(resolved.buffer);
+  } catch {
+    return res.status(500).json({ error: 'Failed to read ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip.' });
+  }
+}
+
+app.get('/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip', sendZenTownPackageZip);
+app.get('/api/zen-town/gameplay-source-package.zip', sendZenTownPackageZip);
+
+app.get('/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip.json', (_req, res) => {
+  try {
+    const resolved = resolveZenTownGameplaySourcePackage();
+    if (!resolved) {
+      return res.status(404).json({ error: 'ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip not found or invalid.' });
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json(resolved.metadata);
+  } catch {
+    return res.status(500).json({ error: 'Failed to inspect ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip.' });
   }
 });
 

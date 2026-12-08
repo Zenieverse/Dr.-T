@@ -1,5 +1,7 @@
 # Zen Town: Rise and Shine — Release & Reddit Deployment Handoff
 
+> **Current Candidate Note (`1.0.2-devvit-sdk-20261206`):** This document also preserves the original baseline audit notes (when `@devvit/web@^0.12.4` was initially drafted; current `package.json` / `package-lock.json` declare and lock `0.15.6`). For the verified Devvit SDK candidate (`public/ZEN_TOWN_DEVVIT_SDK_SOURCE_PACKAGE.zip`, `2,882,787` bytes, SHA-256 `c60d5aa946a1162c27200925ffdee3360bf0b1f8280a2ecbb02a39a8b91b9b72`), current verdict (**`DEVVIT BUILDS PASS — READY FOR AUTHORIZED REDDIT PLAYTEST`**), and authorized Reddit playtest steps, follow `ZEN_TOWN_RELEASE_STATUS.md`, `ZEN_TOWN_RELEASE_RUNBOOK.md`, and `DEVVIT_VERIFICATION_HANDOFF.md`.
+
 **Developer:** Zenieverse × Dr. T  
 **Target GitHub Branch:** `feat/zen-town-reddit-game` (base: `main`)  
 **Workspace Folder:** `reddit-games/zen-town-rise-and-shine/`  
@@ -72,7 +74,7 @@ During the release-readiness audit against current official Reddit Devvit docume
 
 ## GitHub Branch Synchronization (`feat/zen-town-reddit-game`)
 
-Because this AI Studio container has no `.git` metadata or `GH_TOKEN`, run these commands in GitHub Codespaces or your local `Zenieverse/Dr.-T` clone after syncing:
+Because this AI Studio container has no `.git` metadata or `GH_TOKEN`, run these commands in your local `Zenieverse/Dr.-T` clone (or external SDK-enabled Devvit environment) after syncing:
 
 ```bash
 git fetch origin

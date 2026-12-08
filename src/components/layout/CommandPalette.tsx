@@ -53,7 +53,8 @@ import {
   Layers,
   GitBranch,
   Glasses,
-  Sunrise
+  Sunrise,
+  TrendingUp
 } from 'lucide-react';
 
 interface CommandPaletteProps {
@@ -840,6 +841,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         { label: 'Agent Economy & x402 Micro-Transaction Marketplace', icon: <Zap className="w-4 h-4 text-amber-500" />, action: () => { setActiveTab('economy'); onClose(); } },
         { label: 'Solar Filament Lab — Kaggle 2026 Segmentation & PQ Workspace', icon: <Sun className="w-4 h-4 text-amber-500" />, action: () => { setActiveTab('solarfilament'); onClose(); } },
         { label: 'BuildArena S02 — Zenith-01 Aerospace Mission Control', icon: <Rocket className="w-4 h-4 text-cyan-500" />, action: () => { setActiveTab('buildarena'); onClose(); } },
+        { label: 'CMC Market Intelligence Agent — Live Crypto Quotes, AI Analyst & MCP (#BuildwithCMC)', icon: <TrendingUp className="w-4 h-4 text-emerald-600" />, action: () => { setActiveTab('cmc-intelligence'); onClose(); } },
         { label: 'Google Cloud Infrastructure & Firestore Hub', icon: <Cloud className="w-4 h-4 text-sky-500" />, action: () => { setActiveTab('gcp'); onClose(); } },
         { label: 'Platform & AI Model Configuration Settings', icon: <Settings className="w-4 h-4 text-slate-500" />, action: () => { setActiveTab('settings'); onClose(); } },
       ],

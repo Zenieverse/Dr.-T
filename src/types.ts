@@ -45,6 +45,7 @@ export type NavTab =
   | 'presagesense'
   | 'solarfilament'
   | 'buildarena'
+  | 'cmc-intelligence'
   | 'gcp'
   | 'settings';
 

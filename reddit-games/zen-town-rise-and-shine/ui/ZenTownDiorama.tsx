@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { BuildingId, CollectiveTownState, TownBuildingState, TownIndicators, ZenActionId } from '../engine/types';
+import {
+  AppliedActionRecord,
+  BuildingId,
+  CollectiveTownState,
+  TownBuildingState,
+  TownIndicators,
+  ZenActionId,
+} from '../engine/types';
 
 export interface ZenTownDioramaProps {
   town: CollectiveTownState;
@@ -10,6 +17,12 @@ export interface ZenTownDioramaProps {
   actionDisabled?: boolean;
   shiftCompleted?: boolean;
   onViewOutcome?: () => void;
+  onGoToPlayToday?: () => void;
+  touchedBuildings?: BuildingId[];
+  lastAction?: AppliedActionRecord | null;
+  compact?: boolean;
+  isLiveShiftPreview?: boolean;
+  getActionBlockReason?: (actionId: ZenActionId) => string | null;
 }
 
 const BUILDING_POSITIONS: Record<
@@ -34,10 +47,32 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
   actionDisabled = false,
   shiftCompleted = false,
   onViewOutcome,
+  onGoToPlayToday,
+  touchedBuildings = [],
+  lastAction = null,
+  compact = false,
+  isLiveShiftPreview = false,
+  getActionBlockReason,
 }) => {
   const [selectedId, setSelectedId] = useState<BuildingId>('plaza');
   const activeId = highlightedBuilding ?? selectedId;
   const selectedBuilding = town.buildings.find((b) => b.id === activeId) ?? town.buildings[0];
+  const touchedSet = new Set(touchedBuildings);
+  const selectedNextLevelXp = selectedBuilding.level * 100;
+  const selectedXpPct =
+    selectedBuilding.level >= 4
+      ? 100
+      : Math.min(100, Math.round((selectedBuilding.xp / Math.max(1, selectedNextLevelXp)) * 100));
+  const selectedXpStatus =
+    selectedBuilding.level >= 4
+      ? `${selectedBuilding.xp} XP (Max Level)`
+      : `${selectedBuilding.xp}/${selectedNextLevelXp} XP to Lv.${selectedBuilding.level + 1}`;
+  const isSelectedTouched = touchedSet.has(selectedBuilding.id);
+  const selectedActionBlockReason = shiftCompleted
+    ? 'Shift Completed Today'
+    : (getActionBlockReason?.(selectedBuilding.bonusAction) ?? null);
+  const isBuildingTriggerDisabled =
+    shiftCompleted || actionDisabled || Boolean(selectedActionBlockReason);
 
   const showBakerySteam = activeIndicators.supplies >= 45;
   const showSolarGleam = activeIndicators.innovation >= 50;
@@ -53,14 +88,24 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-b from-sky-100 via-amber-50/70 to-emerald-50/80 p-3 sm:p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs text-slate-700">
-        <div className="flex items-center gap-2 font-medium">
+    <div
+      className={`rounded-2xl border border-amber-200/80 bg-gradient-to-b from-sky-100 via-amber-50/70 to-emerald-50/80 shadow-xs ${
+        compact ? 'p-3' : 'p-3 sm:p-4'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs text-slate-700">
+        <div className="flex flex-wrap items-center gap-1.5 font-medium">
           <span className="font-semibold text-slate-900">{town.townName}</span>
           <span aria-hidden="true">·</span>
           <span>Level {town.townLevel}</span>
           <span aria-hidden="true">·</span>
           <span>{town.season}</span>
+          {isLiveShiftPreview && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-semibold text-emerald-700">Live shift response</span>
+            </>
+          )}
         </div>
         <div className="text-slate-600 tabular-nums">
           {town.dailyParticipants} neighbor{town.dailyParticipants === 1 ? '' : 's'} joined today
@@ -73,7 +118,7 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
           viewBox="0 0 640 390"
           role="img"
           aria-label="Interactive isometric miniature map of Zen Town"
-          className="w-full h-auto block select-none"
+          className={`w-full h-auto block select-none ${compact ? '' : 'max-h-[430px]'}`}
         >
           <defs>
             <radialGradient id="ztSunriseGlow" cx="78%" cy="18%" r="48%">
@@ -178,7 +223,14 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
           {town.buildings.map((b) => {
             const pos = BUILDING_POSITIONS[b.id];
             const isSelected = b.id === activeId;
+            const isWorked = touchedSet.has(b.id);
+            const isLatestTarget = lastAction?.targetBuilding === b.id;
             const scaleBoost = 1 + (b.level - 1) * 0.05;
+            const lastFeedbackText = isLatestTarget
+              ? lastAction.synergyBonusApplied
+                ? `${lastAction.actionId} SYNERGY!`
+                : `${lastAction.actionId} +25 XP`
+              : null;
             return (
               <g
                 key={b.id}
@@ -196,17 +248,31 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
                 }}
                 className="cursor-pointer transition-transform duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700"
               >
-                {/* Selection Halo */}
+                {/* Worked Today Subtle Emerald Ring */}
+                {isWorked && !isSelected && (
+                  <ellipse
+                    cx="0"
+                    cy="24"
+                    rx="37"
+                    ry="16"
+                    fill="#10B981"
+                    opacity="0.16"
+                    stroke="#059669"
+                    strokeWidth="1.5"
+                  />
+                )}
+
+                {/* Selection / Active Action Halo */}
                 {isSelected && (
                   <ellipse
                     cx="0"
                     cy="24"
                     rx="40"
                     ry="18"
-                    fill="#FBBF24"
-                    opacity="0.32"
-                    stroke="#D97706"
-                    strokeWidth="2"
+                    fill={isLatestTarget ? '#34D399' : '#FBBF24'}
+                    opacity="0.35"
+                    stroke={isLatestTarget ? '#059669' : '#D97706'}
+                    strokeWidth="2.2"
                   />
                 )}
 
@@ -235,13 +301,65 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
                   strokeWidth="1.5"
                 />
 
+                {/* Level 2+ Architectural Awning & Pennant Trim */}
+                {b.level >= 2 && (
+                  <g>
+                    <line
+                      x1="-25"
+                      y1="-1"
+                      x2="-2"
+                      y2="11"
+                      stroke="#FDE047"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                    <line x1="16" y1="-16" x2="16" y2="-31" stroke="#334155" strokeWidth="1.5" />
+                    <polygon points="16,-31 27,-27 16,-23" fill="#F59E0B" />
+                  </g>
+                )}
+
+                {/* Level 3+ Warm Side Window & Rooftop Star */}
+                {b.level >= 3 && (
+                  <g>
+                    <rect
+                      x="14"
+                      y="2"
+                      width="6"
+                      height="7"
+                      rx="1"
+                      fill="#FDE047"
+                      stroke="#475569"
+                      strokeWidth="0.8"
+                    />
+                    <circle cx="0" cy="-29" r="3.5" fill="#FDE047" stroke="#B45309" strokeWidth="1" />
+                  </g>
+                )}
+
                 {/* Warm Door & Glowing Windows */}
-                <rect x="-15" y="4" width="7" height="9" rx="1.5" fill="#FDE047" stroke="#475569" strokeWidth="1" />
-                <rect x="8" y="4" width="8" height="14" rx="2" fill={pos.accent} stroke="#1E293B" strokeWidth="1" />
+                <rect
+                  x="-15"
+                  y="4"
+                  width="7"
+                  height="9"
+                  rx="1.5"
+                  fill="#FDE047"
+                  stroke="#475569"
+                  strokeWidth="1"
+                />
+                <rect
+                  x="8"
+                  y="4"
+                  width="8"
+                  height="14"
+                  rx="2"
+                  fill={pos.accent}
+                  stroke="#1E293B"
+                  strokeWidth="1"
+                />
 
                 {/* Special Building Visual Evolution Details */}
                 {b.id === 'bakery' && showBakerySteam && (
-                  <g opacity="0.8">
+                  <g opacity="0.85">
                     <rect x="-16" y="-27" width="6" height="12" fill="#9A3412" />
                     <circle cx="-13" cy="-35" r="4" fill="#FFFFFF" />
                     <circle cx="-10" cy="-43" r="5.5" fill="#FFFFFF" opacity="0.7" />
@@ -261,6 +379,32 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
                   <circle cx="0" cy="-28" r="5" fill="#FDE047" stroke="#B45309" strokeWidth="1.2" />
                 )}
 
+                {/* Floating Action Feedback Chip on the Building Just Worked */}
+                {lastFeedbackText && (
+                  <g transform="translate(0, -40)">
+                    <rect
+                      x="-44"
+                      y="-13"
+                      width="88"
+                      height="17"
+                      rx="6"
+                      fill="#065F46"
+                      stroke="#A7F3D0"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="0"
+                      y="-1.5"
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fontWeight="800"
+                      fill="#FFFFFF"
+                    >
+                      {lastFeedbackText}
+                    </text>
+                  </g>
+                )}
+
                 {/* Crisp Building Name Label */}
                 <rect
                   x="-42"
@@ -269,7 +413,7 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
                   height="16"
                   rx="4"
                   fill={isSelected ? '#1E293B' : '#FFFFFF'}
-                  fillOpacity={isSelected ? '0.92' : '0.88'}
+                  fillOpacity={isSelected ? '0.94' : '0.9'}
                 />
                 <text
                   x="0"
@@ -298,32 +442,53 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
       </div>
 
       {/* Selected Building Inspector Strip */}
-      <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-white/95 border border-slate-200/80 px-3.5 py-2.5 text-xs">
-        <div>
-          <div className="font-semibold text-slate-900">
-            {selectedBuilding.name} — Level {selectedBuilding.level}{' '}
+      <div className="mt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-white/95 border border-slate-200/80 px-3.5 py-2.5 text-xs">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold text-slate-900">
+            <span>
+              {selectedBuilding.name} — Level {selectedBuilding.level}
+            </span>
             <span className="text-slate-500 font-normal">({selectedBuilding.condition})</span>
+            {isSelectedTouched && (
+              <span className="text-emerald-700 font-semibold">
+                {shiftCompleted ? '· Improved today (+25 XP)' : '· Worked today (+25 XP on finish)'}
+              </span>
+            )}
           </div>
           <div className="text-slate-600 mt-0.5">
             Steward: {selectedBuilding.stewardName} · {selectedBuilding.roleLabel}
+          </div>
+          <div className="mt-1.5 flex items-center gap-2 text-slate-600 tabular-nums">
+            <div className="w-24 h-1.5 rounded-full bg-slate-200 overflow-hidden shrink-0">
+              <div
+                className="h-full rounded-full bg-amber-500 transition-all"
+                style={{ width: `${selectedXpPct}%` }}
+              />
+            </div>
+            <span>
+              <strong className="text-slate-800">{selectedXpStatus}</strong> · Bonus:{' '}
+              <strong className="text-amber-800">{selectedBuilding.bonusAction}</strong>
+            </span>
           </div>
         </div>
         {onTriggerAction && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              disabled={shiftCompleted || actionDisabled}
-              aria-disabled={shiftCompleted || actionDisabled}
+              disabled={isBuildingTriggerDisabled}
+              aria-disabled={isBuildingTriggerDisabled}
               onClick={() => onTriggerAction(selectedBuilding.bonusAction, selectedBuilding.id)}
               className={`min-h-[44px] px-3.5 py-2 rounded-lg font-semibold transition-colors whitespace-nowrap ${
-                shiftCompleted || actionDisabled
+                isBuildingTriggerDisabled
                   ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
                   : 'bg-amber-600 hover:bg-amber-700 text-white'
               }`}
             >
               {shiftCompleted
                 ? 'Shift Completed Today'
-                : `Run ${selectedBuilding.bonusAction} Here`}
+                : selectedActionBlockReason
+                  ? `Run ${selectedBuilding.bonusAction} (${selectedActionBlockReason})`
+                  : `Run ${selectedBuilding.bonusAction} Here`}
             </button>
             {shiftCompleted && onViewOutcome && (
               <button
@@ -334,9 +499,69 @@ export const ZenTownDiorama: React.FC<ZenTownDioramaProps> = ({
                 View Today’s Outcome
               </button>
             )}
+            {!shiftCompleted && onGoToPlayToday && (
+              <button
+                type="button"
+                onClick={onGoToPlayToday}
+                className="min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold transition-colors whitespace-nowrap"
+              >
+                All 6 Actions
+              </button>
+            )}
           </div>
         )}
       </div>
+
+      {/* Interactive 7-Building Town Directory */}
+      {!compact && (
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {town.buildings.map((b) => {
+            const isSelected = b.id === activeId;
+            const isTouched = touchedSet.has(b.id);
+            const nextThreshold = b.level * 100;
+            const xpPct =
+              b.level >= 4
+                ? 100
+                : Math.min(100, Math.round((b.xp / Math.max(1, nextThreshold)) * 100));
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => handleBuildingClick(b)}
+                aria-pressed={isSelected}
+                className={`min-h-[44px] text-left rounded-xl border px-3 py-2 text-xs transition ${
+                  isSelected
+                    ? 'border-amber-500 bg-amber-50/90 shadow-xs'
+                    : 'border-slate-200/90 bg-white/90 hover:bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5 font-semibold text-slate-900">
+                  <span className="truncate">{b.name}</span>
+                  <span className="tabular-nums text-[11px] text-slate-700 shrink-0">
+                    Lv.{b.level} · {b.level >= 4 ? `${b.xp} XP` : `${b.xp}/${nextThreshold}`}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-slate-600 truncate">{b.roleLabel}</div>
+                <div className="mt-1.5 h-1 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      isTouched ? 'bg-emerald-500' : 'bg-amber-400'
+                    }`}
+                    style={{ width: `${xpPct}%` }}
+                  />
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-1 text-[11px]">
+                  <span className="font-semibold text-amber-800">{b.bonusAction}</span>
+                  <span className={isTouched ? 'font-semibold text-emerald-700' : 'text-slate-500'}>
+                    {isTouched ? (shiftCompleted ? '+25 XP today' : 'Boosted today') : b.condition}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
+

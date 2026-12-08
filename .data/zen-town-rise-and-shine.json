@@ -1,0 +1,2536 @@
+{
+  "town": {
+    "dayKey": "2026-12-08",
+    "townName": "Zen Town",
+    "season": "Lantern Solstice",
+    "townLevel": 6,
+    "totalTownXp": 1167,
+    "indicators": {
+      "prosperity": 77,
+      "happiness": 79,
+      "supplies": 62,
+      "sustainability": 81,
+      "innovation": 69
+    },
+    "treasuryBalance": 139.25,
+    "weeklyMilestoneGoal": 1200,
+    "weeklyProgressPoints": 4658,
+    "weeklyParticipants": 13,
+    "dailyParticipants": 9,
+    "dailyActionCounts": {
+      "BUILD": 5,
+      "TRADE": 4,
+      "SAVE": 5,
+      "HELP": 5,
+      "INNOVATE": 4,
+      "RESTOCK": 4
+    },
+    "buildings": [
+      {
+        "id": "bakery",
+        "name": "Sunrise Bakery",
+        "stewardName": "Sunny the Baker",
+        "roleLabel": "Warm loaves & morning morale",
+        "level": 2,
+        "xp": 165,
+        "condition": "Thriving",
+        "bonusAction": "HELP"
+      },
+      {
+        "id": "market",
+        "name": "Lantern Market",
+        "stewardName": "Mei & Bao Stall",
+        "roleLabel": "Local produce & craft trade",
+        "level": 2,
+        "xp": 145,
+        "condition": "Thriving",
+        "bonusAction": "TRADE"
+      },
+      {
+        "id": "garden",
+        "name": "Terrace Garden",
+        "stewardName": "Pip the Botanist",
+        "roleLabel": "Fresh ingredients & green canopy",
+        "level": 2,
+        "xp": 145,
+        "condition": "Thriving",
+        "bonusAction": "RESTOCK"
+      },
+      {
+        "id": "workshop",
+        "name": "Solar Workshop",
+        "stewardName": "Kaito the Maker",
+        "roleLabel": "Repair craft & clean microgrid",
+        "level": 2,
+        "xp": 125,
+        "condition": "Thriving",
+        "bonusAction": "INNOVATE"
+      },
+      {
+        "id": "treasury",
+        "name": "Co-op Credit Vault",
+        "stewardName": "Nora the Bookkeeper",
+        "roleLabel": "Zero-drift town cash reserves",
+        "level": 3,
+        "xp": 225,
+        "condition": "Thriving",
+        "bonusAction": "SAVE"
+      },
+      {
+        "id": "lab",
+        "name": "Bright Idea Studio",
+        "stewardName": "Dr. T Guild",
+        "roleLabel": "Eco packaging & smart logistics",
+        "level": 2,
+        "xp": 125,
+        "condition": "Thriving",
+        "bonusAction": "INNOVATE"
+      },
+      {
+        "id": "plaza",
+        "name": "Dawn Festival Plaza",
+        "stewardName": "Zen Town Neighbors",
+        "roleLabel": "Community hub & shared milestones",
+        "level": 2,
+        "xp": 185,
+        "condition": "Thriving",
+        "bonusAction": "BUILD"
+      }
+    ],
+    "recentContributors": [
+      {
+        "username": "Neighbor_4812",
+        "lastAction": "INNOVATE",
+        "dayScore": 338,
+        "at": "2026-12-08T08:22:57.059Z"
+      },
+      {
+        "username": "Neighbor_006f",
+        "lastAction": "BUILD",
+        "dayScore": 403,
+        "at": "2026-12-08T08:22:35.023Z"
+      },
+      {
+        "username": "Neighbor_ec1f",
+        "lastAction": "INNOVATE",
+        "dayScore": 332,
+        "at": "2026-12-08T08:20:13.371Z"
+      },
+      {
+        "username": "Neighbor_8fbe",
+        "lastAction": "BUILD",
+        "dayScore": 397,
+        "at": "2026-12-08T08:19:41.624Z"
+      },
+      {
+        "username": "Neighbor_940c",
+        "lastAction": "INNOVATE",
+        "dayScore": 291,
+        "at": "2026-12-08T03:53:30.502Z"
+      },
+      {
+        "username": "Neighbor_6987",
+        "lastAction": "BUILD",
+        "dayScore": 392,
+        "at": "2026-12-08T03:52:59.086Z"
+      },
+      {
+        "username": "SunnyBrowserQA",
+        "lastAction": "HELP",
+        "dayScore": 331,
+        "at": "2026-12-08T03:41:57.118Z"
+      },
+      {
+        "username": "Neighbor_4abd",
+        "lastAction": "HELP",
+        "dayScore": 352,
+        "at": "2026-12-08T03:41:39.518Z"
+      },
+      {
+        "username": "Neighbor_a848",
+        "lastAction": "TRADE",
+        "dayScore": 335,
+        "at": "2026-12-08T03:41:12.776Z"
+      },
+      {
+        "username": "AuditSmoke",
+        "lastAction": "SAVE",
+        "dayScore": 458,
+        "at": "2026-12-07T04:49:41.184Z"
+      },
+      {
+        "username": "SmokeTester",
+        "lastAction": "SAVE",
+        "dayScore": 456,
+        "at": "2026-12-07T04:37:18.664Z"
+      },
+      {
+        "username": "SmokeFreeze",
+        "lastAction": "INNOVATE",
+        "dayScore": 270,
+        "at": "2026-12-07T04:13:11.625Z"
+      }
+    ],
+    "updatedAt": "2026-12-08T08:22:57.059Z"
+  },
+  "challenges": {
+    "2026-12-07": {
+      "dayKey": "2026-12-07",
+      "challengeVersion": "zt-2026.1",
+      "seed": 463420277,
+      "title": "Zero-Waste Harvest Co-op",
+      "subtitle": "Turn garden surplus into neighborhood snacks while keeping reserves high.",
+      "difficulty": "Gentle Dawn",
+      "storyPrompt": "Terrace Garden harvested early greens. Pairing smart inventory control with eco-packaging turns surplus into pure margin.",
+      "objectiveLabel": "Achieve Sustainability 64+ with balanced cash discipline.",
+      "targetMetric": "sustainability",
+      "targetThreshold": 64,
+      "startingCash": 66,
+      "startingSupplyUnits": 15,
+      "maxActionPoints": 4,
+      "favoredAction": "SAVE",
+      "events": [
+        {
+          "title": "Breezy Morning Overcast",
+          "tone": "neutral",
+          "description": "Cool clouds keep foot traffic steady while baking ovens run comfortably.",
+          "affectedBuilding": "bakery",
+          "passiveDeltas": {
+            "happiness": 1,
+            "sustainability": 1
+          },
+          "cashDelta": 0,
+          "suppliesDelta": 0,
+          "microbizLesson": "Predictable demand days are ideal for saving reserves or innovating.",
+          "id": "ev-2026-12-07-neu"
+        },
+        {
+          "title": "Community Solar Rebate Credited",
+          "tone": "positive",
+          "description": "Clean rooftop kilowatts earn Zen Town an instant micro-utility credit.",
+          "affectedBuilding": "workshop",
+          "passiveDeltas": {
+            "sustainability": 3,
+            "innovation": 2
+          },
+          "cashDelta": 10,
+          "suppliesDelta": 0,
+          "microbizLesson": "Green capital upgrades lower ongoing monthly operating overhead.",
+          "id": "ev-2026-12-07-pos"
+        },
+        {
+          "title": "Bakery Emergency Flour Shortage",
+          "tone": "challenging",
+          "description": "Sunrise Bakery’s mixer ran double shifts; ovens need fresh crates before lunch.",
+          "affectedBuilding": "bakery",
+          "passiveDeltas": {
+            "supplies": -4,
+            "happiness": -2
+          },
+          "cashDelta": -6,
+          "suppliesDelta": -2,
+          "microbizLesson": "Emergency spot purchases cost more—restock and help early.",
+          "id": "ev-2026-12-07-chg"
+        }
+      ],
+      "invoiceScenario": {
+        "invoiceCode": "ZT-20261207-991",
+        "vendorName": "GreenLeaf Packaging",
+        "category": "Food & Supplies",
+        "summary": "Compostable bento sleeves & rainwater drip nozzles.",
+        "items": [
+          {
+            "label": "Pressed Leaf Containers",
+            "quantity": 6,
+            "unitCost": 2.1
+          },
+          {
+            "label": "Brass Drip Emitters",
+            "quantity": 4,
+            "unitCost": 3
+          }
+        ],
+        "discountPercent": 8,
+        "taxPercent": 5,
+        "computedSubtotal": 24.6,
+        "computedDiscount": 1.97,
+        "computedTax": 1.13,
+        "computedTotal": 23.76,
+        "recommendedAction": "SAVE",
+        "dueLabel": "Due Today · 2026-12-07"
+      },
+      "aiFlavor": {
+        "source": "gemini",
+        "modelUsed": "gemini-4-hydrogen",
+        "morningHeadline": "Breezy Skies Welcome the Zero-Waste Harvest Co-op",
+        "storyNarration": "A crisp morning breeze greets the town square as fresh deliveries of compostable bento sleeves and rainwater drip nozzles arrive from GreenLeaf Packaging. Let us guide our harvest co-op toward greener height...",
+        "eventFlavorNote": "A welcome community solar rebate brightens the ledger under overcast skies, lifting town spirits as neighbors rally to help the bakery na..."
+      }
+    },
+    "2026-12-08": {
+      "dayKey": "2026-12-08",
+      "challengeVersion": "zt-2026.1",
+      "seed": 480197896,
+      "title": "Sunrise Flour & Market Rush",
+      "subtitle": "Keep ovens warm and shelves stocked for the commuter breakfast hour.",
+      "difficulty": "Gentle Dawn",
+      "storyPrompt": "Morning light hits the rooftops of Zen Town as commuters line up outside Sunrise Bakery—only to notice flour crates running low.",
+      "objectiveLabel": "Raise Supplies to 60+ while keeping cash reserves positive.",
+      "targetMetric": "supplies",
+      "targetThreshold": 60,
+      "startingCash": 66,
+      "startingSupplyUnits": 12,
+      "maxActionPoints": 4,
+      "favoredAction": "RESTOCK",
+      "events": [
+        {
+          "title": "Community Solar Rebate Credited",
+          "tone": "positive",
+          "description": "Clean rooftop kilowatts earn Zen Town an instant micro-utility credit.",
+          "affectedBuilding": "workshop",
+          "passiveDeltas": {
+            "sustainability": 3,
+            "innovation": 2
+          },
+          "cashDelta": 10,
+          "suppliesDelta": 0,
+          "microbizLesson": "Green capital upgrades lower ongoing monthly operating overhead.",
+          "id": "ev-2026-12-08-pos"
+        },
+        {
+          "title": "Midweek Bookkeeping Reconciliation",
+          "tone": "neutral",
+          "description": "Nora reviews open vendor invoices so every stall agrees on decimal-exact balances.",
+          "affectedBuilding": "treasury",
+          "passiveDeltas": {
+            "prosperity": 1,
+            "innovation": 1
+          },
+          "cashDelta": 0,
+          "suppliesDelta": 0,
+          "microbizLesson": "Transparent ledger hygiene prevents surprise shortfalls.",
+          "id": "ev-2026-12-08-neu"
+        },
+        {
+          "title": "Regional Courier Fuel Surcharge",
+          "tone": "challenging",
+          "description": "Incoming freight rates rose overnight, squeezing thin small-shop profit margins.",
+          "affectedBuilding": "market",
+          "passiveDeltas": {
+            "prosperity": -3,
+            "sustainability": -1
+          },
+          "cashDelta": -9,
+          "suppliesDelta": 0,
+          "microbizLesson": "Rising logistics expenses make SAVE and local TRADE especially valuable.",
+          "id": "ev-2026-12-08-chg"
+        }
+      ],
+      "invoiceScenario": {
+        "invoiceCode": "ZT-20261208-638",
+        "vendorName": "Millstone Co-op",
+        "category": "Food & Supplies",
+        "summary": "Emergency stone-ground flour & orchard berries delivery.",
+        "items": [
+          {
+            "label": "Organic Flour Sacks",
+            "quantity": 4,
+            "unitCost": 3.5
+          },
+          {
+            "label": "Honey & Berry Crates",
+            "quantity": 2,
+            "unitCost": 4.25
+          }
+        ],
+        "discountPercent": 10,
+        "taxPercent": 5,
+        "computedSubtotal": 22.5,
+        "computedDiscount": 2.25,
+        "computedTax": 1.01,
+        "computedTotal": 21.26,
+        "recommendedAction": "RESTOCK",
+        "dueLabel": "Due Today · 2026-12-08"
+      },
+      "aiFlavor": {
+        "source": "deterministic_fallback",
+        "modelUsed": "zen-town-deterministic-chronicle",
+        "morningHeadline": "Sunrise Flour & Market Rush",
+        "storyNarration": "Morning light hits the rooftops of Zen Town as commuters line up outside Sunrise Bakery—only to notice flour crates running low.",
+        "eventFlavorNote": "Sunny at the Bakery notes today’s priority: Raise Supplies to 60+ while keeping cash reserves positive."
+      }
+    }
+  },
+  "profiles": {
+    "zt_ce2178646577": {
+      "actorId": "zt_ce2178646577",
+      "username": "PlaytestSteward1",
+      "isRedditUser": false,
+      "totalScore": 303,
+      "cooperationScore": 64,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-07",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "green_horizon",
+        "objective_champ"
+      ],
+      "favoriteAction": "INNOVATE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_596bd5b2628a": {
+      "actorId": "zt_596bd5b2628a",
+      "username": "Neighbor_596b",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    },
+    "zt_722d47323af8": {
+      "actorId": "zt_722d47323af8",
+      "username": "SmokeFreeze",
+      "isRedditUser": false,
+      "totalScore": 270,
+      "cooperationScore": 64,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-07",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "objective_champ"
+      ],
+      "favoriteAction": "BUILD",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_c446b6bb960a": {
+      "actorId": "zt_c446b6bb960a",
+      "username": "SmokeTester",
+      "isRedditUser": false,
+      "totalScore": 456,
+      "cooperationScore": 136,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-07",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "cash_flow_architect",
+        "objective_champ"
+      ],
+      "favoriteAction": "SAVE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_4fcb50410d9e": {
+      "actorId": "zt_4fcb50410d9e",
+      "username": "AuditSmoke",
+      "isRedditUser": false,
+      "totalScore": 458,
+      "cooperationScore": 136,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-07",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "cash_flow_architect",
+        "objective_champ"
+      ],
+      "favoriteAction": "SAVE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_a84833571329": {
+      "actorId": "zt_a84833571329",
+      "username": "Neighbor_a848",
+      "isRedditUser": false,
+      "totalScore": 335,
+      "cooperationScore": 40,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward",
+        "objective_champ"
+      ],
+      "favoriteAction": "INNOVATE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_4abd160996bb": {
+      "actorId": "zt_4abd160996bb",
+      "username": "Neighbor_4abd",
+      "isRedditUser": false,
+      "totalScore": 352,
+      "cooperationScore": 112,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward"
+      ],
+      "favoriteAction": "SAVE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_7413d1ad140f": {
+      "actorId": "zt_7413d1ad140f",
+      "username": "SunnyBrowserQA",
+      "isRedditUser": false,
+      "totalScore": 331,
+      "cooperationScore": 112,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward"
+      ],
+      "favoriteAction": "BUILD",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_6987feefd0ca": {
+      "actorId": "zt_6987feefd0ca",
+      "username": "Neighbor_6987",
+      "isRedditUser": false,
+      "totalScore": 392,
+      "cooperationScore": 88,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward",
+        "objective_champ"
+      ],
+      "favoriteAction": "SAVE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_940c42f23e9f": {
+      "actorId": "zt_940c42f23e9f",
+      "username": "Neighbor_940c",
+      "isRedditUser": false,
+      "totalScore": 291,
+      "cooperationScore": 64,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward",
+        "neighborhood_ally",
+        "green_horizon"
+      ],
+      "favoriteAction": "TRADE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_2ee3f53ee633": {
+      "actorId": "zt_2ee3f53ee633",
+      "username": "Neighbor_2ee3",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    },
+    "zt_5bf009ee851a": {
+      "actorId": "zt_5bf009ee851a",
+      "username": "Neighbor_5bf0",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    },
+    "zt_ba5d286019b5": {
+      "actorId": "zt_ba5d286019b5",
+      "username": "Neighbor_ba5d",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    },
+    "zt_6a89e531e95c": {
+      "actorId": "zt_6a89e531e95c",
+      "username": "Neighbor_6a89",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    },
+    "zt_cbe01f43a21c": {
+      "actorId": "zt_cbe01f43a21c",
+      "username": "Neighbor_cbe0",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    },
+    "zt_8fbef6e0edaf": {
+      "actorId": "zt_8fbef6e0edaf",
+      "username": "Neighbor_8fbe",
+      "isRedditUser": false,
+      "totalScore": 397,
+      "cooperationScore": 88,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward",
+        "objective_champ"
+      ],
+      "favoriteAction": "SAVE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_ec1f2987be74": {
+      "actorId": "zt_ec1f2987be74",
+      "username": "Neighbor_ec1f",
+      "isRedditUser": false,
+      "totalScore": 332,
+      "cooperationScore": 64,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward",
+        "neighborhood_ally",
+        "green_horizon",
+        "objective_champ"
+      ],
+      "favoriteAction": "TRADE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_006f834ce698": {
+      "actorId": "zt_006f834ce698",
+      "username": "Neighbor_006f",
+      "isRedditUser": false,
+      "totalScore": 403,
+      "cooperationScore": 88,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward",
+        "objective_champ"
+      ],
+      "favoriteAction": "SAVE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_48128fa60268": {
+      "actorId": "zt_48128fa60268",
+      "username": "Neighbor_4812",
+      "isRedditUser": false,
+      "totalScore": 338,
+      "cooperationScore": 64,
+      "daysPlayed": 1,
+      "currentStreak": 1,
+      "bestStreak": 1,
+      "lastCompletedDayKey": "2026-12-08",
+      "unlockedAchievements": [
+        "first_sunrise",
+        "balanced_steward",
+        "neighborhood_ally",
+        "green_horizon",
+        "objective_champ"
+      ],
+      "favoriteAction": "TRADE",
+      "titleRank": "Morning Guild Helper"
+    },
+    "zt_fa0433ddd840": {
+      "actorId": "zt_fa0433ddd840",
+      "username": "Neighbor_fa04",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    },
+    "zt_d5c5f31e5bc5": {
+      "actorId": "zt_d5c5f31e5bc5",
+      "username": "iPadTester",
+      "isRedditUser": false,
+      "totalScore": 0,
+      "cooperationScore": 0,
+      "daysPlayed": 0,
+      "currentStreak": 0,
+      "bestStreak": 0,
+      "lastCompletedDayKey": null,
+      "unlockedAchievements": [],
+      "favoriteAction": null,
+      "titleRank": "Dawn Apprentice"
+    }
+  },
+  "runs": {
+    "2026-12-07": {
+      "zt_ce2178646577": {
+        "dayKey": "2026-12-07",
+        "challengeVersion": "zt-2026.1",
+        "username": "PlaytestSteward1",
+        "actorId": "zt_ce2178646577",
+        "startedAt": "2026-12-07T03:02:39.246Z",
+        "completedAt": "2026-12-07T03:02:43.016Z",
+        "status": "COMPLETED",
+        "remainingAp": 1,
+        "maxAp": 4,
+        "playerCash": 64,
+        "playerSupplies": 14,
+        "localIndicators": {
+          "prosperity": 61,
+          "happiness": 61,
+          "supplies": 49,
+          "sustainability": 75,
+          "innovation": 63
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "INNOVATE",
+            "targetBuilding": "workshop",
+            "apSpent": 2,
+            "cashDelta": -18,
+            "supplyUnitsDelta": 1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 5,
+              "happiness": 4,
+              "supplies": 3,
+              "sustainability": 8,
+              "innovation": 12
+            },
+            "timestamp": "2026-12-07T03:02:39.261Z"
+          },
+          {
+            "step": 2,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T03:02:41.189Z"
+          }
+        ],
+        "contributionScore": 303,
+        "strategyScore": 190,
+        "cooperationScore": 64,
+        "microbizEfficiencyBonus": 49,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "green_horizon",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 22,
+          "totalExpenses": 24,
+          "netCashFlow": -2,
+          "closingCash": 64,
+          "openingSupplies": 15,
+          "closingSupplies": 14,
+          "invoiceTotal": 23.76,
+          "workingCapitalRatio": 2.69,
+          "sustainabilityScore": 59,
+          "liquidityStatus": "Healthy Reserve",
+          "notes": [
+            "Net daily investment (-2.00 ZC) funded long-term town growth from reserves.",
+            "Essential supply stock ended strong (14 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 59/100 against invoice ZT-20261207-991 (23.76 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Zero-Waste Harvest Co-op: Morning Objective Achieved!",
+        "outcomeExplanation": "By innovating new ways to harvest and prioritizing saving resources, the player successfully met the objective and boosted the town's growth. This proactive strategy helped secure a steady supply of essential goods wh...",
+        "redditCommentId": null
+      },
+      "zt_596bd5b2628a": {
+        "dayKey": "2026-12-07",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_596b",
+        "actorId": "zt_596bd5b2628a",
+        "startedAt": "2026-12-07T03:02:44.566Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 4,
+        "maxAp": 4,
+        "playerCash": 70,
+        "playerSupplies": 13,
+        "localIndicators": {
+          "prosperity": 53,
+          "happiness": 56,
+          "supplies": 47,
+          "sustainability": 60,
+          "innovation": 52
+        },
+        "actions": [],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_c0ff6cce05b6": {
+        "dayKey": "2026-12-07",
+        "challengeVersion": "zt-2026.1",
+        "username": "PlaytestSteward2",
+        "actorId": "zt_c0ff6cce05b6",
+        "startedAt": "2026-12-07T03:02:53.116Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 2,
+        "maxAp": 4,
+        "playerCash": 46,
+        "playerSupplies": 10,
+        "localIndicators": {
+          "prosperity": 62,
+          "happiness": 62,
+          "supplies": 45,
+          "sustainability": 64,
+          "innovation": 59
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 9,
+              "happiness": 6,
+              "supplies": -2,
+              "sustainability": 4,
+              "innovation": 7
+            },
+            "timestamp": "2026-12-07T03:02:53.116Z"
+          }
+        ],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_ade922d94e49": {
+        "dayKey": "2026-12-07",
+        "challengeVersion": "zt-2026.1",
+        "username": "FreezeVerify0AP",
+        "actorId": "zt_ade922d94e49",
+        "startedAt": "2026-12-07T04:09:27.800Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 28,
+        "playerSupplies": 11,
+        "localIndicators": {
+          "prosperity": 67,
+          "happiness": 66,
+          "supplies": 48,
+          "sustainability": 72,
+          "innovation": 71
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 9,
+              "happiness": 6,
+              "supplies": -2,
+              "sustainability": 4,
+              "innovation": 7
+            },
+            "timestamp": "2026-12-07T04:09:27.801Z"
+          },
+          {
+            "step": 2,
+            "actionId": "INNOVATE",
+            "targetBuilding": "workshop",
+            "apSpent": 2,
+            "cashDelta": -18,
+            "supplyUnitsDelta": 1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 5,
+              "happiness": 4,
+              "supplies": 3,
+              "sustainability": 8,
+              "innovation": 12
+            },
+            "timestamp": "2026-12-07T04:09:27.809Z"
+          }
+        ],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_722d47323af8": {
+        "dayKey": "2026-12-07",
+        "challengeVersion": "zt-2026.1",
+        "username": "SmokeFreeze",
+        "actorId": "zt_722d47323af8",
+        "startedAt": "2026-12-07T04:13:11.552Z",
+        "completedAt": "2026-12-07T04:13:11.625Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 28,
+        "playerSupplies": 11,
+        "localIndicators": {
+          "prosperity": 67,
+          "happiness": 66,
+          "supplies": 48,
+          "sustainability": 72,
+          "innovation": 71
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 9,
+              "happiness": 6,
+              "supplies": -2,
+              "sustainability": 4,
+              "innovation": 7
+            },
+            "timestamp": "2026-12-07T04:13:11.560Z"
+          },
+          {
+            "step": 2,
+            "actionId": "INNOVATE",
+            "targetBuilding": "workshop",
+            "apSpent": 2,
+            "cashDelta": -18,
+            "supplyUnitsDelta": 1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 5,
+              "happiness": 4,
+              "supplies": 3,
+              "sustainability": 8,
+              "innovation": 12
+            },
+            "timestamp": "2026-12-07T04:13:11.570Z"
+          }
+        ],
+        "contributionScore": 270,
+        "strategyScore": 172,
+        "cooperationScore": 64,
+        "microbizEfficiencyBonus": 34,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 10,
+          "totalExpenses": 48,
+          "netCashFlow": -38,
+          "closingCash": 28,
+          "openingSupplies": 15,
+          "closingSupplies": 11,
+          "invoiceTotal": 23.76,
+          "workingCapitalRatio": 1.18,
+          "sustainabilityScore": 60,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-38.00 ZC) funded long-term town growth from reserves.",
+            "Essential supply stock ended strong (11 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 60/100 against invoice ZT-20261207-991 (23.76 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Zero-Waste Harvest Co-op: Morning Objective Achieved!",
+        "outcomeExplanation": "By building and then innovating, you successfully launched the Zero-Waste Harvest Co-op, boosting the town's sustainability and prosperity levels.",
+        "redditCommentId": null
+      },
+      "zt_c446b6bb960a": {
+        "dayKey": "2026-12-07",
+        "challengeVersion": "zt-2026.1",
+        "username": "SmokeTester",
+        "actorId": "zt_c446b6bb960a",
+        "startedAt": "2026-12-07T04:37:18.589Z",
+        "completedAt": "2026-12-07T04:37:18.664Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 118,
+        "playerSupplies": 13,
+        "localIndicators": {
+          "prosperity": 71,
+          "happiness": 65,
+          "supplies": 48,
+          "sustainability": 98,
+          "innovation": 59
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:37:18.622Z"
+          },
+          {
+            "step": 2,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:37:18.634Z"
+          },
+          {
+            "step": 3,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:37:18.643Z"
+          },
+          {
+            "step": 4,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:37:18.653Z"
+          }
+        ],
+        "contributionScore": 456,
+        "strategyScore": 246,
+        "cooperationScore": 136,
+        "microbizEfficiencyBonus": 74,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "cash_flow_architect",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 58,
+          "totalExpenses": 6,
+          "netCashFlow": 52,
+          "closingCash": 118,
+          "openingSupplies": 15,
+          "closingSupplies": 13,
+          "invoiceTotal": 23.76,
+          "workingCapitalRatio": 4.97,
+          "sustainabilityScore": 82,
+          "liquidityStatus": "Healthy Reserve",
+          "notes": [
+            "Positive daily cash flow (+52.00 ZC) strengthens Zen Town working reserves.",
+            "Essential supply stock ended strong (13 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 82/100 against invoice ZT-20261207-991 (23.76 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Zero-Waste Harvest Co-op: Morning Objective Achieved!",
+        "outcomeExplanation": "SmokeTester contributed 456 pts (SAVE → SAVE → SAVE → SAVE) with healthy reserve and 82/100 sustainability.",
+        "redditCommentId": null
+      },
+      "zt_4fcb50410d9e": {
+        "dayKey": "2026-12-07",
+        "challengeVersion": "zt-2026.1",
+        "username": "AuditSmoke",
+        "actorId": "zt_4fcb50410d9e",
+        "startedAt": "2026-12-07T04:49:41.138Z",
+        "completedAt": "2026-12-07T04:49:41.184Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 118,
+        "playerSupplies": 13,
+        "localIndicators": {
+          "prosperity": 73,
+          "happiness": 66,
+          "supplies": 48,
+          "sustainability": 100,
+          "innovation": 60
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:49:41.149Z"
+          },
+          {
+            "step": 2,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:49:41.156Z"
+          },
+          {
+            "step": 3,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:49:41.164Z"
+          },
+          {
+            "step": 4,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Sustainability.",
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 9,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-07T04:49:41.172Z"
+          }
+        ],
+        "contributionScore": 458,
+        "strategyScore": 248,
+        "cooperationScore": 136,
+        "microbizEfficiencyBonus": 74,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "cash_flow_architect",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 58,
+          "totalExpenses": 6,
+          "netCashFlow": 52,
+          "closingCash": 118,
+          "openingSupplies": 15,
+          "closingSupplies": 13,
+          "invoiceTotal": 23.76,
+          "workingCapitalRatio": 4.97,
+          "sustainabilityScore": 84,
+          "liquidityStatus": "Healthy Reserve",
+          "notes": [
+            "Positive daily cash flow (+52.00 ZC) strengthens Zen Town working reserves.",
+            "Essential supply stock ended strong (13 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 84/100 against invoice ZT-20261207-991 (23.76 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Zero-Waste Harvest Co-op: Morning Objective Achieved!",
+        "outcomeExplanation": "By consistently prioritizing saving, the player's strategic decision-making helped boost the town's sustainability and stability, paving the way for a larger harvest. This careful approach ensured that resources were ...",
+        "redditCommentId": null
+      }
+    },
+    "2026-12-08": {
+      "zt_a84833571329": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_a848",
+        "actorId": "zt_a84833571329",
+        "startedAt": "2026-12-08T03:40:48.017Z",
+        "completedAt": "2026-12-08T03:41:12.775Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 53,
+        "playerSupplies": 16,
+        "localIndicators": {
+          "prosperity": 71,
+          "happiness": 72,
+          "supplies": 70,
+          "sustainability": 76,
+          "innovation": 72
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "INNOVATE",
+            "targetBuilding": "workshop",
+            "apSpent": 2,
+            "cashDelta": -18,
+            "supplyUnitsDelta": 1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 5,
+              "happiness": 4,
+              "supplies": 3,
+              "sustainability": 8,
+              "innovation": 12
+            },
+            "timestamp": "2026-12-08T03:41:12.022Z"
+          },
+          {
+            "step": 2,
+            "actionId": "RESTOCK",
+            "targetBuilding": "garden",
+            "apSpent": 1,
+            "cashDelta": -14,
+            "supplyUnitsDelta": 6,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Supplies.",
+            "deltasApplied": {
+              "prosperity": 0,
+              "happiness": 4,
+              "supplies": 15,
+              "sustainability": 2,
+              "innovation": 0
+            },
+            "timestamp": "2026-12-08T03:41:12.413Z"
+          },
+          {
+            "step": 3,
+            "actionId": "TRADE",
+            "targetBuilding": "market",
+            "apSpent": 1,
+            "cashDelta": 18,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": true,
+            "synergyNote": "Supply-to-Market combo: Restocked goods sold at top morning value!",
+            "deltasApplied": {
+              "prosperity": 10,
+              "happiness": 5,
+              "supplies": 0,
+              "sustainability": 1,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T03:41:12.647Z"
+          }
+        ],
+        "contributionScore": 335,
+        "strategyScore": 244,
+        "cooperationScore": 40,
+        "microbizEfficiencyBonus": 51,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 28,
+          "totalExpenses": 41,
+          "netCashFlow": -13,
+          "closingCash": 53,
+          "openingSupplies": 12,
+          "closingSupplies": 16,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 2.49,
+          "sustainabilityScore": 67,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-13.00 ZC) funded long-term town growth from reserves.",
+            "Essential supply stock ended strong (16 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 67/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Morning Objective Achieved!",
+        "outcomeExplanation": "By prioritizing innovation and restocking supplies, you effectively balanced market availability with new ideas, fostering a steady growth in prosperity and happiness for Zen Town.",
+        "redditCommentId": null
+      },
+      "zt_4abd160996bb": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_4abd",
+        "actorId": "zt_4abd160996bb",
+        "startedAt": "2026-12-08T03:41:38.644Z",
+        "completedAt": "2026-12-08T03:41:39.518Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 47,
+        "playerSupplies": 8,
+        "localIndicators": {
+          "prosperity": 77,
+          "happiness": 79,
+          "supplies": 56,
+          "sustainability": 81,
+          "innovation": 72
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 5,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-08T03:41:38.914Z"
+          },
+          {
+            "step": 2,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": true,
+            "synergyNote": "Disciplined CapEx combo: Reserve savings financed expansion cleanly!",
+            "deltasApplied": {
+              "prosperity": 12,
+              "happiness": 6,
+              "supplies": 0,
+              "sustainability": 4,
+              "innovation": 9
+            },
+            "timestamp": "2026-12-08T03:41:39.111Z"
+          },
+          {
+            "step": 3,
+            "actionId": "HELP",
+            "targetBuilding": "bakery",
+            "apSpent": 1,
+            "cashDelta": -8,
+            "supplyUnitsDelta": -1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 3,
+              "happiness": 10,
+              "supplies": 1,
+              "sustainability": 5,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T03:41:39.283Z"
+          }
+        ],
+        "contributionScore": 352,
+        "strategyScore": 188,
+        "cooperationScore": 112,
+        "microbizEfficiencyBonus": 52,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 22,
+          "totalExpenses": 41,
+          "netCashFlow": -19,
+          "closingCash": 47,
+          "openingSupplies": 12,
+          "closingSupplies": 8,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 2.21,
+          "sustainabilityScore": 68,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-19.00 ZC) funded long-term town growth from reserves.",
+            "Low remaining supply buffer (8 crates) suggests tomorrow's shift should prioritize RESTOCK or TRADE.",
+            "MicroBiz Sustainability Index: 68/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Steady Community Progress",
+        "outcomeExplanation": "Neighbor_4abd contributed 352 pts (SAVE → BUILD → HELP) with balanced operations and 68/100 sustainability.",
+        "redditCommentId": null
+      },
+      "zt_7413d1ad140f": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "SunnyBrowserQA",
+        "actorId": "zt_7413d1ad140f",
+        "startedAt": "2026-12-08T03:41:42.611Z",
+        "completedAt": "2026-12-08T03:41:57.118Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 47,
+        "playerSupplies": 8,
+        "localIndicators": {
+          "prosperity": 77,
+          "happiness": 82,
+          "supplies": 55,
+          "sustainability": 83,
+          "innovation": 72
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 9,
+              "happiness": 6,
+              "supplies": -2,
+              "sustainability": 4,
+              "innovation": 7
+            },
+            "timestamp": "2026-12-08T03:41:56.447Z"
+          },
+          {
+            "step": 2,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 5,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-08T03:41:56.633Z"
+          },
+          {
+            "step": 3,
+            "actionId": "HELP",
+            "targetBuilding": "bakery",
+            "apSpent": 1,
+            "cashDelta": -8,
+            "supplyUnitsDelta": -1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 3,
+              "happiness": 10,
+              "supplies": 1,
+              "sustainability": 5,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T03:41:56.836Z"
+          }
+        ],
+        "contributionScore": 331,
+        "strategyScore": 167,
+        "cooperationScore": 112,
+        "microbizEfficiencyBonus": 52,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 22,
+          "totalExpenses": 41,
+          "netCashFlow": -19,
+          "closingCash": 47,
+          "openingSupplies": 12,
+          "closingSupplies": 8,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 2.21,
+          "sustainabilityScore": 68,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-19.00 ZC) funded long-term town growth from reserves.",
+            "Low remaining supply buffer (8 crates) suggests tomorrow's shift should prioritize RESTOCK or TRADE.",
+            "MicroBiz Sustainability Index: 68/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Steady Community Progress",
+        "outcomeExplanation": "SunnyBrowserQA contributed 331 pts (BUILD → SAVE → HELP) with balanced operations and 68/100 sustainability.",
+        "redditCommentId": null
+      },
+      "zt_6987feefd0ca": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_6987",
+        "actorId": "zt_6987feefd0ca",
+        "startedAt": "2026-12-08T03:52:02.384Z",
+        "completedAt": "2026-12-08T03:52:59.086Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 41,
+        "playerSupplies": 15,
+        "localIndicators": {
+          "prosperity": 79,
+          "happiness": 79,
+          "supplies": 71,
+          "sustainability": 82,
+          "innovation": 73
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 5,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-08T03:52:30.759Z"
+          },
+          {
+            "step": 2,
+            "actionId": "RESTOCK",
+            "targetBuilding": "garden",
+            "apSpent": 1,
+            "cashDelta": -14,
+            "supplyUnitsDelta": 6,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Supplies.",
+            "deltasApplied": {
+              "prosperity": 0,
+              "happiness": 4,
+              "supplies": 15,
+              "sustainability": 2,
+              "innovation": 0
+            },
+            "timestamp": "2026-12-08T03:52:43.720Z"
+          },
+          {
+            "step": 3,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": true,
+            "synergyNote": "Disciplined CapEx combo: Reserve savings financed expansion cleanly!",
+            "deltasApplied": {
+              "prosperity": 12,
+              "happiness": 6,
+              "supplies": 0,
+              "sustainability": 4,
+              "innovation": 9
+            },
+            "timestamp": "2026-12-08T03:52:46.324Z"
+          }
+        ],
+        "contributionScore": 392,
+        "strategyScore": 251,
+        "cooperationScore": 88,
+        "microbizEfficiencyBonus": 53,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 22,
+          "totalExpenses": 47,
+          "netCashFlow": -25,
+          "closingCash": 41,
+          "openingSupplies": 12,
+          "closingSupplies": 15,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 1.93,
+          "sustainabilityScore": 72,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-25.00 ZC) funded long-term town growth from reserves.",
+            "Essential supply stock ended strong (15 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 72/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Morning Objective Achieved!",
+        "outcomeExplanation": "By restocking and building new infrastructure, you successfully navigated the market rush to ensure steady supplies and a growing sense of prosperity for Zen Town.",
+        "redditCommentId": null
+      },
+      "zt_940c42f23e9f": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_940c",
+        "actorId": "zt_940c42f23e9f",
+        "startedAt": "2026-12-08T03:53:11.897Z",
+        "completedAt": "2026-12-08T03:53:30.502Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 59,
+        "playerSupplies": 9,
+        "localIndicators": {
+          "prosperity": 80,
+          "happiness": 86,
+          "supplies": 58,
+          "sustainability": 87,
+          "innovation": 80
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "TRADE",
+            "targetBuilding": "market",
+            "apSpent": 1,
+            "cashDelta": 18,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 7,
+              "happiness": 3,
+              "supplies": -4,
+              "sustainability": 1,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T03:53:14.846Z"
+          },
+          {
+            "step": 2,
+            "actionId": "HELP",
+            "targetBuilding": "bakery",
+            "apSpent": 1,
+            "cashDelta": -8,
+            "supplyUnitsDelta": -1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 3,
+              "happiness": 10,
+              "supplies": 1,
+              "sustainability": 5,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T03:53:17.326Z"
+          },
+          {
+            "step": 3,
+            "actionId": "INNOVATE",
+            "targetBuilding": "lab",
+            "apSpent": 2,
+            "cashDelta": -18,
+            "supplyUnitsDelta": 1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 5,
+              "happiness": 4,
+              "supplies": 3,
+              "sustainability": 8,
+              "innovation": 12
+            },
+            "timestamp": "2026-12-08T03:53:19.836Z"
+          }
+        ],
+        "contributionScore": 291,
+        "strategyScore": 173,
+        "cooperationScore": 64,
+        "microbizEfficiencyBonus": 54,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward",
+          "neighborhood_ally",
+          "green_horizon"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 28,
+          "totalExpenses": 35,
+          "netCashFlow": -7,
+          "closingCash": 59,
+          "openingSupplies": 12,
+          "closingSupplies": 9,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 2.78,
+          "sustainabilityScore": 73,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-7.00 ZC) funded long-term town growth from reserves.",
+            "Low remaining supply buffer (9 crates) suggests tomorrow's shift should prioritize RESTOCK or TRADE.",
+            "MicroBiz Sustainability Index: 73/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Steady Community Progress",
+        "outcomeExplanation": "Neighbor_940c contributed 291 pts (TRADE → HELP → INNOVATE) with balanced operations and 73/100 sustainability.",
+        "redditCommentId": null
+      },
+      "zt_2ee3f53ee633": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_2ee3",
+        "actorId": "zt_2ee3f53ee633",
+        "startedAt": "2026-12-08T03:55:16.122Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 3,
+        "maxAp": 4,
+        "playerCash": 79,
+        "playerSupplies": 12,
+        "localIndicators": {
+          "prosperity": 71,
+          "happiness": 73,
+          "supplies": 58,
+          "sustainability": 80,
+          "innovation": 67
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 5,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-08T03:55:25.255Z"
+          }
+        ],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_5bf009ee851a": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_5bf0",
+        "actorId": "zt_5bf009ee851a",
+        "startedAt": "2026-12-08T03:56:39.175Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 3,
+        "maxAp": 4,
+        "playerCash": 59,
+        "playerSupplies": 11,
+        "localIndicators": {
+          "prosperity": 70,
+          "happiness": 81,
+          "supplies": 59,
+          "sustainability": 80,
+          "innovation": 68
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "HELP",
+            "targetBuilding": "bakery",
+            "apSpent": 1,
+            "cashDelta": -8,
+            "supplyUnitsDelta": -1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 3,
+              "happiness": 10,
+              "supplies": 1,
+              "sustainability": 5,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T03:56:47.502Z"
+          }
+        ],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_ba5d286019b5": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_ba5d",
+        "actorId": "zt_ba5d286019b5",
+        "startedAt": "2026-12-08T08:17:45.315Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 4,
+        "maxAp": 4,
+        "playerCash": 67,
+        "playerSupplies": 12,
+        "localIndicators": {
+          "prosperity": 67,
+          "happiness": 71,
+          "supplies": 58,
+          "sustainability": 75,
+          "innovation": 66
+        },
+        "actions": [],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_6a89e531e95c": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_6a89",
+        "actorId": "zt_6a89e531e95c",
+        "startedAt": "2026-12-08T08:18:28.727Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 4,
+        "maxAp": 4,
+        "playerCash": 67,
+        "playerSupplies": 12,
+        "localIndicators": {
+          "prosperity": 67,
+          "happiness": 71,
+          "supplies": 58,
+          "sustainability": 75,
+          "innovation": 66
+        },
+        "actions": [],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_cbe01f43a21c": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_cbe0",
+        "actorId": "zt_cbe01f43a21c",
+        "startedAt": "2026-12-08T08:18:47.810Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 2,
+        "maxAp": 4,
+        "playerCash": 43,
+        "playerSupplies": 9,
+        "localIndicators": {
+          "prosperity": 76,
+          "happiness": 77,
+          "supplies": 56,
+          "sustainability": 79,
+          "innovation": 73
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 9,
+              "happiness": 6,
+              "supplies": -2,
+              "sustainability": 4,
+              "innovation": 7
+            },
+            "timestamp": "2026-12-08T08:18:53.202Z"
+          }
+        ],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_8fbef6e0edaf": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_8fbe",
+        "actorId": "zt_8fbef6e0edaf",
+        "startedAt": "2026-12-08T08:19:18.719Z",
+        "completedAt": "2026-12-08T08:19:41.624Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 41,
+        "playerSupplies": 15,
+        "localIndicators": {
+          "prosperity": 83,
+          "happiness": 83,
+          "supplies": 73,
+          "sustainability": 86,
+          "innovation": 76
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 5,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-08T08:19:25.877Z"
+          },
+          {
+            "step": 2,
+            "actionId": "RESTOCK",
+            "targetBuilding": "garden",
+            "apSpent": 1,
+            "cashDelta": -14,
+            "supplyUnitsDelta": 6,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Supplies.",
+            "deltasApplied": {
+              "prosperity": 0,
+              "happiness": 4,
+              "supplies": 15,
+              "sustainability": 2,
+              "innovation": 0
+            },
+            "timestamp": "2026-12-08T08:19:35.959Z"
+          },
+          {
+            "step": 3,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": true,
+            "synergyNote": "Disciplined CapEx combo: Reserve savings financed expansion cleanly!",
+            "deltasApplied": {
+              "prosperity": 12,
+              "happiness": 6,
+              "supplies": 0,
+              "sustainability": 4,
+              "innovation": 9
+            },
+            "timestamp": "2026-12-08T08:19:38.725Z"
+          }
+        ],
+        "contributionScore": 397,
+        "strategyScore": 255,
+        "cooperationScore": 88,
+        "microbizEfficiencyBonus": 54,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 22,
+          "totalExpenses": 47,
+          "netCashFlow": -25,
+          "closingCash": 41,
+          "openingSupplies": 12,
+          "closingSupplies": 15,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 1.93,
+          "sustainabilityScore": 75,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-25.00 ZC) funded long-term town growth from reserves.",
+            "Essential supply stock ended strong (15 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 75/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Morning Objective Achieved!",
+        "outcomeExplanation": "Neighbor_8fbe contributed 397 pts (SAVE → RESTOCK → BUILD) with balanced operations and 75/100 sustainability.",
+        "redditCommentId": null
+      },
+      "zt_ec1f2987be74": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_ec1f",
+        "actorId": "zt_ec1f2987be74",
+        "startedAt": "2026-12-08T08:20:01.244Z",
+        "completedAt": "2026-12-08T08:20:13.371Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 59,
+        "playerSupplies": 9,
+        "localIndicators": {
+          "prosperity": 84,
+          "happiness": 90,
+          "supplies": 60,
+          "sustainability": 91,
+          "innovation": 83
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "TRADE",
+            "targetBuilding": "market",
+            "apSpent": 1,
+            "cashDelta": 18,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 7,
+              "happiness": 3,
+              "supplies": -4,
+              "sustainability": 1,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T08:20:05.373Z"
+          },
+          {
+            "step": 2,
+            "actionId": "HELP",
+            "targetBuilding": "bakery",
+            "apSpent": 1,
+            "cashDelta": -8,
+            "supplyUnitsDelta": -1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 3,
+              "happiness": 10,
+              "supplies": 1,
+              "sustainability": 5,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T08:20:07.957Z"
+          },
+          {
+            "step": 3,
+            "actionId": "INNOVATE",
+            "targetBuilding": "lab",
+            "apSpent": 2,
+            "cashDelta": -18,
+            "supplyUnitsDelta": 1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 5,
+              "happiness": 4,
+              "supplies": 3,
+              "sustainability": 8,
+              "innovation": 12
+            },
+            "timestamp": "2026-12-08T08:20:10.843Z"
+          }
+        ],
+        "contributionScore": 332,
+        "strategyScore": 213,
+        "cooperationScore": 64,
+        "microbizEfficiencyBonus": 55,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward",
+          "neighborhood_ally",
+          "green_horizon",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 28,
+          "totalExpenses": 35,
+          "netCashFlow": -7,
+          "closingCash": 59,
+          "openingSupplies": 12,
+          "closingSupplies": 9,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 2.78,
+          "sustainabilityScore": 76,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-7.00 ZC) funded long-term town growth from reserves.",
+            "Low remaining supply buffer (9 crates) suggests tomorrow's shift should prioritize RESTOCK or TRADE.",
+            "MicroBiz Sustainability Index: 76/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Morning Objective Achieved!",
+        "outcomeExplanation": "By engaging in trade, helping others, and introducing new ideas, you successfully boosted the town's prosperity and innovation levels. Your dedication tos to the community's growth and thesly's well-sbeing well-being ...",
+        "redditCommentId": null
+      },
+      "zt_006f834ce698": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_006f",
+        "actorId": "zt_006f834ce698",
+        "startedAt": "2026-12-08T08:22:09.870Z",
+        "completedAt": "2026-12-08T08:22:35.023Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 41,
+        "playerSupplies": 15,
+        "localIndicators": {
+          "prosperity": 87,
+          "happiness": 87,
+          "supplies": 75,
+          "sustainability": 90,
+          "innovation": 79
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "SAVE",
+            "targetBuilding": "treasury",
+            "apSpent": 1,
+            "cashDelta": 12,
+            "supplyUnitsDelta": 0,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 4,
+              "happiness": 2,
+              "supplies": 0,
+              "sustainability": 5,
+              "innovation": 1
+            },
+            "timestamp": "2026-12-08T08:22:15.037Z"
+          },
+          {
+            "step": 2,
+            "actionId": "RESTOCK",
+            "targetBuilding": "garden",
+            "apSpent": 1,
+            "cashDelta": -14,
+            "supplyUnitsDelta": 6,
+            "synergyBonusApplied": true,
+            "synergyNote": "Daily focus match! +4 Supplies.",
+            "deltasApplied": {
+              "prosperity": 0,
+              "happiness": 4,
+              "supplies": 15,
+              "sustainability": 2,
+              "innovation": 0
+            },
+            "timestamp": "2026-12-08T08:22:29.312Z"
+          },
+          {
+            "step": 3,
+            "actionId": "BUILD",
+            "targetBuilding": "plaza",
+            "apSpent": 2,
+            "cashDelta": -24,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": true,
+            "synergyNote": "Disciplined CapEx combo: Reserve savings financed expansion cleanly!",
+            "deltasApplied": {
+              "prosperity": 12,
+              "happiness": 6,
+              "supplies": 0,
+              "sustainability": 4,
+              "innovation": 9
+            },
+            "timestamp": "2026-12-08T08:22:32.217Z"
+          }
+        ],
+        "contributionScore": 403,
+        "strategyScore": 260,
+        "cooperationScore": 88,
+        "microbizEfficiencyBonus": 55,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 22,
+          "totalExpenses": 47,
+          "netCashFlow": -25,
+          "closingCash": 41,
+          "openingSupplies": 12,
+          "closingSupplies": 15,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 1.93,
+          "sustainabilityScore": 78,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-25.00 ZC) funded long-term town growth from reserves.",
+            "Essential supply stock ended strong (15 crates), preventing shortage penalties.",
+            "MicroBiz Sustainability Index: 78/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Morning Objective Achieved!",
+        "outcomeExplanation": "By efficiently restocking supplies and building new infrastructure, you ensured a steady flow of goods and long-term growth for Zen Town. Your proactive approach to saved resources and resource management helped boost...",
+        "redditCommentId": null
+      },
+      "zt_48128fa60268": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_4812",
+        "actorId": "zt_48128fa60268",
+        "startedAt": "2026-12-08T08:22:45.286Z",
+        "completedAt": "2026-12-08T08:22:57.059Z",
+        "status": "COMPLETED",
+        "remainingAp": 0,
+        "maxAp": 4,
+        "playerCash": 59,
+        "playerSupplies": 9,
+        "localIndicators": {
+          "prosperity": 88,
+          "happiness": 94,
+          "supplies": 62,
+          "sustainability": 95,
+          "innovation": 86
+        },
+        "actions": [
+          {
+            "step": 1,
+            "actionId": "TRADE",
+            "targetBuilding": "market",
+            "apSpent": 1,
+            "cashDelta": 18,
+            "supplyUnitsDelta": -3,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 7,
+              "happiness": 3,
+              "supplies": -4,
+              "sustainability": 1,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T08:22:49.197Z"
+          },
+          {
+            "step": 2,
+            "actionId": "HELP",
+            "targetBuilding": "bakery",
+            "apSpent": 1,
+            "cashDelta": -8,
+            "supplyUnitsDelta": -1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 3,
+              "happiness": 10,
+              "supplies": 1,
+              "sustainability": 5,
+              "innovation": 2
+            },
+            "timestamp": "2026-12-08T08:22:51.675Z"
+          },
+          {
+            "step": 3,
+            "actionId": "INNOVATE",
+            "targetBuilding": "lab",
+            "apSpent": 2,
+            "cashDelta": -18,
+            "supplyUnitsDelta": 1,
+            "synergyBonusApplied": false,
+            "synergyNote": null,
+            "deltasApplied": {
+              "prosperity": 5,
+              "happiness": 4,
+              "supplies": 3,
+              "sustainability": 8,
+              "innovation": 12
+            },
+            "timestamp": "2026-12-08T08:22:54.197Z"
+          }
+        ],
+        "contributionScore": 338,
+        "strategyScore": 218,
+        "cooperationScore": 64,
+        "microbizEfficiencyBonus": 56,
+        "objectiveMet": true,
+        "newlyUnlockedAchievements": [
+          "first_sunrise",
+          "balanced_steward",
+          "neighborhood_ally",
+          "green_horizon",
+          "objective_champ"
+        ],
+        "ledgerReport": {
+          "openingCash": 66,
+          "totalRevenue": 28,
+          "totalExpenses": 35,
+          "netCashFlow": -7,
+          "closingCash": 59,
+          "openingSupplies": 12,
+          "closingSupplies": 9,
+          "invoiceTotal": 21.26,
+          "workingCapitalRatio": 2.78,
+          "sustainabilityScore": 80,
+          "liquidityStatus": "Balanced Operations",
+          "notes": [
+            "Net daily investment (-7.00 ZC) funded long-term town growth from reserves.",
+            "Low remaining supply buffer (9 crates) suggests tomorrow's shift should prioritize RESTOCK or TRADE.",
+            "MicroBiz Sustainability Index: 80/100 against invoice ZT-20261208-638 (21.26 ZC)."
+          ]
+        },
+        "outcomeHeadline": "Sunrise Flour & Market Rush: Morning Objective Achieved!",
+        "outcomeExplanation": "Neighbor_4812 contributed 338 pts (TRADE → HELP → INNOVATE) with balanced operations and 80/100 sustainability.",
+        "redditCommentId": null
+      },
+      "zt_fa0433ddd840": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "Neighbor_fa04",
+        "actorId": "zt_fa0433ddd840",
+        "startedAt": "2026-12-08T08:26:06.794Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 4,
+        "maxAp": 4,
+        "playerCash": 67,
+        "playerSupplies": 12,
+        "localIndicators": {
+          "prosperity": 75,
+          "happiness": 79,
+          "supplies": 62,
+          "sustainability": 83,
+          "innovation": 72
+        },
+        "actions": [],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      },
+      "zt_d5c5f31e5bc5": {
+        "dayKey": "2026-12-08",
+        "challengeVersion": "zt-2026.1",
+        "username": "iPadTester",
+        "actorId": "zt_d5c5f31e5bc5",
+        "startedAt": "2026-12-08T08:26:13.378Z",
+        "completedAt": null,
+        "status": "IN_PROGRESS",
+        "remainingAp": 4,
+        "maxAp": 4,
+        "playerCash": 67,
+        "playerSupplies": 12,
+        "localIndicators": {
+          "prosperity": 75,
+          "happiness": 79,
+          "supplies": 62,
+          "sustainability": 83,
+          "innovation": 72
+        },
+        "actions": [],
+        "contributionScore": 0,
+        "strategyScore": 0,
+        "cooperationScore": 0,
+        "microbizEfficiencyBonus": 0,
+        "objectiveMet": false,
+        "newlyUnlockedAchievements": [],
+        "ledgerReport": null,
+        "outcomeHeadline": null,
+        "outcomeExplanation": null,
+        "redditCommentId": null
+      }
+    }
+  }
+}

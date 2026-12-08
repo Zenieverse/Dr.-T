@@ -14,7 +14,16 @@
     "strict": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "baseUrl": ".",
+    "paths": {
+      "@devvit/client": ["./node_modules/@devvit/client/index.d.ts"],
+      "@devvit/payments/client": ["./node_modules/@devvit/payments/client/index.d.ts"],
+      "@devvit/realtime/client": ["./node_modules/@devvit/realtime/client/index.d.ts"],
+      "@devvit/web/client": ["./node_modules/@devvit/web/client/index.d.ts"],
+      "@devvit/web/server": ["./node_modules/@devvit/web/server/index.d.ts"],
+      "@devvit/web/shared": ["./node_modules/@devvit/web/shared/index.d.ts"]
+    }
   },
   "include": ["engine", "server", "ui", "client", "tests"]
 }

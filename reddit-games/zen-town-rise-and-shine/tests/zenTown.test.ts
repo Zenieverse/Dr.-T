@@ -22,28 +22,80 @@ import { calculateTownInvoiceCashflow, roundZenMoney } from '../engine/microbizB
 import { calculateInvoiceTotals } from '../../../src/services/payflowMath';
 import {
   DevvitRedisLike,
+  DevvitRedisZenTownStore,
   FileBackedZenTownStore,
   rollTownStateToNewDay,
 } from '../server/storage';
 import { registerZenTownRoutes } from '../server/expressRouter';
 import { createDevvitZenTownApp } from '../server/devvitEntry';
+import { generateStrategicHint } from '../server/aiService';
 
 class InMemoryDevvitRedis implements DevvitRedisLike {
   private kv = new Map<string, string>();
+  private kvExpiresAt = new Map<string, number>();
   private hashes = new Map<string, Map<string, string>>();
   private zsets = new Map<string, Map<string, number>>();
+  private readonly yieldDelayMs: number;
+
+  constructor(options?: { yieldDelayMs?: number }) {
+    this.yieldDelayMs = options?.yieldDelayMs ?? 0;
+  }
+
+  private async maybeYield(): Promise<void> {
+    if (this.yieldDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.yieldDelayMs));
+    }
+  }
+
+  private purgeIfExpired(key: string): void {
+    const exp = this.kvExpiresAt.get(key);
+    if (exp !== undefined && Date.now() >= exp) {
+      this.kv.delete(key);
+      this.kvExpiresAt.delete(key);
+    }
+  }
 
   async get(key: string): Promise<string | undefined> {
+    await this.maybeYield();
+    this.purgeIfExpired(key);
     return this.kv.get(key);
   }
-  async set(key: string, value: string): Promise<string> {
+  async set(
+    key: string,
+    value: string,
+    options?: { nx?: boolean; xx?: boolean; expiration?: Date }
+  ): Promise<string> {
+    await this.maybeYield();
+    this.purgeIfExpired(key);
+    if (options?.nx && this.kv.has(key)) {
+      return '';
+    }
+    if (options?.xx && !this.kv.has(key)) {
+      return '';
+    }
     this.kv.set(key, value);
+    if (options?.expiration) {
+      this.kvExpiresAt.set(key, options.expiration.getTime());
+    } else {
+      this.kvExpiresAt.delete(key);
+    }
     return 'OK';
   }
+  async del(...keys: string[]): Promise<void> {
+    await this.maybeYield();
+    for (const key of keys) {
+      this.kv.delete(key);
+      this.kvExpiresAt.delete(key);
+      this.hashes.delete(key);
+      this.zsets.delete(key);
+    }
+  }
   async hGet(key: string, field: string): Promise<string | undefined> {
+    await this.maybeYield();
     return this.hashes.get(key)?.get(field);
   }
   async hSet(key: string, fieldValues: Record<string, string>): Promise<number> {
+    await this.maybeYield();
     let map = this.hashes.get(key);
     if (!map) {
       map = new Map<string, string>();
@@ -57,6 +109,7 @@ class InMemoryDevvitRedis implements DevvitRedisLike {
     return added;
   }
   async hGetAll(key: string): Promise<Record<string, string>> {
+    await this.maybeYield();
     const map = this.hashes.get(key);
     if (!map) return {};
     const out: Record<string, string> = {};
@@ -64,6 +117,7 @@ class InMemoryDevvitRedis implements DevvitRedisLike {
     return out;
   }
   async zAdd(key: string, ...members: Array<{ member: string; score: number }>): Promise<number> {
+    await this.maybeYield();
     let z = this.zsets.get(key);
     if (!z) {
       z = new Map<string, number>();
@@ -78,17 +132,41 @@ class InMemoryDevvitRedis implements DevvitRedisLike {
   }
   async zRange(
     key: string,
-    start: number,
-    stop: number,
-    options?: { by?: 'rank' | 'score'; reverse?: boolean }
+    start: number | string,
+    stop: number | string,
+    options?: {
+      by: 'rank' | 'score' | 'lex';
+      reverse?: boolean;
+      limit?: { offset: number; count: number };
+    }
   ): Promise<Array<{ member: string; score: number }>> {
+    await this.maybeYield();
     const z = this.zsets.get(key);
     if (!z) return [];
     const list = Array.from(z.entries()).map(([member, score]) => ({ member, score }));
     list.sort((a, b) => (options?.reverse ? b.score - a.score : a.score - b.score));
-    const endIdx = stop < 0 ? list.length + 1 + stop : stop + 1;
-    return list.slice(start, endIdx);
+    const startIdx = typeof start === 'number' ? start : 0;
+    const stopNum = typeof stop === 'number' ? stop : list.length - 1;
+    const endIdx = stopNum < 0 ? list.length + 1 + stopNum : stopNum + 1;
+    const sliced = list.slice(startIdx, endIdx);
+    if (options?.limit) {
+      return sliced.slice(options.limit.offset, options.limit.offset + options.limit.count);
+    }
+    return sliced;
   }
+}
+
+async function closeTestServer(server: http.Server): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    server.close((err) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      resolve();
+    });
+    server.closeAllConnections?.();
+  });
 }
 
 async function runTests() {
@@ -266,6 +344,93 @@ async function runTests() {
     );
   });
 
+  await check('Engine enforces valid/invalid building targets, exact building XP leveling, and both objective success and failure', () => {
+    const challenge = generateDailyChallenge('2026-11-19');
+    const town = createInitialCollectiveTownState('2026-11-19');
+
+    // Invalid building ID and mismatched action on engine
+    const baseRun = createInitialDailyRun(challenge, town, 'zt_bldg', 'BldgTester');
+    assert.throws(
+      () =>
+        applyPlayerAction({
+          challenge,
+          run: baseRun,
+          actionId: 'INNOVATE',
+          buildingId: 'unknown_bldg' as unknown as 'workshop',
+        }),
+      (err: unknown) => err instanceof GameRuleError && err.code === 'INVALID_BUILDING_ID'
+    );
+    assert.throws(
+      () =>
+        applyPlayerAction({
+          challenge,
+          run: baseRun,
+          actionId: 'SAVE',
+          buildingId: 'bakery',
+        }),
+      (err: unknown) => err instanceof GameRuleError && err.code === 'INVALID_BUILDING_ACTION'
+    );
+
+    // Objective failure when target metric stays below threshold
+    const lowTown = {
+      ...town,
+      buildings: town.buildings.map((b) => (b.id === 'workshop' ? { ...b, xp: 80 } : b)),
+    };
+    const shortProfile = createInitialPlayerProfile('zt_short', 'ShortPlayer', false);
+    let shortRun = {
+      ...createInitialDailyRun(challenge, lowTown, shortProfile.actorId, shortProfile.username),
+      localIndicators: {
+        ...createInitialDailyRun(challenge, lowTown, shortProfile.actorId, shortProfile.username)
+          .localIndicators,
+        [challenge.targetMetric]: Math.max(0, challenge.targetThreshold - 20),
+      },
+    };
+    shortRun = applyPlayerAction({
+      challenge,
+      run: shortRun,
+      actionId: 'INNOVATE',
+      buildingId: 'workshop',
+    });
+    const failedOutcome = finalizePlayerDay({
+      challenge,
+      run: shortRun,
+      profile: shortProfile,
+      town: lowTown,
+    });
+    assert.equal(failedOutcome.completedRun.objectiveMet, false);
+    assert.ok(failedOutcome.completedRun.outcomeHeadline?.includes('Steady Community Progress'));
+    assert.ok(failedOutcome.completedRun.ledgerReport !== null);
+
+    // Touched building gains +25 XP (80 -> 105, leveling from 1 -> 2), untouched gains +5 XP
+    const workshopAfter = failedOutcome.updatedTown.buildings.find((b) => b.id === 'workshop');
+    const marketAfter = failedOutcome.updatedTown.buildings.find((b) => b.id === 'market');
+    assert.equal(workshopAfter?.xp, 105);
+    assert.equal(workshopAfter?.level, 2);
+    assert.equal(marketAfter?.xp, 5);
+    assert.equal(marketAfter?.level, 1);
+
+    // Objective success when target metric reaches/exceeds threshold
+    const winProfile = createInitialPlayerProfile('zt_win', 'WinPlayer', false);
+    let winRun = {
+      ...createInitialDailyRun(challenge, town, winProfile.actorId, winProfile.username),
+      localIndicators: {
+        ...createInitialDailyRun(challenge, town, winProfile.actorId, winProfile.username)
+          .localIndicators,
+        [challenge.targetMetric]: challenge.targetThreshold,
+      },
+    };
+    winRun = applyPlayerAction({ challenge, run: winRun, actionId: 'SAVE' });
+    const metOutcome = finalizePlayerDay({
+      challenge,
+      run: winRun,
+      profile: winProfile,
+      town,
+    });
+    assert.equal(metOutcome.completedRun.objectiveMet, true);
+    assert.ok(metOutcome.completedRun.outcomeHeadline?.includes('Morning Objective Achieved!'));
+    assert.ok(metOutcome.updatedProfile.unlockedAchievements.includes('objective_champ'));
+  });
+
   // 6. Concurrency & Duplicate submission protection
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zen-town-test-'));
   const tmpDbPath = path.join(tmpDir, 'store.json');
@@ -406,6 +571,25 @@ async function runTests() {
       try {
         const unauthRes = await fetch(`${baseUrl}/api/zen-town/state`);
         assert.equal(unauthRes.status, 401);
+        const unauthStateBody = await unauthRes.json();
+        assert.equal(unauthStateBody.error, 'UNAUTHENTICATED_SESSION');
+        assert.ok(unauthStateBody.message.includes('POST /api/zen-town/auth/session'));
+
+        for (const [route, payload] of [
+          ['/api/zen-town/complete', {}],
+          ['/api/zen-town/hint', {}],
+          ['/api/zen-town/share-reddit', { confirmedByPlayer: true }],
+        ] as const) {
+          const r = await fetch(`${baseUrl}${route}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          assert.equal(r.status, 401);
+          const body = await r.json();
+          assert.equal(body.error, 'UNAUTHENTICATED_SESSION');
+          assert.ok(body.message.includes('POST /api/zen-town/auth/session'));
+        }
 
         const authRes = await fetch(`${baseUrl}/api/zen-town/auth/session`, {
           method: 'POST',
@@ -534,6 +718,61 @@ async function runTests() {
           }
         );
 
+        await check(
+          'All seven building targets accept their matching action and earn +25 XP on completion',
+          async () => {
+            const { createInitialBuildings } = await import('../engine/gameEngine');
+            const initialBuildings = createInitialBuildings();
+            assert.equal(initialBuildings.length, 7);
+
+            for (const bldg of initialBuildings) {
+              const bAuthRes = await fetch(`${baseUrl}/api/zen-town/auth/session`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: `Bldg_${bldg.id}` }),
+              });
+              assert.equal(bAuthRes.status, 201);
+              const { token: bToken } = (await bAuthRes.json()) as { token: string };
+
+              const beforeSnapRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+                headers: { Authorization: `Bearer ${bToken}` },
+              });
+              assert.equal(beforeSnapRes.status, 200);
+              const beforeSnap = (await beforeSnapRes.json()) as GameSnapshotResponse;
+              const prevXp = beforeSnap.town.buildings.find((b) => b.id === bldg.id)?.xp ?? 0;
+
+              const actBRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${bToken}`,
+                },
+                body: JSON.stringify({ actionId: bldg.bonusAction, buildingId: bldg.id }),
+              });
+              assert.equal(actBRes.status, 200, `${bldg.id} with ${bldg.bonusAction} should succeed`);
+              const actBBody = (await actBRes.json()) as {
+                dailyRun: GameSnapshotResponse['dailyRun'];
+              };
+              assert.equal(actBBody.dailyRun.actions[0].targetBuilding, bldg.id);
+
+              const compBRes = await fetch(`${baseUrl}/api/zen-town/complete`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${bToken}`,
+                },
+                body: JSON.stringify({}),
+              });
+              assert.equal(compBRes.status, 200);
+              const compBBody = (await compBRes.json()) as {
+                town: GameSnapshotResponse['town'];
+              };
+              const afterXp = compBBody.town.buildings.find((b) => b.id === bldg.id)?.xp ?? 0;
+              assert.equal(afterXp, prevXp + 25, `${bldg.id} must gain +25 XP`);
+            }
+          }
+        );
+
         const badBuildingRes = await fetch(`${baseUrl}/api/zen-town/action`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -567,17 +806,60 @@ async function runTests() {
         });
         assert.equal(completeRes.status, 200);
         const completeBody = await completeRes.json();
+        assert.equal(completeBody.dailyRun.status, 'COMPLETED');
+        assert.ok(completeBody.dailyRun.ledgerReport);
+        assert.equal(completeBody.dailyRun.remainingAp, 0);
         const workshopState = completeBody.town.buildings.find(
           (b: { id: string; xp: number }) => b.id === 'workshop'
         );
+        const plazaState = completeBody.town.buildings.find(
+          (b: { id: string; xp: number }) => b.id === 'plaza'
+        );
+        const gardenState = completeBody.town.buildings.find(
+          (b: { id: string; xp: number }) => b.id === 'garden'
+        );
         assert.ok(workshopState && workshopState.xp >= 25);
+        assert.ok(plazaState && plazaState.xp >= 25);
+        assert.ok(gardenState && gardenState.xp >= 5);
 
+        // Post-completion actions are rejected and do not alter state
+        const postCompleteActionRes = await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ actionId: 'SAVE' }),
+        });
+        assert.equal(postCompleteActionRes.status, 409);
+        assert.equal((await postCompleteActionRes.json()).error, 'ALREADY_SUBMITTED_TODAY');
+
+        // Duplicate completion rejected
         const dupRes = await fetch(`${baseUrl}/api/zen-town/complete`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({}),
         });
         assert.equal(dupRes.status, 409);
+
+        // Reloading /state preserves COMPLETED status, spent AP (0), and avoids duplicate town/profile rewards
+        const postCompleteReloadRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        assert.equal(postCompleteReloadRes.status, 200);
+        const postCompleteReload = (await postCompleteReloadRes.json()) as GameSnapshotResponse;
+        assert.equal(postCompleteReload.dailyRun.status, 'COMPLETED');
+        assert.equal(postCompleteReload.dailyRun.remainingAp, 0);
+        assert.equal(
+          postCompleteReload.dailyRun.contributionScore,
+          completeBody.dailyRun.contributionScore
+        );
+        assert.equal(postCompleteReload.player.totalScore, completeBody.player.totalScore);
+        assert.equal(postCompleteReload.town.totalTownXp, completeBody.town.totalTownXp);
+        assert.equal(
+          postCompleteReload.town.dailyParticipants,
+          completeBody.town.dailyParticipants
+        );
+        assert.ok(
+          postCompleteReload.leaderboards.daily.some((entry) => entry.username === 'SunnyPlayer')
+        );
 
         const unconfirmedShare = await fetch(`${baseUrl}/api/zen-town/share-reddit`, {
           method: 'POST',
@@ -597,8 +879,7 @@ async function runTests() {
         });
         assert.equal(crossOriginHostRes.status, 403);
       } finally {
-        server.closeAllConnections?.();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closeTestServer(server);
       }
     });
 
@@ -698,8 +979,7 @@ async function runTests() {
         assert.equal(menuRes.status, 200);
         assert.equal(createdPosts.length, 2);
       } finally {
-        server.closeAllConnections?.();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closeTestServer(server);
       }
     });
 
@@ -745,9 +1025,45 @@ async function runTests() {
         const actBody = await actRes.json();
         assert.equal(actBody.error, 'UNAUTHENTICATED_SESSION');
         assert.ok(actBody.message.includes('Sign in to Reddit'));
+
+        for (const [route, payload] of [
+          ['/api/zen-town/complete', {}],
+          ['/api/zen-town/hint', {}],
+          ['/api/zen-town/share-reddit', { confirmedByPlayer: true }],
+        ] as const) {
+          const r = await fetch(`${baseUrl}${route}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          assert.equal(r.status, 401);
+          const body = await r.json();
+          assert.equal(body.error, 'UNAUTHENTICATED_SESSION');
+          assert.equal(body.message, 'Sign in to Reddit to continue playing Zen Town.');
+        }
+
+        const guestAttemptRes = await fetch(`${baseUrl}/api/zen-town/auth/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'BypassAttempt' }),
+        });
+        assert.equal(guestAttemptRes.status, 403);
+        const guestAttemptBody = await guestAttemptRes.json();
+        assert.equal(guestAttemptBody.error, 'GUEST_SESSION_DISABLED_IN_DEVVIT');
+        assert.equal(guestAttemptBody.token, undefined);
+
+        const forgedToken = (await import('../server/expressRouter')).mintZenTownSessionToken({
+          actorId: 'zt_spoof',
+          username: 'SpoofUser',
+          isRedditUser: false,
+        });
+        const bearerBypassRes = await fetch(`${baseUrl}/api/zen-town/state`, {
+          headers: { Authorization: `Bearer ${forgedToken}` },
+        });
+        assert.equal(bearerBypassRes.status, 401);
+        assert.equal((await bearerBypassRes.json()).error, 'UNAUTHENTICATED_SESSION');
       } finally {
-        server.closeAllConnections?.();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closeTestServer(server);
       }
     });
 
@@ -779,6 +1095,7 @@ async function runTests() {
       assert.ok(mainCode.includes('requestExpandedMode'));
       assert.ok(mainCode.includes('exitExpandedMode'));
       assert.ok(mainCode.includes('getWebViewMode'));
+      assert.ok(mainCode.includes('addWebViewModeListener'));
 
       for (const file of ['dawn-hero.jpg', 'mascot-sunny.jpg', 'crest-emblem.jpg']) {
         assert.ok(fs.existsSync(path.join(rootDir, 'assets', file)), `Missing assets/${file}`);
@@ -798,6 +1115,8 @@ async function runTests() {
       assert.ok(!uiCode.includes('Preview experience only'));
       assert.ok(!uiCode.includes('Preview only, not a public Reddit release'));
       assert.ok(!uiCode.includes('standalone demo'));
+      assert.ok(!uiCode.includes('Interactive town-building demo'));
+      assert.ok(!uiCode.includes('Interactive demo'));
       assert.ok(uiCode.includes('min-h-[44px]'));
       assert.ok(uiCode.includes('Your first shift'));
       assert.ok(uiCode.includes('role="progressbar"'));
@@ -807,10 +1126,482 @@ async function runTests() {
       assert.ok(uiCode.includes('Five community indicators'));
       assert.ok(uiCode.includes('How to Play'));
       assert.ok(uiCode.includes('New Guest Run'));
+      assert.ok(uiCode.includes('handleSwitchHandle'));
+      assert.ok(uiCode.includes('All Action Points spent'));
+      assert.ok(uiCode.includes('getActionBlockReason'));
       assert.ok(uiCode.includes('mutationInFlightRef'));
       assert.ok(uiCode.includes('Sign in to Reddit to Play Zen Town'));
+      assert.ok(!uiCode.includes('@devvit/web'));
+      assert.ok(uiCode.includes('onRequestExpandedMode'));
+      assert.ok(uiCode.includes('onExitExpandedMode'));
+      assert.ok(uiCode.includes('Return to Home'));
+      assert.ok(uiCode.includes('Objective Met'));
+      assert.ok(uiCode.includes('Objective Not Met'));
+      assert.ok(uiCode.includes('overflow-y-auto'));
+      assert.ok(uiCode.includes('disabled:text-slate-600'));
       assert.ok(dioramaCode.includes('Shift Completed Today'));
+      assert.ok(dioramaCode.includes('getActionBlockReason'));
       assert.ok(dioramaCode.includes('selectedBuilding.id'));
+      assert.ok(dioramaCode.includes('XP to Lv.'));
+    });
+
+    await check('Sunny advisor fallback at 0 AP points to the exact Finish Shift button label', async () => {
+      const challenge = generateDailyChallenge('2026-11-27');
+      const town = createInitialCollectiveTownState('2026-11-27');
+      const exhaustedRun = {
+        ...createInitialDailyRun(challenge, town, 'zt_hint_zero', 'HintTester'),
+        remainingAp: 0,
+      };
+      const hint = await generateStrategicHint(challenge, exhaustedRun, null);
+      assert.equal(hint.source, 'deterministic_fallback');
+      assert.ok(hint.hintText.includes('Finish Shift & See Outcome'));
+      assert.ok(!hint.hintText.includes('Finish Day'));
+    });
+
+    // 12. Per-actor request serialization prevents AP overspend, completion overwrite, and duplicate Reddit posts
+    await check('Concurrent same-actor /action, /complete, and /share-reddit serialize safely without blocking other actors or poisoning queues', async () => {
+      const redis = new InMemoryDevvitRedis();
+      let currentUser: string | undefined = 'RacerOne';
+      let currentUserId = 't2_racer1';
+      let commentAttempts = 0;
+      let successfulComments = 0;
+      let failFirstComment = true;
+      let markFirstCommentStarted: (() => void) | null = null;
+      const firstCommentStarted = new Promise<void>((resolve) => {
+        markFirstCommentStarted = resolve;
+      });
+
+      const { app: concurrentApp } = createDevvitZenTownApp({
+        redis,
+        dayKeyProvider: () => '2026-11-28',
+        context: {
+          postId: 't3_concurrent',
+          subredditName: 'ZenTownPlaytest',
+          get userId() {
+            return currentUserId;
+          },
+        } as { postId: string; subredditName: string; userId: string },
+        reddit: {
+          async getCurrentUsername() {
+            return currentUser;
+          },
+          async submitComment() {
+            commentAttempts += 1;
+            if (failFirstComment) {
+              failFirstComment = false;
+              markFirstCommentStarted?.();
+              await new Promise((r) => setTimeout(r, 40));
+              throw new Error('INTERNAL_UPSTREAM_SECRET_SHOULD_NOT_LEAK');
+            }
+            successfulComments += 1;
+            await new Promise((r) => setTimeout(r, 20));
+            return { id: `t1_race_${successfulComments}` };
+          },
+        },
+      });
+
+      const server = http.createServer(concurrentApp);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      try {
+        // Initialize state for RacerOne
+        const initRes = await fetch(`${baseUrl}/api/zen-town/state`);
+        assert.equal(initRes.status, 200);
+
+        // Fire five concurrent 1-AP SAVE actions when max AP is 4:
+        // per-actor serialization must allow exactly 4 (remainingAp = 0) and reject the 5th with 400 INSUFFICIENT_ACTION_POINTS
+        const actionResponses = await Promise.all(
+          Array.from({ length: 5 }, () =>
+            fetch(`${baseUrl}/api/zen-town/action`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ actionId: 'SAVE', actorId: 'spoofed_actor_ignored' }),
+            })
+          )
+        );
+
+        const okActions = actionResponses.filter((r) => r.status === 200);
+        const failActions = actionResponses.filter((r) => r.status === 400);
+        assert.equal(okActions.length, 4);
+        assert.equal(failActions.length, 1);
+        const failBody = await failActions[0].json();
+        assert.equal(failBody.error, 'INSUFFICIENT_ACTION_POINTS');
+
+        const midState = await (await fetch(`${baseUrl}/api/zen-town/state`)).json();
+        assert.equal(midState.dailyRun.remainingAp, 0);
+        assert.equal(midState.dailyRun.actions.length, 4);
+
+        // Race /complete with another /complete and /action:
+        // exactly one /complete succeeds, duplicate /complete and /action are rejected with 409 ALREADY_SUBMITTED_TODAY
+        const [completeA, completeB, lateActionRes] = await Promise.all([
+          fetch(`${baseUrl}/api/zen-town/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          }),
+          fetch(`${baseUrl}/api/zen-town/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          }),
+          fetch(`${baseUrl}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          }),
+        ]);
+        const completeStatuses = [completeA.status, completeB.status].sort((a, b) => a - b);
+        assert.deepEqual(completeStatuses, [200, 409]);
+        const dupCompleteBody = await (completeA.status === 409 ? completeA : completeB).json();
+        assert.equal(dupCompleteBody.error, 'ALREADY_SUBMITTED_TODAY');
+        assert.equal(lateActionRes.status, 409);
+        assert.equal((await lateActionRes.json()).error, 'ALREADY_SUBMITTED_TODAY');
+
+        const postCompleteState = await (await fetch(`${baseUrl}/api/zen-town/state`)).json();
+        assert.equal(postCompleteState.dailyRun.status, 'COMPLETED');
+
+        // Start a slow failing /share-reddit for RacerOne, wait until RacerOne is actively inside submitComment,
+        // then verify RacerTwo (a different actor) can initialize, act, and complete without being blocked.
+        const racerOneFailingSharePromise = fetch(`${baseUrl}/api/zen-town/share-reddit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmedByPlayer: true }),
+        });
+        await firstCommentStarted;
+
+        // Switch active Devvit context to RacerTwo while RacerOne's queue task is actively awaiting
+        currentUser = 'RacerTwo';
+        currentUserId = 't2_racer2';
+        let racerTwoFinishedBeforeRacerOne = false;
+        const racerTwoWork = (async () => {
+          const r2State = await fetch(`${baseUrl}/api/zen-town/state`);
+          assert.equal(r2State.status, 200);
+          const r2Act = await fetch(`${baseUrl}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          });
+          assert.equal(r2Act.status, 200);
+          const r2Done = await fetch(`${baseUrl}/api/zen-town/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          });
+          assert.equal(r2Done.status, 200);
+          racerTwoFinishedBeforeRacerOne = commentAttempts === 1 && successfulComments === 0;
+        })();
+
+        const [racerOneFailRes] = await Promise.all([racerOneFailingSharePromise, racerTwoWork]);
+        assert.equal(racerTwoFinishedBeforeRacerOne, true);
+        assert.equal(racerOneFailRes.status, 500);
+        const failShareText = await racerOneFailRes.text();
+        assert.ok(!failShareText.includes('INTERNAL_UPSTREAM_SECRET_SHOULD_NOT_LEAK'));
+        assert.equal(JSON.parse(failShareText).error, 'REDDIT_SHARE_FAILED');
+
+        // Switch back to RacerOne: queue tail must have recovered cleanly after the 500 rejection,
+        // allowing two concurrent retry shares where submitComment runs once and second gets 409.
+        currentUser = 'RacerOne';
+        currentUserId = 't2_racer1';
+        const [shareA, shareB] = await Promise.all([
+          fetch(`${baseUrl}/api/zen-town/share-reddit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirmedByPlayer: true }),
+          }),
+          fetch(`${baseUrl}/api/zen-town/share-reddit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirmedByPlayer: true }),
+          }),
+        ]);
+        const shareStatuses = [shareA.status, shareB.status].sort((a, b) => a - b);
+        assert.deepEqual(shareStatuses, [200, 409]);
+        assert.equal(successfulComments, 1);
+      } finally {
+        await closeTestServer(server);
+      }
+    });
+
+    // 13. Multi-instance Redis store & container concurrency tests
+    await check('Two independent DevvitRedisZenTownStore instances update shared town state without lost increments', async () => {
+      const sharedRedis = new InMemoryDevvitRedis({ yieldDelayMs: 4 });
+      const storeA = new DevvitRedisZenTownStore(sharedRedis);
+      const storeB = new DevvitRedisZenTownStore(sharedRedis);
+      const dayKey = '2026-11-29';
+      const challenge = generateDailyChallenge(dayKey);
+
+      await Promise.all([
+        storeA.getOrCreateTownState(dayKey),
+        storeB.getOrCreateTownState(dayKey),
+      ]);
+
+      await Promise.all(
+        Array.from({ length: 12 }, async (_, idx) => {
+          const store = idx % 2 === 0 ? storeA : storeB;
+          const actorId = `reddit:t2_multi_${idx}`;
+          const username = `Multi_${String(idx).padStart(2, '0')}`;
+          const profile = createInitialPlayerProfile(actorId, username, true);
+          await store.saveProfile(profile);
+
+          await store.updateTownState(dayKey, async (latestTown) => {
+            let run = createInitialDailyRun(challenge, latestTown, actorId, username);
+            run = applyPlayerAction({ challenge, run, actionId: 'SAVE' });
+            const finalized = finalizePlayerDay({
+              challenge,
+              run,
+              profile,
+              town: latestTown,
+            });
+            await store.saveDailyRun(finalized.completedRun);
+            await store.saveProfile(finalized.updatedProfile);
+            return finalized.updatedTown;
+          });
+        })
+      );
+
+      const finalTownA = await storeA.getOrCreateTownState(dayKey);
+      const finalTownB = await storeB.getOrCreateTownState(dayKey);
+      assert.equal(finalTownA.dailyParticipants, 12);
+      assert.equal(finalTownB.dailyParticipants, 12);
+      assert.equal(finalTownA.totalTownXp, finalTownB.totalTownXp);
+
+      const boards = await storeB.getLeaderboards(dayKey);
+      assert.equal(boards.daily.length, 12);
+      assert.equal(boards.allTime.length, 12);
+      assert.equal(boards.streaks.length, 12);
+    });
+
+    await check('Two independent Devvit server instances sharing one Redis serialize same-actor /action, /complete, and /share-reddit safely', async () => {
+      const sharedRedis = new InMemoryDevvitRedis({ yieldDelayMs: 4 });
+      const comments: Array<{ id: string; text: string }> = [];
+
+      const buildInstance = () =>
+        createDevvitZenTownApp({
+          redis: sharedRedis,
+          dayKeyProvider: () => '2026-11-30',
+          context: {
+            postId: 't3_multi_instance',
+            subredditName: 'ZenTownPlaytest',
+            userId: 't2_shared_actor',
+          },
+          reddit: {
+            async getCurrentUsername() {
+              return 'SharedActor';
+            },
+            async getCurrentSubreddit() {
+              return { name: 'ZenTownPlaytest' };
+            },
+            async submitComment({ id, text }) {
+              comments.push({ id, text });
+              return { id: `t1_shared_${comments.length}` };
+            },
+          },
+        }).app;
+
+      const serverA = http.createServer(buildInstance());
+      const serverB = http.createServer(buildInstance());
+      await Promise.all([
+        new Promise<void>((resolve) => serverA.listen(0, '127.0.0.1', resolve)),
+        new Promise<void>((resolve) => serverB.listen(0, '127.0.0.1', resolve)),
+      ]);
+      const addrA = serverA.address();
+      const addrB = serverB.address();
+      assert.ok(addrA && typeof addrA === 'object' && addrB && typeof addrB === 'object');
+      const urlA = `http://127.0.0.1:${addrA.port}`;
+      const urlB = `http://127.0.0.1:${addrB.port}`;
+
+      try {
+        assert.equal((await fetch(`${urlA}/api/zen-town/state`)).status, 200);
+
+        // 5 concurrent 1-AP SAVE actions split across instance A and instance B -> max 4 succeed
+        const actionResponses = await Promise.all([
+          fetch(`${urlA}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          }),
+          fetch(`${urlB}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          }),
+          fetch(`${urlA}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          }),
+          fetch(`${urlB}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          }),
+          fetch(`${urlA}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          }),
+        ]);
+        assert.equal(actionResponses.filter((r) => r.status === 200).length, 4);
+        assert.equal(actionResponses.filter((r) => r.status === 400).length, 1);
+
+        // Race /complete across A and B -> 1 succeeds (200), 1 gets 409 ALREADY_SUBMITTED_TODAY
+        const [compA, compB] = await Promise.all([
+          fetch(`${urlA}/api/zen-town/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          }),
+          fetch(`${urlB}/api/zen-town/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          }),
+        ]);
+        assert.deepEqual([compA.status, compB.status].sort((a, b) => a - b), [200, 409]);
+
+        // Race duplicate /share-reddit across A and B -> exactly 1 comment created
+        const [shareA, shareB] = await Promise.all([
+          fetch(`${urlA}/api/zen-town/share-reddit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirmedByPlayer: true }),
+          }),
+          fetch(`${urlB}/api/zen-town/share-reddit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirmedByPlayer: true }),
+          }),
+        ]);
+        assert.deepEqual([shareA.status, shareB.status].sort((a, b) => a - b), [200, 409]);
+        assert.equal(comments.length, 1);
+      } finally {
+        await Promise.all([closeTestServer(serverA), closeTestServer(serverB)]);
+      }
+    });
+
+    await check('Share persistence retry recovers transient save failure and double-failure returns active session commentId honestly', async () => {
+      const baseRedis = new InMemoryDevvitRedis();
+      let failRemainingHSet = 0;
+      const flakyRedis: DevvitRedisLike = {
+        get: (k) => baseRedis.get(k),
+        set: (k, v, o) => baseRedis.set(k, v, o),
+        del: (...k) => baseRedis.del(...k),
+        hGet: (k, f) => baseRedis.hGet(k, f),
+        hGetAll: (k) => baseRedis.hGetAll(k),
+        zAdd: (k, ...m) => baseRedis.zAdd(k, ...m),
+        zRange: (k, s, e, o) => baseRedis.zRange(k, s, e, o),
+        async hSet(key, fv) {
+          if (failRemainingHSet > 0) {
+            failRemainingHSet -= 1;
+            throw new Error('Transient Redis write failure');
+          }
+          return baseRedis.hSet(key, fv);
+        },
+      };
+
+      const { app: flakyApp } = createDevvitZenTownApp({
+        redis: flakyRedis,
+        dayKeyProvider: () => '2026-12-01',
+        context: {
+          postId: 't3_flaky_share',
+          subredditName: 'ZenTownPlaytest',
+          userId: 't2_flaky1',
+        },
+        reddit: {
+          async getCurrentUsername() {
+            return 'FlakyTester';
+          },
+          async submitComment() {
+            return { id: 't1_flaky_comment_1' };
+          },
+        },
+      });
+
+      const server = http.createServer(flakyApp);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      try {
+        await fetch(`${baseUrl}/api/zen-town/state`);
+        await fetch(`${baseUrl}/api/zen-town/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actionId: 'SAVE' }),
+        });
+        await fetch(`${baseUrl}/api/zen-town/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+
+        // Case 1: first saveDailyRun fails, built-in retry succeeds
+        failRemainingHSet = 1;
+        const recoveredShare = await fetch(`${baseUrl}/api/zen-town/share-reddit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmedByPlayer: true }),
+        });
+        assert.equal(recoveredShare.status, 200);
+        assert.equal((await recoveredShare.json()).commentId, 't1_flaky_comment_1');
+        const reloadedState = await (await fetch(`${baseUrl}/api/zen-town/state`)).json();
+        assert.equal(reloadedState.dailyRun.redditCommentId, 't1_flaky_comment_1');
+
+        // Case 2: fresh post/day where BOTH saveDailyRun attempts fail after submitComment succeeds
+        const { app: doubleFailApp } = createDevvitZenTownApp({
+          redis: flakyRedis,
+          dayKeyProvider: () => '2026-12-02',
+          context: {
+            postId: 't3_flaky_share_2',
+            subredditName: 'ZenTownPlaytest',
+            userId: 't2_flaky2',
+          },
+          reddit: {
+            async getCurrentUsername() {
+              return 'FlakyTester2';
+            },
+            async submitComment() {
+              return { id: 't1_flaky_comment_2' };
+            },
+          },
+        });
+        const server2 = http.createServer(doubleFailApp);
+        await new Promise<void>((resolve) => server2.listen(0, '127.0.0.1', resolve));
+        const addr2 = server2.address();
+        assert.ok(addr2 && typeof addr2 === 'object');
+        const baseUrl2 = `http://127.0.0.1:${addr2.port}`;
+        try {
+          await fetch(`${baseUrl2}/api/zen-town/state`);
+          await fetch(`${baseUrl2}/api/zen-town/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ actionId: 'SAVE' }),
+          });
+          await fetch(`${baseUrl2}/api/zen-town/complete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          });
+          failRemainingHSet = 2;
+          const partialShareRes = await fetch(`${baseUrl2}/api/zen-town/share-reddit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirmedByPlayer: true }),
+          });
+          assert.equal(partialShareRes.status, 200);
+          assert.equal((await partialShareRes.json()).commentId, 't1_flaky_comment_2');
+          const afterReload = await (await fetch(`${baseUrl2}/api/zen-town/state`)).json();
+          assert.equal(afterReload.dailyRun.redditCommentId, null);
+        } finally {
+          await closeTestServer(server2);
+        }
+      } finally {
+        await closeTestServer(server);
+      }
     });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

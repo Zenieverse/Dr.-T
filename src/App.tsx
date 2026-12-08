@@ -83,6 +83,7 @@ import { HatBridgeModule } from './components/hatbridge/HatBridgeModule';
 import { CareBridgeModule } from './components/carebridge/CareBridgeModule';
 import { CareCueG2Module } from '../even-g2-carecue/CareCueG2Module';
 import { ZenTownGame } from '../reddit-games/zen-town-rise-and-shine/ui/ZenTownGame';
+import { CmcIntelligenceWorkspace } from './components/cmc/CmcIntelligenceWorkspace';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -101,6 +102,7 @@ export function App() {
           if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(queryTab)) return 'carebridge';
           if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(queryTab)) return 'carecue-g2';
           if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(queryTab)) return 'zen-town';
+          if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(queryTab)) return 'cmc-intelligence';
           return queryTab as NavTab;
         }
 
@@ -118,6 +120,7 @@ export function App() {
           if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(raw)) return 'carebridge';
           if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(raw)) return 'carecue-g2';
           if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) return 'zen-town';
+          if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) return 'cmc-intelligence';
           return raw as NavTab;
         }
       }
@@ -196,6 +199,8 @@ export function App() {
         targetTab = 'carecue-g2';
       } else if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) {
         targetTab = 'zen-town';
+      } else if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) {
+        targetTab = 'cmc-intelligence';
       }
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
@@ -713,6 +718,10 @@ export function App() {
 
         {activeTab === 'buildarena' && (
           <BuildArenaModule />
+        )}
+
+        {activeTab === 'cmc-intelligence' && (
+          <CmcIntelligenceWorkspace />
         )}
 
         {activeTab === 'gcp' && (
