@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -833,6 +833,13 @@ export const CmcAlertsSection: React.FC<{
   const [threshold, setThreshold] = useState(prefillThreshold ? String(prefillThreshold) : '100000');
   const [note, setNote] = useState('');
   const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (prefillSymbol) setSymbol(prefillSymbol);
+    if (prefillThreshold !== undefined && Number.isFinite(prefillThreshold)) {
+      setThreshold(String(prefillThreshold));
+    }
+  }, [prefillSymbol, prefillThreshold]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

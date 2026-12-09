@@ -6,7 +6,13 @@
 
 import { Express, Request, Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
-import { checkRateLimit, RateLimitError, sanitizeText } from '../populationHealthAuth';
+import {
+  checkRateLimit,
+  HttpAuthError,
+  RateLimitError,
+  sanitizeText,
+  verifyFirebaseIdToken,
+} from '../populationHealthAuth';
 import {
   CmcClient,
   CmcClientError,
@@ -31,7 +37,33 @@ export interface RegisterCmcRoutesOptions {
   alertStore?: CmcAlertStore;
 }
 
+async function resolveOptionalAuthenticatedUid(req: Request): Promise<{
+  uid: string | null;
+  authMode: 'verified_firebase' | 'unauthenticated';
+}> {
+  const authHeader = (req.headers.authorization || '').trim();
+  if (!authHeader) {
+    return { uid: null, authMode: 'unauthenticated' };
+  }
+  if (!authHeader.startsWith('Bearer ')) {
+    throw new HttpAuthError(401, 'Malformed Authorization header. Expected Bearer token.');
+  }
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    throw new HttpAuthError(401, 'Empty Bearer token.');
+  }
+  const claims = await verifyFirebaseIdToken(token);
+  return { uid: claims.sub, authMode: 'verified_firebase' };
+}
+
 function sendCmcError(res: Response, err: unknown) {
+  if (err instanceof HttpAuthError) {
+    return res.status(err.statusCode).json({
+      error: sanitizeCmcText(err.message),
+      code: err.code,
+      statusCode: err.statusCode,
+    });
+  }
   if (err instanceof CmcClientError) {
     return res.status(err.statusCode).json({
       error: sanitizeCmcText(err.message),
@@ -66,24 +98,30 @@ export function registerCmcRoutes(
   const alertStore = options.alertStore || defaultCmcAlertStore;
 
   // 1. Honest integration readiness status (never reveals keys)
-  app.get('/api/cmc/status', (_req: Request, res: Response) => {
-    const diag = cmcClient.getDiagnostics();
-    const payload: CmcStatusResponse = {
-      module: 'cmc-intelligence',
-      track: 'AI Agents and Automation',
-      hackathon: 'Build with CMC: API Hackathon, Round 2 (#BuildwithCMC)',
-      hasCmcApiKey: diag.hasCmcApiKey,
-      hasGeminiApiKey: Boolean(getGemini()),
-      cmcBaseUrl: diag.cmcBaseUrl,
-      aiModel: CMC_GEMINI_MODEL,
-      supportedCurrencies: [...SUPPORTED_CMC_CURRENCIES],
-      cacheEntries: diag.cacheEntries,
-      rateLimit: diag.rateLimit,
-      mcpEndpoint: '/api/cmc/mcp',
-      mcpToolCount: CMC_MCP_TOOLS.length,
-      checkedAt: new Date().toISOString(),
-    };
-    return res.json(payload);
+  app.get('/api/cmc/status', async (req: Request, res: Response) => {
+    try {
+      checkRateLimit(`cmc-status:${req.ip || 'local'}`, 90, 60_000);
+      await resolveOptionalAuthenticatedUid(req);
+      const diag = cmcClient.getDiagnostics();
+      const payload: CmcStatusResponse = {
+        module: 'cmc-intelligence',
+        track: 'AI Agents and Automation',
+        hackathon: 'Build with CMC: API Hackathon, Round 2 (#BuildwithCMC)',
+        hasCmcApiKey: diag.hasCmcApiKey,
+        hasGeminiApiKey: Boolean(getGemini()),
+        cmcBaseUrl: diag.cmcBaseUrl,
+        aiModel: CMC_GEMINI_MODEL,
+        supportedCurrencies: [...SUPPORTED_CMC_CURRENCIES],
+        cacheEntries: diag.cacheEntries,
+        rateLimit: diag.rateLimit,
+        mcpEndpoint: '/api/cmc/mcp',
+        mcpToolCount: CMC_MCP_TOOLS.length,
+        checkedAt: new Date().toISOString(),
+      };
+      return res.json(payload);
+    } catch (err) {
+      return sendCmcError(res, err);
+    }
   });
 
   // 2. Global Market Metrics
@@ -209,7 +247,11 @@ export function registerCmcRoutes(
   // 7. 6-Stage AI Market Intelligence Agent Query
   app.post('/api/cmc/agent/query', async (req: Request, res: Response) => {
     try {
-      checkRateLimit(`cmc-agent:${req.ip || 'local'}`, 20, 60_000);
+      const auth = await resolveOptionalAuthenticatedUid(req);
+      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
+        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
+      }
+      checkRateLimit(`cmc-agent:${auth.uid || req.ip || 'local'}`, 20, 60_000);
       const body = req.body || {};
       const query = sanitizeText(body.query, 800);
       const convert = typeof body.convert === 'string' ? body.convert : 'USD';
@@ -231,12 +273,23 @@ export function registerCmcRoutes(
   });
 
   // 8. Smart Alerts CRUD + Live Quote Evaluation
-  app.get('/api/cmc/alerts', (_req: Request, res: Response) => {
-    return res.json({ alerts: alertStore.listAlerts() });
+  app.get('/api/cmc/alerts', async (req: Request, res: Response) => {
+    try {
+      await resolveOptionalAuthenticatedUid(req);
+      checkRateLimit(`cmc-alerts-read:${req.ip || 'local'}`, 60, 60_000);
+      return res.json({ alerts: alertStore.listAlerts() });
+    } catch (err) {
+      return sendCmcError(res, err);
+    }
   });
 
-  app.post('/api/cmc/alerts', (req: Request, res: Response) => {
+  app.post('/api/cmc/alerts', async (req: Request, res: Response) => {
     try {
+      const auth = await resolveOptionalAuthenticatedUid(req);
+      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
+        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
+      }
+      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || 'local'}`, 30, 60_000);
       const body = req.body || {};
       const created = alertStore.createAlert({
         symbol: String(body.symbol || ''),
@@ -251,8 +304,13 @@ export function registerCmcRoutes(
     }
   });
 
-  app.patch('/api/cmc/alerts/:id', (req: Request, res: Response) => {
+  app.patch('/api/cmc/alerts/:id', async (req: Request, res: Response) => {
     try {
+      const auth = await resolveOptionalAuthenticatedUid(req);
+      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
+        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
+      }
+      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || 'local'}`, 30, 60_000);
       const id = String(req.params.id || '');
       const updated = alertStore.toggleAlert(id, Boolean(req.body?.enabled));
       return res.json({ alert: updated });
@@ -261,18 +319,28 @@ export function registerCmcRoutes(
     }
   });
 
-  app.delete('/api/cmc/alerts/:id', (req: Request, res: Response) => {
-    const id = String(req.params.id || '');
-    const deleted = alertStore.deleteAlert(id);
-    if (!deleted) {
-      return res.status(404).json({ error: 'Alert rule not found.', code: 'CMC_ASSET_NOT_FOUND' });
+  app.delete('/api/cmc/alerts/:id', async (req: Request, res: Response) => {
+    try {
+      const auth = await resolveOptionalAuthenticatedUid(req);
+      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
+        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
+      }
+      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || 'local'}`, 30, 60_000);
+      const id = String(req.params.id || '');
+      const deleted = alertStore.deleteAlert(id);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Alert rule not found.', code: 'CMC_ASSET_NOT_FOUND' });
+      }
+      return res.json({ deleted: true, id });
+    } catch (err) {
+      return sendCmcError(res, err);
     }
-    return res.json({ deleted: true, id });
   });
 
   app.post('/api/cmc/alerts/evaluate', async (req: Request, res: Response) => {
     try {
-      checkRateLimit(`cmc-alerts:${req.ip || 'local'}`, 30, 60_000);
+      const auth = await resolveOptionalAuthenticatedUid(req);
+      checkRateLimit(`cmc-alerts:${auth.uid || req.ip || 'local'}`, 30, 60_000);
       const currency = normalizeCurrency(
         typeof req.body?.currency === 'string' ? req.body.currency : 'USD'
       );
@@ -284,32 +352,49 @@ export function registerCmcRoutes(
   });
 
   // 9. Redacted API Evidence Log, Cache Telemetry, and MCP Tool Definitions
-  app.get('/api/cmc/evidence', (_req: Request, res: Response) => {
-    return res.json({
-      diagnostics: cmcClient.getDiagnostics(),
-      entries: cmcClient.getEvidenceLog(60),
-      mcpTools: CMC_MCP_TOOLS,
-    });
+  app.get('/api/cmc/evidence', async (req: Request, res: Response) => {
+    try {
+      await resolveOptionalAuthenticatedUid(req);
+      checkRateLimit(`cmc-evidence:${req.ip || 'local'}`, 60, 60_000);
+      return res.json({
+        diagnostics: cmcClient.getDiagnostics(),
+        entries: cmcClient.getEvidenceLog(60),
+        mcpTools: CMC_MCP_TOOLS,
+      });
+    } catch (err) {
+      return sendCmcError(res, err);
+    }
   });
 
   // 10. MCP-Compatible Tool Discovery & JSON-RPC 2.0 Execution
-  app.get('/api/cmc/mcp', (_req: Request, res: Response) => {
-    return res.json({
-      name: 'drt-cmc-market-intelligence-mcp',
-      description:
-        'CoinMarketCap Market Intelligence MCP Server exposing live quotes, listings, global metrics, asset info, and Gemini-grounded market analysis.',
-      protocolVersion: CMC_MCP_DEFAULT_VERSION,
-      supportedProtocolVersions: CMC_MCP_SUPPORTED_VERSIONS,
-      transports: ['http-jsonrpc'],
-      version: '1.0.0',
-      capabilities: {
-        tools: { listChanged: false },
-      },
-      tools: CMC_MCP_TOOLS,
-    });
+  app.get('/api/cmc/mcp', (req: Request, res: Response) => {
+    try {
+      checkRateLimit(`cmc-mcp-read:${req.ip || 'local'}`, 60, 60_000);
+      return res.json({
+        name: 'drt-cmc-market-intelligence-mcp',
+        description:
+          'CoinMarketCap Market Intelligence MCP Server exposing live quotes, listings, global metrics, asset info, and Gemini-grounded market analysis.',
+        protocolVersion: CMC_MCP_DEFAULT_VERSION,
+        supportedProtocolVersions: CMC_MCP_SUPPORTED_VERSIONS,
+        transports: ['http-jsonrpc'],
+        version: '1.0.0',
+        capabilities: {
+          tools: { listChanged: false },
+        },
+        tools: CMC_MCP_TOOLS,
+      });
+    } catch (err) {
+      return sendCmcError(res, err);
+    }
   });
 
   app.post('/api/cmc/mcp', async (req: Request, res: Response) => {
+    try {
+      const auth = await resolveOptionalAuthenticatedUid(req);
+      checkRateLimit(`cmc-mcp:${auth.uid || req.ip || 'local'}`, 30, 60_000);
+    } catch (err) {
+      return sendCmcError(res, err);
+    }
     const body = req.body;
     if (!body || typeof body !== 'object') {
       return res.status(400).json({

@@ -24,6 +24,7 @@ import express from 'express';
 import {
   CmcClient,
   CmcClientError,
+  validateCmcBaseUrl,
 } from '../src/server/cmc/cmcClient';
 import { CmcAlertStore } from '../src/server/cmc/cmcAlertStore';
 import { runCmcMarketAgentQuery } from '../src/server/cmc/cmcAgentService';
@@ -421,7 +422,7 @@ async function main() {
     assert.equal(logs[0].redactedHeaders['X-CMC_PRO_API_KEY'], '[NOT_CONFIGURED]');
   });
 
-  await test('Input validation blocks invalid currency, oversized symbol lists, and malformed base URLs', async () => {
+  await test('Input validation blocks invalid currency, oversized symbol lists, malformed explicit URLs, and normalizes CMC_API_BASE_URL env', async () => {
     const client = new CmcClient({ apiKey: 'test-key-1234', baseUrl: 'https://pro-api.coinmarketcap.com' });
     await assert.rejects(
       () => client.getListingsLatest({ convert: 'FAKECOIN' }),
@@ -435,6 +436,25 @@ async function main() {
       () => new CmcClient({ apiKey: 'x', baseUrl: 'http://evil.example.com' }).getBaseUrl(),
       CmcClientError
     );
+    assert.throws(() => validateCmcBaseUrl(''), CmcClientError);
+
+    const prevBaseUrl = process.env.CMC_API_BASE_URL;
+    try {
+      process.env.CMC_API_BASE_URL = '  "pro-api.coinmarketcap.com/"  ';
+      assert.equal(validateCmcBaseUrl(), 'https://pro-api.coinmarketcap.com');
+
+      process.env.CMC_API_BASE_URL = '   ';
+      assert.equal(validateCmcBaseUrl(), 'https://pro-api.coinmarketcap.com');
+
+      process.env.CMC_API_BASE_URL = 'not-a-valid-url-value';
+      assert.equal(validateCmcBaseUrl(), 'https://pro-api.coinmarketcap.com');
+    } finally {
+      if (prevBaseUrl === undefined) {
+        delete process.env.CMC_API_BASE_URL;
+      } else {
+        process.env.CMC_API_BASE_URL = prevBaseUrl;
+      }
+    }
   });
 
   const mockCmc = await startMockCmcServer();
@@ -567,6 +587,20 @@ async function main() {
         assert.equal(statusJson.hasCmcApiKey, true);
         assert.equal(statusJson.mcpToolCount, 5);
 
+        const badStatusAuth = await fetch(`${base}/api/cmc/status`, {
+          headers: { Authorization: 'Bearer badtoken' },
+        });
+        assert.equal(badStatusAuth.status, 401);
+        const badStatusJson = await badStatusAuth.json();
+        assert.equal(badStatusJson.code, 'UNAUTHORIZED');
+
+        const badAlertsAuth = await fetch(`${base}/api/cmc/alerts`, {
+          headers: { Authorization: 'Bearer badtoken' },
+        });
+        assert.equal(badAlertsAuth.status, 401);
+        const badAlertsJson = await badAlertsAuth.json();
+        assert.equal(badAlertsJson.code, 'UNAUTHORIZED');
+
         const cmpRes = await fetch(`${base}/api/cmc/compare?symbols=BTC,ETH,SOL&convert=USD`);
         assert.equal(cmpRes.status, 200);
         const cmpJson = await cmpRes.json();
@@ -602,6 +636,15 @@ async function main() {
         const mcpManifest = await (await fetch(`${base}/api/cmc/mcp`)).json();
         assert.equal(mcpManifest.tools.length, 5);
 
+        const initRes = await fetch(`${base}/api/cmc/mcp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 'm0', method: 'initialize' }),
+        });
+        assert.equal(initRes.status, 200);
+        const initJson = await initRes.json();
+        assert.ok(initJson.result.protocolVersion);
+
         const listToolsRes = await fetch(`${base}/api/cmc/mcp`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -611,12 +654,40 @@ async function main() {
         const listToolsJson = await listToolsRes.json();
         assert.equal(listToolsJson.result.tools.length, 5);
 
+        const callGlobalRes = await fetch(`${base}/api/cmc/mcp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 'm2-global',
+            method: 'tools/call',
+            params: { name: 'cmc_get_global_metrics', arguments: { convert: 'USD' } },
+          }),
+        });
+        assert.equal(callGlobalRes.status, 200);
+        const callGlobalJson = await callGlobalRes.json();
+        assert.equal(callGlobalJson.result.structuredContent.metrics.btcDominance, 57.42);
+
+        const callListingsRes = await fetch(`${base}/api/cmc/mcp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 'm2-listings',
+            method: 'tools/call',
+            params: { name: 'cmc_get_listings', arguments: { limit: 3, convert: 'USD', sort: 'market_cap' } },
+          }),
+        });
+        assert.equal(callListingsRes.status, 200);
+        const callListingsJson = await callListingsRes.json();
+        assert.equal(callListingsJson.result.structuredContent.assets.length, 3);
+
         const callRes = await fetch(`${base}/api/cmc/mcp`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             jsonrpc: '2.0',
-            id: 'm2',
+            id: 'm2-quotes',
             method: 'tools/call',
             params: { name: 'cmc_get_quotes', arguments: { symbol: 'BTC', convert: 'USD' } },
           }),
@@ -624,6 +695,35 @@ async function main() {
         assert.equal(callRes.status, 200);
         const callJson = await callRes.json();
         assert.equal(callJson.result.structuredContent.assets[0].symbol, 'BTC');
+
+        const callInfoRes = await fetch(`${base}/api/cmc/mcp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 'm2-info',
+            method: 'tools/call',
+            params: { name: 'cmc_get_asset_info', arguments: { symbol: 'BTC' } },
+          }),
+        });
+        assert.equal(callInfoRes.status, 200);
+        const callInfoJson = await callInfoRes.json();
+        assert.equal(callInfoJson.result.structuredContent.assets[0].name, 'Bitcoin');
+
+        const callAgentRes = await fetch(`${base}/api/cmc/mcp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 'm2-agent',
+            method: 'tools/call',
+            params: { name: 'cmc_analyze_market_query', arguments: { query: 'Summarize BTC and ETH', convert: 'USD' } },
+          }),
+        });
+        assert.equal(callAgentRes.status, 200);
+        const callAgentJson = await callAgentRes.json();
+        assert.equal(callAgentJson.result.structuredContent.pipelineSteps.length, 6);
+        assert.ok(callAgentJson.result.structuredContent.observedFacts.length >= 2);
       } finally {
         await new Promise<void>((res) => srv.close(() => res()));
       }

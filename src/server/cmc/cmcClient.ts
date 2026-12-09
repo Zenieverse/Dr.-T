@@ -149,17 +149,47 @@ export function validateSlugList(raw?: string | string[] | null): string[] {
 }
 
 export function validateCmcBaseUrl(rawUrl?: string): string {
-  const candidate = (rawUrl || process.env.CMC_API_BASE_URL || 'https://pro-api.coinmarketcap.com').trim().replace(/\/+$/, '');
+  const DEFAULT_CMC_BASE_URL = 'https://pro-api.coinmarketcap.com';
+  const hasExplicitArg = rawUrl !== undefined;
+  const rawInput = hasExplicitArg ? rawUrl : process.env.CMC_API_BASE_URL;
+  let candidate = String(rawInput ?? '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim()
+    .replace(/\/+$/, '');
+
+  if (!candidate) {
+    if (hasExplicitArg) {
+      throw new CmcClientError({
+        statusCode: 400,
+        code: 'CMC_INVALID_INPUT',
+        message: 'Explicit CoinMarketCap base URL cannot be empty.',
+      });
+    }
+    return DEFAULT_CMC_BASE_URL;
+  }
+
+  if (
+    candidate === 'pro-api.coinmarketcap.com' ||
+    candidate === 'sandbox-api.coinmarketcap.com'
+  ) {
+    candidate = `https://${candidate}`;
+  }
+
   let parsed: URL;
   try {
     parsed = new URL(candidate);
   } catch {
+    if (!hasExplicitArg) {
+      return DEFAULT_CMC_BASE_URL;
+    }
     throw new CmcClientError({
-      statusCode: 500,
+      statusCode: 400,
       code: 'CMC_INVALID_INPUT',
       message: 'Configured CMC_API_BASE_URL is invalid.',
     });
   }
+
   const isLoopback = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
   if (parsed.protocol === 'https:') {
     if (
