@@ -16,13 +16,14 @@
 [![Presage SmartSpectra Challenge 2026](https://img.shields.io/badge/Presage%20SmartSpectra%20Challenge%202026-Camera%20rPPG%20Wellness-06B6D4.svg)](docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md)
 [![BuildArena S02](https://img.shields.io/badge/BuildArena%20S02-Deliver.%20Separate.%20Return.-7C3AED.svg?logo=kaggle)](docs/BUILDARENA_S02_MISSION_CONTROL.md)
 [![Even Realities G2 Hackathon 2026](https://img.shields.io/badge/Even%20Realities%20G2%20Hackathon%202026-CareCue%20G2-10B981.svg)](even-g2-carecue/README.md)
+[![Build with CMC](https://img.shields.io/badge/Build%20with%20CMC%20Round%202-CMC%20Market%20Intelligence-059669.svg)](docs/CMC_MARKET_INTELLIGENCE_README.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Even Realities G2 Hackathon 2026 Submission ([`feat/carecue-g2-demo-submission`](https://github.com/Zenieverse/Dr.-T/tree/feat/carecue-g2-demo-submission)) — Dr. T CareCue G2:**  
 > See [`even-g2-carecue/README.md`](even-g2-carecue/README.md) for the complete hackathon submission dossier, architecture diagram, setup guide, simulator & QR pairing instructions, Demo Center guide, and test report.  
 > **Transparent Pre-Existing Code & Build-Period Disclosure:** Built by a **solo developer** (`Zenieverse`). All new CareCue G2 code, Even Hub SDK protocol handlers, Telegram Bot API backend routes, Gemini `gemini-4-hydrogen` summarizer/drafter, Demo Center, tests, and hackathon docs in `even-g2-carecue/` were created during **November 23–29, 2026**. All surrounding Dr. T modules (`src/`, `server.impl.ts`, CareBridge, HatBridge, etc.) are pre-existing platform code predating the hackathon and remain preserved on `main`.
 
-> **Dr. T** is a multi-dimensional platform unifying clinical informatics, population health intelligence, Socratic health AI, contactless wellness sensing (**Presage Sense**), multi-role Atlassian context continuity (**HatBridge** + Forge/Jira/Confluence/Rovo), aerospace simulation engineering (**BuildArena S02**), grassroots economic empowerment (**MicroBiz** & **StreetVendorsMap**), personal role architecture (**Three Hats**), AI event architecture (**Gather & Glow**), interactive spatial music (**Living Sound Garden**), and permission-governed memory intelligence (**Lantern Keeper**).
+> **Dr. T** is a multi-dimensional platform unifying clinical informatics, population health intelligence, Socratic health AI, contactless wellness sensing (**Presage Sense**), multi-role Atlassian context continuity (**HatBridge** + Forge/Jira/Confluence/Rovo), cryptocurrency market intelligence (**CMC Market Intelligence Agent**), aerospace simulation engineering (**BuildArena S02**), grassroots economic empowerment (**MicroBiz** & **StreetVendorsMap**), personal role architecture (**Three Hats**), AI event architecture (**Gather & Glow**), interactive spatial music (**Living Sound Garden**), and permission-governed memory intelligence (**Lantern Keeper**).
 
 ---
 
@@ -36,9 +37,11 @@
 * **Presage Sense Live Route**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#healthalert-presage](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#healthalert-presage)
 * **Presage Sense Standalone Deep Link**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#presagesense](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#presagesense)
 * **CareCue G2 Console & Demo Center (Even Realities Hackathon 2026)**: [https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=carecue-g2](https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=carecue-g2) (Standalone wearable entry: `/carecue-g2`)
+* **CMC Market Intelligence Agent Deep Links (`cmc-intelligence`)**: `?tab=cmc-intelligence`, `?tab=cmc`, `?tab=cmc-market-intelligence`, or `#cmc-intelligence` (merged to `main` in [PR #12](https://github.com/Zenieverse/Dr.-T/pull/12))
 * **GitHub Repository**: [https://github.com/Zenieverse/Dr.-T](https://github.com/Zenieverse/Dr.-T)
 * **CareCue G2 Demo Submission Branch**: [https://github.com/Zenieverse/Dr.-T/tree/feat/carecue-g2-demo-submission](https://github.com/Zenieverse/Dr.-T/tree/feat/carecue-g2-demo-submission)
 * **CareCue G2 Dossier & Docs**: [`even-g2-carecue/README.md`](even-g2-carecue/README.md) · [`even-g2-carecue/docs/DORAHACKS_SUBMISSION.md`](even-g2-carecue/docs/DORAHACKS_SUBMISSION.md)
+* **CMC Market Intelligence Guide & Manifest**: [`docs/CMC_MARKET_INTELLIGENCE_README.md`](docs/CMC_MARKET_INTELLIGENCE_README.md) · [`RELEASE_MANIFEST.md`](RELEASE_MANIFEST.md)
 * **HatBridge Codegeist 2026 Dossier**: [`docs/HATBRIDGE_CODEGEIST_SUBMISSION.md`](docs/HATBRIDGE_CODEGEIST_SUBMISSION.md)
 * **CareBridge Codegeist 2026 Dossier**: [`docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md`](docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md)
 * **BuildArena S02 Dossier**: [`docs/BUILDARENA_S02_MISSION_CONTROL.md`](docs/BUILDARENA_S02_MISSION_CONTROL.md)
@@ -63,6 +66,7 @@ Dr. T connects clinical medicine, grassroots livelihoods, life balance, and veri
 │  • 360° Copilot   │  • OCR Scanner    │  • Pianist & Living Sound Garden│
 │  • Alexa+ MCP     │  • Gemini AI Hub  │  • BuildArena S02 & Hedera HCS  │
 │                   │                   │  • CareCue G2 (Even Realities)  │
+│                   │                   │  • CMC Market Intelligence 📈   │
 └───────────────────┴───────────────────┴─────────────────────────────────┘
 ```
 
@@ -323,6 +327,39 @@ Navigation Tab: `Health Alert Mini` (`healthalert`)
 
 ---
 
+### 10. 📈 Dr. T — CMC Market Intelligence Agent (`#BuildwithCMC` Round 2)
+Navigation Tab: `CMC Market Intel` (`cmc-intelligence`) | Deep Links: `?tab=cmc-intelligence`, `?tab=cmc`, `?tab=cmc-market-intelligence`, `#cmc-intelligence` | Module Docs: [`docs/CMC_MARKET_INTELLIGENCE_README.md`](docs/CMC_MARKET_INTELLIGENCE_README.md) | Merged PR: [#12](https://github.com/Zenieverse/Dr.-T/pull/12)
+
+* **Project Overview**: An independent, non-clinical cryptocurrency market intelligence workspace integrated inside Dr. T by Zenieverse (built for **Build with CMC: API Hackathon, Round 2 (`#BuildwithCMC`) — AI Agents and Automation**). It combines server-side CoinMarketCap Pro API v1 retrieval, structured Gemini analysis, and Model Context Protocol (MCP) tool execution while keeping observed market measurements visibly separated from AI interpretation.
+* **Implemented & Verified Capabilities**:
+  * **Live Global Market Metrics** (`/api/cmc/global-metrics`): Global market cap, 24h trading volume, BTC/ETH dominance, active cryptocurrencies/exchanges/pairs, and upstream freshness metadata across `USD`, `EUR`, `GBP`, `JPY`, `BTC`, and `ETH`.
+  * **Cryptocurrency Listings & Asset Inspector** (`/api/cmc/listings`, `/api/cmc/quotes`, `/api/cmc/info`): Ranked explorer, exact ticker/slug quote lookup, and official project metadata (category, description, websites, technical docs).
+  * **Multi-Asset Comparison** (`/api/cmc/compare`): Normalized side-by-side matrix comparing spot price, market cap, 24h volume, 1h/24h/7d percentage deltas, and circulating/max supply across `2–15` symbols (UI compares `2–6` comma-separated tickers).
+  * **Gemini-Grounded AI Market Analyst** (`/api/cmc/agent/query`): Executes a 6-stage pipeline (`User Query` -> `Intent Recognition` -> `CMC API Tool` -> `Data Validation` -> `Gemini Analysis` via `@google/genai` `gemini-4-hydrogen` with `gemini-3.1-flash-lite` retry -> `Evidence-backed Response`), outputting cited **Observed CoinMarketCap Facts** separately from **AI Analytical Interpretation** and explicit **Data Scope & Limitations**.
+  * **Smart Market Alerts & Live Evaluation** (`/api/cmc/alerts`, `/api/cmc/alerts/:id`, `/api/cmc/alerts/evaluate`): Persistent price (`price_above`, `price_below`) and 24h change/volatility (`pct_24h_above`, `pct_24h_below`, `volatility_24h_abs`) rules stored in `.data/cmc-intelligence-alerts.json` and evaluated in batches against live CoinMarketCap quotes.
+  * **API Evidence & Data Provenance** (`/api/cmc/evidence`): In-memory ring buffer of upstream and cache-hit events with `X-CMC_PRO_API_KEY: [REDACTED]`, latency, and credit telemetry.
+  * **MCP Tool Server** (`/api/cmc/mcp`): Supports `GET` discovery and `POST` JSON-RPC 2.0 (`2025-11-25`, `2024-11-05`) across 5 tools: `cmc_get_global_metrics`, `cmc_get_listings`, `cmc_get_quotes`, `cmc_get_asset_info`, and `cmc_analyze_market_query`.
+* **Architecture & Technology Flow**:
+
+```mermaid
+flowchart LR
+  U["User / External MCP Client"] --> UI["Dr. T CMC UI (src/components/cmc/*)"]
+  UI -->|Same-Origin /api/cmc/*| R["Express Router (src/server/cmc/cmcRouter.ts)"]
+  U -->|POST /api/cmc/mcp JSON-RPC 2.0| MCP["MCP Tool Server (cmcMcpServer.ts)"]
+  MCP --> C["CMC Client + TTL Cache (cmcClient.ts)"]
+  R --> C
+  R --> AS["Smart Alert Store (.data/cmc-intelligence-alerts.json)"]
+  C -->|HTTPS X-CMC_PRO_API_KEY| CMC["CoinMarketCap Pro API v1"]
+  C -->|"Structured Facts + Evidence"| AG["Gemini Analyst (cmcAgentService.ts)"]
+  AG -->|"@google/genai gemini-4-hydrogen"| GEM["Google Gemini API"]
+  AG -->|"Facts vs Interpretation"| UI
+```
+
+* **Server-Side Environment Configuration**: Configure `CMC_API_KEY`, optional `CMC_API_BASE_URL` (default `https://pro-api.coinmarketcap.com`), and `GEMINI_API_KEY` in `.env` (never prefix with `VITE_`). See [`.env.example`](.env.example) and [`docs/CMC_MARKET_INTELLIGENCE_README.md`](docs/CMC_MARKET_INTELLIGENCE_README.md).
+* **Security & Limitations**: API keys remain strictly server-side (`503 CMC_API_KEY_NOT_CONFIGURED` if absent—never synthetic prices); route-level rate limiting (`429 CMC_RATE_LIMITED`) and optional/production-enforced Firebase Bearer verification (`401` on invalid tokens, required when `DRT_RUNTIME_ENV=production` on `/agent/query` and `/alerts` writes) protect endpoints; Gemini unavailability degrades cleanly to `gemini_unavailable_facts_only`. Outputs are informational market intelligence only—never financial advice or investment guarantees.
+
+---
+
 ## 🔒 Security, Privacy & Data Isolation
 
 1. **Authenticated User Isolation**:
@@ -331,7 +368,7 @@ Navigation Tab: `Health Alert Mini` (`healthalert`)
 2. **Ephemeral Guest Sandbox**:
    * Unauthenticated guests use randomized sandbox keys stored locally in the browser; guest data cannot read or overwrite production Firestore documents.
 3. **Zero Credential Exposure**:
-   * `GEMINI_API_KEY`, `ATLASSIAN_API_TOKEN`, `PAYPAL_CLIENT_SECRET`, and `NEBIUS_API_KEY` reside exclusively in server-side environment variables and are never bundled into client JavaScript.
+   * `CMC_API_KEY`, `GEMINI_API_KEY`, `ATLASSIAN_API_TOKEN`, `PAYPAL_CLIENT_SECRET`, and `NEBIUS_API_KEY` reside exclusively in server-side environment variables and are never bundled into client JavaScript.
 4. **Fail-Closed Production Environment Gate**:
    * Standalone production Vite builds enforce `VITE_RUNTIME_ENV=production` and valid Firebase production `VITE_*` configuration before shipping.
 
@@ -352,6 +389,7 @@ Recent verification runs executed in this workspace:
 | **Production Isolation Audit** | `npx tsx scripts/test-production-isolation.ts` | **14 / 14 checks** | ✅ **PASS** |
 | **Phase 2 Security Remediation** | `npx tsx scripts/test-phase2-remediation.ts` | **10 / 10 checks** | ✅ **PASS** |
 | **Firestore Security Rules Suite** | `npx tsx scripts/test-firestore-security-rules.ts` | **Owner ACL verified** | ✅ **PASS** |
+| **CMC Market Intelligence Suite** | `npm run test:cmc` | **7 / 7 checks** *(Live upstream probe requires `CMC_API_KEY`)* | ✅ **PASS** |
 | **TypeScript Check** | `npm run lint` (`tsc --noEmit`) | **0 Errors** | ✅ **PASS** |
 | **Development Build & Bundle** | `npm run build:dev` | **dist, build, .next synced** | ✅ **PASS** |
 
@@ -399,6 +437,7 @@ npm run test:buildarena         # Run BuildArena S02 mission control suite
 npm run test:presage            # Run Presage Sense wellness suite
 npm run test:payflow            # Run MicroBiz PayFlow test suite
 npm run test:debtfree           # Run PayFlow DebtFree community relief suite
+npm run test:cmc                # Run CMC Market Intelligence 7-part verification suite
 npm run test:gatherglow         # Run Gather & Glow AI event planner suite
 npm run test:streetvendors      # Run StreetVendorsMap suite
 npm run test:chatquest          # Run ChatQuest Live unit & integration tests
@@ -428,17 +467,20 @@ npm run test:chatquest          # Run ChatQuest Live unit & integration tests
 │   ├── tests/carecue.test.ts                  # 14-test CareCue G2 SDK, auth, challenge & guard suite
 │   └── docs/                                  # Architecture, setup, pairing, hardware checklist & submission docs
 ├── docs/                                      # Competition dossiers, setup & privacy specs
+│   ├── CMC_MARKET_INTELLIGENCE_README.md      # Dr. T CMC Market Intelligence Agent architecture, API, MCP & demo guide
 │   ├── HATBRIDGE_CODEGEIST_SUBMISSION.md      # Codegeist 2026 Devpost submission draft
 │   ├── HATBRIDGE_FORGE_SETUP.md               # Forge CLI deployment & env setup guide
 │   ├── HATBRIDGE_JUDGE_INSTALLATION.md        # Judge setup & 9-step demo script
 │   └── HATBRIDGE_RELEASE_CHECKLIST.md         # Release readiness checklist
+├── RELEASE_MANIFEST.md                        # CMC Market Intelligence release manifest
 ├── firebase-applet-config.json                # Firebase client configuration
 ├── firebase-blueprint.json                    # Firestore schema blueprint
 ├── firestore.rules                            # Firestore owner-isolated security rules
 ├── package.json                               # Dependencies and npm scripts
-├── server.impl.ts                             # Express server, HatBridge, MCP, PayPal & Gemini routes
+├── server.impl.ts                             # Express server, CMC, HatBridge, MCP, PayPal & Gemini routes
 ├── server.ts                                  # Server launcher
 ├── scripts/
+│   ├── test-cmc-intelligence.ts               # CMC Market Intelligence verification suite
 │   ├── test-hatbridge.ts                      # HatBridge tests
 │   ├── test-population-health.ts              # Population Health tests
 │   ├── test-production-isolation.ts           # Production isolation audit
@@ -449,10 +491,12 @@ npm run test:chatquest          # Run ChatQuest Live unit & integration tests
 │   ├── test-vision-alert.ts                   # Vision Alert test suite
 │   └── test-firestore-security-rules.ts       # Firestore RBAC validation
 ├── src/
-│   ├── App.tsx                                # Main application router
+│   ├── App.tsx                                # Main application router (?tab=cmc-intelligence / #cmc-intelligence)
 │   ├── main.tsx                               # React DOM entry point
 │   ├── types.ts                               # Central navigation and platform types
+│   ├── types/cmcTypes.ts                      # Shared CMC Market Intelligence TypeScript contracts
 │   ├── components/
+│   │   ├── cmc/                               # CMC Market Intelligence workspace, views & formatters
 │   │   ├── hatbridge/                         # Dr. T HatBridge Mission Control & 8-Q Re-entry Brief
 │   │   ├── gatherglow/                        # Gather & Glow AI Event Planner
 │   │   ├── streetvendors/                     # StreetVendorsMap (Gánh Mưu Sinh)
@@ -463,6 +507,7 @@ npm run test:chatquest          # Run ChatQuest Live unit & integration tests
 │   │   ├── populationhealth/                  # Population Health platform
 │   │   └── pianist/                           # Adaptive Grand Piano, Touch Grass & Living Sound Garden
 │   └── server/
+│       ├── cmc/                               # CMC client, agent, alert store, MCP server & Express router
 │       ├── hatbridgeAiService.ts              # Consent-gated Gemini reasoning (gemini-4-hydrogen) + fallback
 │       ├── hatbridgeAtlassianService.ts       # Server-side Jira/Confluence REST bridge (confirmed writes)
 │       ├── gatherGlowServerService.ts         # Gather & Glow event architect & fallback
