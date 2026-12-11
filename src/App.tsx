@@ -84,6 +84,7 @@ import { CareBridgeModule } from './components/carebridge/CareBridgeModule';
 import { CareCueG2Module } from '../even-g2-carecue/CareCueG2Module';
 import { ZenTownGame } from '../reddit-games/zen-town-rise-and-shine/ui/ZenTownGame';
 import { CmcIntelligenceWorkspace } from './components/cmc/CmcIntelligenceWorkspace';
+import { VitalGardenApp } from './components/vitalgarden/VitalGardenApp';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -103,6 +104,7 @@ export function App() {
           if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(queryTab)) return 'carecue-g2';
           if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(queryTab)) return 'zen-town';
           if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(queryTab)) return 'cmc-intelligence';
+          if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(queryTab)) return 'vitalgarden';
           return queryTab as NavTab;
         }
 
@@ -121,6 +123,7 @@ export function App() {
           if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(raw)) return 'carecue-g2';
           if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) return 'zen-town';
           if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) return 'cmc-intelligence';
+          if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) return 'vitalgarden';
           return raw as NavTab;
         }
       }
@@ -201,6 +204,8 @@ export function App() {
         targetTab = 'zen-town';
       } else if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) {
         targetTab = 'cmc-intelligence';
+      } else if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) {
+        targetTab = 'vitalgarden';
       }
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
@@ -710,6 +715,10 @@ export function App() {
               setActiveTab('healthalert');
             }}
           />
+        )}
+
+        {activeTab === 'vitalgarden' && (
+          <VitalGardenApp />
         )}
 
         {activeTab === 'solarfilament' && (

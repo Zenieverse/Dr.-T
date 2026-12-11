@@ -17,6 +17,7 @@
     "test:solar": "tsx scripts/test-solar-filament.ts && tsx scripts/test-scientific-audit.ts",
     "test:buildarena": "tsx scripts/test-buildarena-s02.ts",
     "test:presage": "tsx scripts/test-presage-sense.ts",
+    "test:vitalgarden": "tsx scripts/test-vitalgarden.ts",
     "test:payflow": "tsx scripts/test-microbiz-payflow.ts",
     "test:debtfree": "tsx scripts/test-payflow-debtfree.ts",
     "test:threehats": "tsx scripts/test-three-hats.ts",

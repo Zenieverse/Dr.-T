@@ -46,7 +46,8 @@ import {
   Sunrise,
   TrendingUp,
   Menu,
-  X
+  X,
+  Sprout
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -123,6 +124,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     // { id: 'stcool', label: 'HealthAlert Companion' }
     { id: 'chatquestlive', label: 'ChatQuest Live', icon: <Gamepad2 className="w-4 h-4 text-fuchsia-500" />, badge: 'Twitch' },
     { id: 'healthalert', label: 'Health Alert Mini', icon: <BellRing className="w-4 h-4 text-rose-500" />, badge: 'Mini' },
+    { id: 'vitalgarden', label: '🌱 VitalGarden', icon: <Sprout className="w-4 h-4 text-emerald-500" />, badge: 'Presage R2' },
     { id: 'futurehealth', label: 'Future Health', icon: <HeartPulse className="w-4 h-4 text-teal-500" />, badge: 'Challenge 2026' },
     { id: 'population-health', label: 'Population Health', icon: <Users className="w-4 h-4 text-teal-600" />, badge: 'FHC 2026' },
     { id: 'buildwithai', label: 'Build With AI', icon: <Hammer className="w-4 h-4 text-indigo-600" />, badge: 'Workspace' },
@@ -522,6 +524,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   return 'bg-emerald-700 text-white shadow-md shadow-emerald-700/25 ring-1 ring-emerald-400/50';
                 case 'zen-town':
                   return 'bg-gradient-to-r from-amber-500 to-emerald-600 text-white shadow-md shadow-amber-500/25 ring-1 ring-amber-300/50';
+                case 'vitalgarden':
+                  return 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/25 ring-1 ring-emerald-300/50';
                 case 'settings':
                   return 'bg-gradient-to-r from-slate-600 to-slate-700 text-white shadow-md shadow-slate-500/20';
                 default:

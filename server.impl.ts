@@ -81,6 +81,7 @@ import { paypalService } from './src/server/paypalService';
 import { PayFlowAiServerService } from './src/server/payflowAiServerService';
 import { DebtFreeAiServerService } from './src/server/debtFreeAiServerService';
 import { PresageServerService } from './src/server/presageServerService';
+import { VitalGardenServerService } from './src/server/vitalGardenServerService';
 import { solarFilamentServerService } from './src/server/solarFilamentServerService';
 import { BuildArenaServerService } from './src/server/buildArenaServerService';
 import { BuildArenaArtifactService } from './src/server/buildArenaArtifactService';
@@ -5416,6 +5417,151 @@ app.post('/api/presage/wellness-insights', async (req, res) => {
       pacingTip: 'Softly relax jaw and shoulder muscles while exhaling fully.',
       disclaimer: 'EDUCATIONAL WELLNESS INSIGHT ONLY: Presage Sense measurements are for wellness awareness and do not constitute clinical diagnostics or healthcare advice.'
     });
+  }
+});
+
+// ========================================================
+// PRESAGE VITALGARDEN — ROUND TWO SDK CHALLENGE API ROUTES
+// Isolated SmartSpectra adapter with zero frame storage & opt-in AI reflection
+// ========================================================
+
+app.get('/api/vitalgarden/status', (req, res) => {
+  try {
+    checkRateLimit(`vg-status:${getClientIpKey(req)}`, 120, 60_000);
+    const service = VitalGardenServerService.getInstance();
+    return res.json(service.getReadinessStatus());
+  } catch (err: any) {
+    if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+      return res.status(429).json({ error: err.message });
+    }
+    console.error('[API /api/vitalgarden/status] Error:', err?.message || err);
+    return res.status(500).json({ error: 'Error checking VitalGarden SmartSpectra readiness.' });
+  }
+});
+
+app.post('/api/vitalgarden/session/start', async (req, res) => {
+  try {
+    checkRateLimit(`vg-start:${getClientIpKey(req)}`, 30, 60_000);
+    const telemetryEnabled = req.body?.telemetryEnabled !== false;
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.startSession({ telemetryEnabled });
+    return res.status(result.ok ? 200 : 503).json(result);
+  } catch (err: any) {
+    if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+      return res.status(429).json({ ok: false, state: 'ERROR', diagnosticMessage: err.message });
+    }
+    console.error('[API /api/vitalgarden/session/start] Error:', err?.message || err);
+    return res.status(500).json({
+      ok: false,
+      state: 'ERROR',
+      diagnosticMessage: 'Failed to start VitalGarden SmartSpectra session.',
+    });
+  }
+});
+
+app.post('/api/vitalgarden/session/frame', async (req, res) => {
+  try {
+    // Max ~10 FPS ceiling across a 60s sliding window per client IP
+    checkRateLimit(`vg-frame:${getClientIpKey(req)}`, 600, 60_000);
+    const { sessionId, frameBase64, width, height, stride, timestampUs } = req.body || {};
+    if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 96) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: 'Invalid or missing sessionId.',
+      });
+    }
+    if (typeof frameBase64 !== 'string' || frameBase64.length === 0 || frameBase64.length > 6_000_000) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: 'Invalid or oversized frame payload.',
+      });
+    }
+    const w = Number(width);
+    const h = Number(height);
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0 || w > 1280 || h > 960) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: 'Invalid frame dimensions (must be integers <= 1280x960).',
+      });
+    }
+    const s = Number(stride || w * 3);
+    const ts = Number(timestampUs);
+    if (!Number.isInteger(s) || s < w * 3 || !Number.isFinite(ts) || ts <= 0) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: 'Invalid frame stride or timestampUs.',
+      });
+    }
+
+    const frameBuffer = Buffer.from(frameBase64, 'base64');
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.processFrame({
+      sessionId,
+      frameBuffer,
+      width: w,
+      height: h,
+      stride: s,
+      timestampUs: ts,
+    });
+    return res.json(result);
+  } catch (err: any) {
+    if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+      return res.status(429).json({ accepted: false, errorMessage: err.message });
+    }
+    console.error('[API /api/vitalgarden/session/frame] Error:', err?.message || err);
+    return res.status(500).json({
+      accepted: false,
+      errorMessage: 'VitalGarden frame processing error.',
+    });
+  }
+});
+
+app.post('/api/vitalgarden/session/stop', async (req, res) => {
+  try {
+    checkRateLimit(`vg-stop:${getClientIpKey(req)}`, 60, 60_000);
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.slice(0, 96) : undefined;
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.stopSession(sessionId);
+    return res.json(result);
+  } catch (err: any) {
+    if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+      return res.status(429).json({ stopped: false, state: 'ERROR', error: err.message });
+    }
+    console.error('[API /api/vitalgarden/session/stop] Error:', err?.message || err);
+    return res.status(500).json({ stopped: false, state: 'ERROR', error: 'Unable to stop VitalGarden session cleanly.' });
+  }
+});
+
+app.post('/api/vitalgarden/reflection', async (req, res) => {
+  try {
+    checkRateLimit(`vg-reflect:${getClientIpKey(req)}`, 20, 60_000);
+    const body = req.body || {};
+    const requestedMode =
+      body.sessionMode === 'demo'
+        ? 'demo'
+        : body.sessionMode === 'mindfulness'
+          ? 'mindfulness'
+          : 'live';
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.generateOptInReflection({
+      aiReflectionOptIn: body.aiReflectionOptIn === true,
+      sessionMode: requestedMode,
+      durationSeconds: Math.max(0, Math.min(86400, Number(body.durationSeconds || 0))),
+      seedLabel: String(body.seedLabel || 'Silver Sage Sapling').slice(0, 80),
+      zoneLabel: String(body.zoneLabel || 'Dewdrop Clearing').slice(0, 80),
+      userReflectionNote: typeof body.userReflectionNote === 'string' ? body.userReflectionNote.slice(0, 240) : undefined,
+      geminiClient: getGemini(),
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.json(result.data);
+  } catch (err: any) {
+    if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+      return res.status(429).json({ error: err.message });
+    }
+    console.error('[API /api/vitalgarden/reflection] Error:', err?.message || err);
+    return res.status(500).json({ error: 'Reflection error.' });
   }
 });
 

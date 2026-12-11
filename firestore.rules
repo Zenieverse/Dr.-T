@@ -721,8 +721,92 @@ service cloud.firestore {
         ]);
       allow delete: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
+
+    // ----------------------------------------------------
+    // PRESAGE VITALGARDEN — ROUND TWO WELLBEING GARDEN
+    // Strictly owner-isolated session summaries & consent preferences (zero raw video frames)
+    // ----------------------------------------------------
+    function isValidVitalGardenId(docId) {
+      return docId is string && docId.size() >= 1 && docId.size() <= 128 && docId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidVitalGardenSessionDoc(data) {
+      return data.keys().hasAll([
+          'sessionId', 'userId', 'createdAt', 'startedAt', 'endedAt',
+          'durationSeconds', 'consentVersion', 'consentTimestamp',
+          'signalTypesAvailable', 'signalQualityStatus', 'sessionMode',
+          'gardenProgress', 'deletionStatus'
+        ])
+        && data.keys().hasOnly([
+          'sessionId', 'userId', 'createdAt', 'startedAt', 'endedAt',
+          'durationSeconds', 'consentVersion', 'consentTimestamp',
+          'signalTypesAvailable', 'signalQualityStatus', 'sessionMode',
+          'gardenProgress', 'deletionStatus'
+        ])
+        && data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.startedAt is string && data.startedAt.size() <= 64
+        && data.endedAt is string && data.endedAt.size() <= 64
+        && (data.durationSeconds is int || data.durationSeconds is float) && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && data.consentVersion is string && data.consentVersion.size() >= 1 && data.consentVersion.size() <= 64
+        && data.consentTimestamp is string && data.consentTimestamp.size() <= 64
+        && data.signalTypesAvailable is list && data.signalTypesAvailable.size() <= 12
+        && data.signalQualityStatus in ['verified', 'low_quality', 'acquiring', 'unavailable', 'demo_simulated']
+        && data.sessionMode in ['live', 'demo', 'mindfulness']
+        && data.gardenProgress is map
+        && data.deletionStatus in ['active', 'deleted'];
+    }
+
+    function isValidVitalGardenConsentDoc(data) {
+      return data.keys().hasAll([
+          'userId', 'consentVersion', 'cameraConsentGranted',
+          'telemetryEnabled', 'aiReflectionOptIn', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'consentVersion', 'cameraConsentGranted',
+          'telemetryEnabled', 'aiReflectionOptIn', 'retentionDays',
+          'consentGrantedAt', 'consentWithdrawnAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.consentVersion is string && data.consentVersion.size() >= 1 && data.consentVersion.size() <= 64
+        && data.cameraConsentGranted is bool
+        && data.telemetryEnabled is bool
+        && data.aiReflectionOptIn is bool
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('retentionDays' in data) || data.retentionDays in [0, 7, 30, 90])
+        && (!('consentGrantedAt' in data) || data.consentGrantedAt == null || (data.consentGrantedAt is string && data.consentGrantedAt.size() <= 64))
+        && (!('consentWithdrawnAt' in data) || data.consentWithdrawnAt == null || (data.consentWithdrawnAt is string && data.consentWithdrawnAt.size() <= 64));
+    }
+
+    match /vitalgarden_sessions/{sessionId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && isValidVitalGardenId(sessionId)
+        && isValidVitalGardenSessionDoc(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.sessionId == sessionId;
+      allow update: if isAuthenticated()
+        && isValidVitalGardenId(sessionId)
+        && isValidVitalGardenSessionDoc(request.resource.data)
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.sessionMode == resource.data.sessionMode;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /vitalgarden_consents/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create, update: if isOwner(userId)
+        && isValidVitalGardenConsentDoc(request.resource.data)
+        && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId);
+    }
   }
 }
+
 
 
 

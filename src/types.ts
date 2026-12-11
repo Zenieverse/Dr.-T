@@ -43,6 +43,7 @@ export type NavTab =
   | 'streetvendorsmap'
   | 'gatherglow'
   | 'presagesense'
+  | 'vitalgarden'
   | 'solarfilament'
   | 'buildarena'
   | 'cmc-intelligence'

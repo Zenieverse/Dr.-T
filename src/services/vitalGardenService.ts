@@ -1,0 +1,450 @@
+/**
+ * Presage VitalGarden — Client Sensing Bridge & Demo Simulator
+ *
+ * Truthfulness rules:
+ * - Live mode obtains signals EXCLUSIVELY from /api/vitalgarden/* (@smartspectra/node-sdk).
+ * - Never substitutes canvas green-channel heuristics or math fakes in live mode.
+ * - Camera MediaStream tracks are explicitly stopped on session stop, consent withdrawal, or unmount.
+ * - Demo mode generates clearly labeled 'demo_simulated' signals completely separated from live paths.
+ */
+
+import {
+  VITALGARDEN_APP_VERSION,
+  type GardenSeedType,
+  type GardenZoneId,
+  type VitalGardenLiveSignals,
+  type VitalGardenOptInReflection,
+  type VitalGardenSdkReadiness,
+  type VitalGardenSessionMode,
+} from '../types/vitalGarden';
+
+export type CameraAcquisitionResult =
+  | { ok: true; stream: MediaStream }
+  | {
+      ok: false;
+      state: 'CAMERA_PERMISSION_REQUIRED' | 'CAMERA_UNAVAILABLE';
+      reason: string;
+    };
+
+export function createUnavailableLiveSignals(
+  state: VitalGardenLiveSignals['state'] = 'NOT_INITIALIZED'
+): VitalGardenLiveSignals {
+  return {
+    state,
+    mode: 'live',
+    processingStatus: null,
+    processingStatusLabel: 'Uninitialized',
+    validation: null,
+    pulseRate: {
+      value: null,
+      unit: 'BPM',
+      confidence: null,
+      stable: null,
+      timestampUs: null,
+      status: 'unavailable',
+      origin: 'unavailable',
+    },
+    breathingRate: {
+      value: null,
+      unit: 'RPM',
+      confidence: null,
+      stable: null,
+      timestampUs: null,
+      status: 'unavailable',
+      origin: 'unavailable',
+    },
+    breathingAmplitude: {
+      value: null,
+      unit: 'rel',
+      confidence: null,
+      stable: null,
+      timestampUs: null,
+      status: 'unavailable',
+      origin: 'unavailable',
+    },
+    breathingPhaseValue: {
+      value: null,
+      unit: 'norm',
+      confidence: null,
+      stable: null,
+      timestampUs: null,
+      status: 'unavailable',
+      origin: 'unavailable',
+    },
+    hrv: {
+      rmssdMs: null,
+      sdnnMs: null,
+      meanNnMs: null,
+      confidence: null,
+      stable: null,
+      timestampUs: null,
+      status: 'unavailable',
+      origin: 'unavailable',
+    },
+    expression: {
+      dominantLabel: null,
+      confidence: null,
+      stable: null,
+      timestampUs: null,
+      status: 'unavailable',
+      origin: 'unavailable',
+    },
+    signalTypesAvailable: [],
+    signalQualityStatus: 'unavailable',
+    lastUpdatedIso: new Date().toISOString(),
+    sdkError: null,
+  };
+}
+
+/**
+ * Generates explicit, smooth Demo Simulation data flagged as origin: 'demo_simulated'.
+ * Cannot produce live_verified metrics or 'live' session evidence.
+ */
+export function buildDemoSimulationSignals(elapsedSeconds: number): VitalGardenLiveSignals {
+  const breathingWave = Math.sin(elapsedSeconds * ((2 * Math.PI) / 4.5)); // gentle ~13.3 RPM cadence
+  const simulatedRpm = Math.round((12.8 + Math.sin(elapsedSeconds * 0.12) * 0.8) * 10) / 10;
+  const simulatedBpm = Math.round((68 + Math.sin(elapsedSeconds * 0.18) * 2.4) * 10) / 10;
+  const simulatedHrv = Math.round((54 + Math.cos(elapsedSeconds * 0.14) * 3.5) * 10) / 10;
+  const nowUs = Math.round(elapsedSeconds * 1_000_000);
+
+  return {
+    state: 'DEMO_MODE',
+    mode: 'demo',
+    processingStatus: 3,
+    processingStatusLabel: 'Demo Simulation (No Camera / No SDK)',
+    validation: {
+      code: 0,
+      label: 'DEMO_SIMULATED',
+      hint: 'Simulated walkthrough signal. Not live SmartSpectra measurements.',
+      timestampUs: nowUs,
+    },
+    pulseRate: {
+      value: simulatedBpm,
+      unit: 'BPM',
+      confidence: null,
+      stable: null,
+      timestampUs: nowUs,
+      status: 'demo_simulated',
+      origin: 'demo_simulated',
+    },
+    breathingRate: {
+      value: simulatedRpm,
+      unit: 'RPM',
+      confidence: null,
+      stable: null,
+      timestampUs: nowUs,
+      status: 'demo_simulated',
+      origin: 'demo_simulated',
+    },
+    breathingAmplitude: {
+      value: Math.round((0.58 + 0.15 * Math.sin(elapsedSeconds * 0.25)) * 100) / 100,
+      unit: 'rel',
+      confidence: null,
+      stable: null,
+      timestampUs: nowUs,
+      status: 'demo_simulated',
+      origin: 'demo_simulated',
+    },
+    breathingPhaseValue: {
+      value: Math.round(((breathingWave + 1) / 2) * 1000) / 1000,
+      unit: 'norm',
+      confidence: null,
+      stable: null,
+      timestampUs: nowUs,
+      status: 'demo_simulated',
+      origin: 'demo_simulated',
+    },
+    hrv: {
+      rmssdMs: simulatedHrv,
+      sdnnMs: Math.round((simulatedHrv + 8.2) * 10) / 10,
+      meanNnMs: Math.round((60000 / simulatedBpm) * 10) / 10,
+      confidence: null,
+      stable: null,
+      timestampUs: nowUs,
+      status: 'demo_simulated',
+      origin: 'demo_simulated',
+    },
+    expression: {
+      dominantLabel: 'Calm (Simulated)',
+      confidence: null,
+      stable: null,
+      timestampUs: nowUs,
+      status: 'demo_simulated',
+      origin: 'demo_simulated',
+    },
+    signalTypesAvailable: ['pulseRate', 'breathingRate', 'breathingAmplitude', 'hrv', 'expression'],
+    signalQualityStatus: 'demo_simulated',
+    lastUpdatedIso: new Date().toISOString(),
+    sdkError: null,
+  };
+}
+
+export class VitalGardenClientService {
+  public static async getSdkReadiness(): Promise<VitalGardenSdkReadiness> {
+    try {
+      const res = await fetch('/api/vitalgarden/status');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as VitalGardenSdkReadiness;
+    } catch (err: any) {
+      return {
+        appVersion: VITALGARDEN_APP_VERSION,
+        sdkInstalled: false,
+        sdkVersion: 'unknown',
+        nativePlatform: 'unknown',
+        nodeVersion: 'unknown',
+        runtimeSupported: false,
+        hasApiKey: false,
+        credentialVarName: 'PRESAGE_API_KEY',
+        authVerified: false,
+        sdkReadyForLive: false,
+        state: 'SDK_UNAVAILABLE',
+        telemetryOptOutSupported: true,
+        activeSessionId: null,
+        requestedMetrics: [],
+        aiReflectionConfigured: false,
+        diagnosticMessage: err?.message || 'Unable to reach VitalGarden backend status endpoint.',
+      };
+    }
+  }
+
+  public static async startLiveSdkSession(telemetryEnabled: boolean): Promise<{
+    ok: boolean;
+    sessionId?: string;
+    state: VitalGardenLiveSignals['state'];
+    diagnosticMessage: string;
+  }> {
+    try {
+      const res = await fetch('/api/vitalgarden/session/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ telemetryEnabled }),
+      });
+      const json = await res.json();
+      return {
+        ok: Boolean(json?.ok),
+        sessionId: json?.sessionId,
+        state: json?.state || (res.ok ? 'SIGNAL_ACQUIRING' : 'SDK_UNAVAILABLE'),
+        diagnosticMessage: json?.diagnosticMessage || json?.error || 'Unable to start SmartSpectra session.',
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        state: 'ERROR',
+        diagnosticMessage: err?.message || 'Network error starting SmartSpectra session.',
+      };
+    }
+  }
+
+  public static extractRgbBase64FromVideo(
+    video: HTMLVideoElement,
+    canvas: HTMLCanvasElement,
+    targetWidth = 320,
+    targetHeight = 240
+  ): { frameBase64: string; width: number; height: number; stride: number } | null {
+    if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      return null;
+    }
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+    const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+    const rgba = imgData.data;
+    const rgb = new Uint8Array(targetWidth * targetHeight * 3);
+    let j = 0;
+    for (let i = 0; i < rgba.length; i += 4) {
+      rgb[j++] = rgba[i];
+      rgb[j++] = rgba[i + 1];
+      rgb[j++] = rgba[i + 2];
+    }
+
+    // Encode in chunks to prevent stack overflow on larger frames
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < rgb.length; offset += chunkSize) {
+      binary += String.fromCharCode(...rgb.subarray(offset, offset + chunkSize));
+    }
+
+    return {
+      frameBase64: btoa(binary),
+      width: targetWidth,
+      height: targetHeight,
+      stride: targetWidth * 3,
+    };
+  }
+
+  public static async sendLiveFrame(params: {
+    sessionId: string;
+    frameBase64: string;
+    width: number;
+    height: number;
+    stride: number;
+    timestampUs: number;
+  }): Promise<{ accepted: boolean; signals: VitalGardenLiveSignals; errorMessage?: string }> {
+    try {
+      const res = await fetch('/api/vitalgarden/session/frame', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      const json = await res.json();
+      if (json?.signals) {
+        return json;
+      }
+      const errSignals = createUnavailableLiveSignals('ERROR');
+      errSignals.sdkError = {
+        code: -1,
+        label: 'HTTP_ERROR',
+        message: json?.errorMessage || json?.error || `HTTP ${res.status}`,
+        retryable: false,
+      };
+      return { accepted: false, signals: errSignals, errorMessage: errSignals.sdkError.message };
+    } catch (err: any) {
+      const errSignals = createUnavailableLiveSignals('ERROR');
+      errSignals.sdkError = {
+        code: -1,
+        label: 'NETWORK_ERROR',
+        message: err?.message || 'Failed to send frame to VitalGarden server.',
+        retryable: true,
+      };
+      return { accepted: false, signals: errSignals, errorMessage: errSignals.sdkError.message };
+    }
+  }
+
+  public static async stopLiveSdkSession(sessionId?: string | null): Promise<void> {
+    try {
+      await fetch('/api/vitalgarden/session/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sessionId || undefined }),
+      });
+    } catch {
+      // Best-effort cleanup
+    }
+  }
+
+  public static async requestCameraStream(): Promise<CameraAcquisitionResult> {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function'
+    ) {
+      return {
+        ok: false,
+        state: 'CAMERA_UNAVAILABLE',
+        reason: 'Browser camera API (navigator.mediaDevices.getUserMedia) is unavailable.',
+      };
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 30, max: 30 },
+        },
+        audio: false,
+      });
+      return { ok: true, stream };
+    } catch (err: any) {
+      const name = String(err?.name || '');
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+        return {
+          ok: false,
+          state: 'CAMERA_PERMISSION_REQUIRED',
+          reason:
+            'Camera permission was denied or blocked by the browser. Allow camera access or explore Demo Mode.',
+        };
+      }
+      return {
+        ok: false,
+        state: 'CAMERA_UNAVAILABLE',
+        reason: err?.message || 'No accessible camera device was detected.',
+      };
+    }
+  }
+
+  public static stopMediaStream(
+    stream: MediaStream | null | undefined,
+    videoEl?: HTMLVideoElement | null
+  ): void {
+    if (stream) {
+      for (const track of stream.getTracks()) {
+        try {
+          track.stop();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (videoEl) {
+      try {
+        videoEl.pause();
+        videoEl.srcObject = null;
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public static async requestOptInReflection(params: {
+    aiReflectionOptIn: boolean;
+    sessionMode: VitalGardenSessionMode;
+    durationSeconds: number;
+    seedLabel: string;
+    zoneLabel: string;
+    userReflectionNote?: string;
+  }): Promise<{ ok: boolean; data?: VitalGardenOptInReflection; error?: string }> {
+    if (params.aiReflectionOptIn !== true) {
+      return {
+        ok: false,
+        error: 'Optional AI reflection is disabled in your privacy settings.',
+      };
+    }
+    try {
+      const res = await fetch('/api/vitalgarden/reflection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: json?.error || `HTTP ${res.status}` };
+      }
+      return { ok: true, data: json as VitalGardenOptInReflection };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Unable to generate reflection.' };
+    }
+  }
+}
+
+export function getSeedDisplayName(seedId: GardenSeedType): string {
+  switch (seedId) {
+    case 'sage_sapling':
+      return 'Silver Sage Sapling';
+    case 'moon_lotus':
+      return 'Moonlight Pond Lotus';
+    case 'sun_fern':
+      return 'Golden Maidenhair Fern';
+    case 'starlight_orchid':
+      return 'Starlight Cloud Orchid';
+    case 'cedar_ancient':
+      return 'Elder Sanctuary Cedar';
+  }
+}
+
+export function getZoneDisplayName(zoneId: GardenZoneId): string {
+  switch (zoneId) {
+    case 'dewdrop_clearing':
+      return 'Dewdrop Clearing';
+    case 'whispering_stream':
+      return 'Whispering Stream';
+    case 'lantern_meadow':
+      return 'Lantern Meadow';
+    case 'canopy_sanctuary':
+      return 'Canopy Sanctuary';
+  }
+}

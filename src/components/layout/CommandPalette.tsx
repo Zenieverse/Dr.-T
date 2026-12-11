@@ -54,7 +54,8 @@ import {
   GitBranch,
   Glasses,
   Sunrise,
-  TrendingUp
+  TrendingUp,
+  Sprout
 } from 'lucide-react';
 
 interface CommandPaletteProps {
@@ -100,6 +101,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           icon: <Play className="w-4 h-4 text-red-500 fill-red-500" />,
           action: () => {
             window.dispatchEvent(new CustomEvent('drt-open-featured-video'));
+            onClose();
+          }
+        }
+      ]
+    },
+    {
+      category: '🌱 Presage VitalGarden (SmartSpectra Challenge — Round Two)',
+      items: [
+        {
+          label: 'VitalGarden — Living Interactive Wellbeing Garden (Live Camera & Demo)',
+          icon: <Sprout className="w-4 h-4 text-emerald-500" />,
+          action: () => {
+            setActiveTab('vitalgarden');
             onClose();
           }
         }

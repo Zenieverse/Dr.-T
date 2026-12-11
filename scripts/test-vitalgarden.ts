@@ -1,0 +1,536 @@
+/**
+ * Presage VitalGarden — Comprehensive Verification & Test Suite (v2.0.0-r2)
+ * Presage SmartSpectra SDK Challenge — Round Two (December 2026)
+ *
+ * Covers:
+ *  - Category A: App identity, Dr. T tab isolation, Mindfulness Studio, streaks, & participation progression
+ *  - Category B: Privacy, consent gate, retention pruning, personal goals, AI opt-in 403 guard, & deletion
+ *  - Category C: Real @smartspectra/node-sdk v3.4.0 bindings, runtime check, CREDENTIAL_NOT_CONFIGURED,
+ *                AUTHENTICATION_FAILED, protobuf LIVE_RUNNING / SIGNAL_QUALITY_INSUFFICIENT, & bounds checks
+ *  - Category D: Live vs. Demo vs. Mindfulness strict separation, Pause/Resume, Help UX & rate-limiting route checks
+ */
+
+import assert from 'assert';
+import fs from 'fs';
+import path from 'path';
+import { createRequire } from 'module';
+
+// Provide minimal in-memory localStorage shim for Node tests
+const memoryStorage = new Map<string, string>();
+(globalThis as any).localStorage = {
+  getItem: (key: string) => (memoryStorage.has(key) ? memoryStorage.get(key)! : null),
+  setItem: (key: string, val: string) => {
+    memoryStorage.set(key, String(val));
+  },
+  removeItem: (key: string) => {
+    memoryStorage.delete(key);
+  },
+  clear: () => {
+    memoryStorage.clear();
+  },
+};
+
+import {
+  VitalGardenServerService,
+  checkRuntimeCompatibility,
+  createInitialSignals,
+  decodeMetricsToVitalGardenSignals,
+} from '../src/server/vitalGardenServerService';
+import {
+  VITALGARDEN_CONSENT_VERSION,
+  VITALGARDEN_PRIVACY_DISCLOSURES,
+  VitalGardenPrivacyService,
+  createDefaultConsentRecord,
+} from '../src/services/vitalGardenPrivacyService';
+import {
+  MINDFULNESS_PROGRAMS,
+  SEED_CATALOG,
+  TREE_STAGES,
+  ZONE_CATALOG,
+  VitalGardenSessionService,
+  evaluateGardenProgression,
+} from '../src/services/vitalGardenSessionService';
+import {
+  VitalGardenClientService,
+  buildDemoSimulationSignals,
+  createUnavailableLiveSignals,
+} from '../src/services/vitalGardenService';
+import {
+  VITALGARDEN_APP_VERSION,
+  type VitalGardenSessionMode,
+  type VitalGardenSessionRecord,
+} from '../src/types/vitalGarden';
+
+const require = createRequire(import.meta.url);
+
+async function runVitalGardenTests() {
+  console.log(`🌿 Starting Presage VitalGarden (${VITALGARDEN_APP_VERSION}) Verification Suite...\n`);
+  let passedChecks = 0;
+
+  const pass = (label: string) => {
+    passedChecks += 1;
+    console.log(`✅ [${passedChecks}] ${label}`);
+  };
+
+  // =========================================================================
+  // CATEGORY A — App Isolation, Mindfulness Studio, Streaks & Progression
+  // =========================================================================
+  console.log('--- Category A: App Isolation, Mindfulness Studio & Progression ---');
+
+  const typesSrc = fs.readFileSync(path.join(process.cwd(), 'src/types.ts'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/layout/Navbar.tsx'), 'utf8');
+  const cmdSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/layout/CommandPalette.tsx'), 'utf8');
+
+  assert(typesSrc.includes("'vitalgarden'"), 'NavTab must include vitalgarden');
+  assert(typesSrc.includes("'presagesense'"), 'Legacy presagesense NavTab must remain intact');
+  assert(appSrc.includes("activeTab === 'vitalgarden'"), 'App.tsx must route vitalgarden independently');
+  assert(appSrc.includes('VitalGardenApp'), 'App.tsx must render VitalGardenApp');
+  assert(navSrc.includes("id: 'vitalgarden'"), 'Navbar must expose dedicated VitalGarden tab');
+  assert(cmdSrc.includes("setActiveTab('vitalgarden')"), 'CommandPalette must index VitalGarden');
+  assert.strictEqual(MINDFULNESS_PROGRAMS.length, 3, 'Mindfulness Studio must provide 1m, 3m, 5m programs');
+  pass('VitalGarden & Mindfulness Studio registered alongside intact legacy Presage Sense');
+
+  const todayIso = new Date().toISOString();
+  const yesterdayIso = new Date(Date.now() - 86_400_000).toISOString();
+
+  const mkSession = (
+    id: string,
+    durationSeconds: number,
+    mode: VitalGardenSessionMode,
+    seed: 'sage_sapling' | 'moon_lotus' = 'sage_sapling',
+    startedAtIso = todayIso
+  ): VitalGardenSessionRecord => ({
+    sessionId: id,
+    userId: 'user_test',
+    createdAt: startedAtIso,
+    startedAt: startedAtIso,
+    endedAt: startedAtIso,
+    durationSeconds,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    consentTimestamp: startedAtIso,
+    signalTypesAvailable: mode === 'live' ? ['pulseRate', 'breathingRate'] : mode === 'demo' ? ['pulseRate'] : [],
+    signalQualityStatus: mode === 'live' ? 'verified' : mode === 'demo' ? 'demo_simulated' : 'unavailable',
+    sessionMode: mode,
+    gardenProgress: {
+      seedPlanted: seed,
+      zoneVisited: 'dewdrop_clearing',
+      weatherExperienced: 'morning_mist',
+      breathingGuideUsed: true,
+      breathCyclesCompleted: Math.floor(durationSeconds / 10),
+      treeGrowthStageAfter: 1,
+      flowersUnlockedInSession: [],
+      milestonesUnlockedInSession: [],
+    },
+    deletionStatus: 'active',
+  });
+
+  const prog0 = evaluateGardenProgression([]);
+  assert.strictEqual(prog0.treeGrowthStage, 1);
+  assert.strictEqual(prog0.dailyStreakDays, 0);
+  assert.strictEqual(prog0.todaySeconds, 0);
+  assert.strictEqual(prog0.achievementsUnlocked.length, 0);
+
+  // Camera-free mindfulness session unlocks Moon Lotus, Quiet Sanctuary Keeper, & builds todaySeconds/streak
+  const progMindful = evaluateGardenProgression([mkSession('m1', 90, 'mindfulness')]);
+  assert.strictEqual(progMindful.treeGrowthStage, 2);
+  assert.strictEqual(progMindful.mindfulnessSessionsCount, 1);
+  assert.strictEqual(progMindful.dailyStreakDays, 1);
+  assert.strictEqual(progMindful.todaySeconds, 90);
+  assert(progMindful.unlockedSeeds.includes('moon_lotus'));
+  assert(progMindful.achievementsUnlocked.includes('first_seed_planted'));
+  assert(progMindful.achievementsUnlocked.includes('mindfulness_sanctuary'));
+  assert(!progMindful.achievementsUnlocked.includes('live_camera_pioneer'), 'Mindfulness must not grant live pioneer badge');
+
+  // 2-day streak + 6 sessions totaling >= 600s unlocks all seeds, zones, and Stage 5
+  const manySessions = [
+    mkSession('s1', 120, 'live', 'sage_sapling', todayIso),
+    mkSession('s2', 120, 'mindfulness', 'sage_sapling', yesterdayIso),
+    mkSession('s3', 120, 'demo', 'sage_sapling', yesterdayIso),
+    mkSession('s4', 120, 'demo', 'sage_sapling', yesterdayIso),
+    mkSession('s5', 60, 'demo', 'sage_sapling', yesterdayIso),
+    mkSession('s6', 80, 'demo', 'sage_sapling', yesterdayIso),
+  ];
+  const progMax = evaluateGardenProgression(manySessions, 'cedar_ancient');
+  assert.strictEqual(progMax.treeGrowthStage, 5);
+  assert.strictEqual(progMax.dailyStreakDays, 2);
+  assert.strictEqual(progMax.unlockedSeeds.length, SEED_CATALOG.length);
+  assert.strictEqual(progMax.unlockedZones.length, ZONE_CATALOG.length);
+  assert.strictEqual(progMax.activeSeed, 'cedar_ancient');
+  assert(progMax.achievementsUnlocked.includes('live_camera_pioneer'));
+  assert(progMax.achievementsUnlocked.includes('botanical_collector'));
+  assert(progMax.achievementsUnlocked.includes('all_zones_explored'));
+  assert(TREE_STAGES.length === 5, 'Five tree growth stages defined');
+  pass('Participation progression, Mindfulness unlocks, and UTC daily streaks verified');
+
+  // =========================================================================
+  // CATEGORY B — Privacy, Consent Gate, Retention Pruning, Goals & Deletion
+  // =========================================================================
+  console.log('\n--- Category B: Privacy, Retention, Goals & Data Minimization ---');
+
+  memoryStorage.clear();
+  const defaultConsent = createDefaultConsentRecord('user_privacy_test');
+  assert.strictEqual(defaultConsent.cameraConsentGranted, false, 'Camera consent defaults to false');
+  assert.strictEqual(defaultConsent.aiReflectionOptIn, false, 'AI reflection opt-in defaults to false');
+  assert.strictEqual(defaultConsent.retentionDays, 30, 'Retention defaults to 30 days');
+  assert.strictEqual(defaultConsent.consentVersion, VITALGARDEN_CONSENT_VERSION);
+  assert(VITALGARDEN_PRIVACY_DISCLOSURES.length >= 6, 'All 6 disclosures must be present');
+
+  const granted = await VitalGardenPrivacyService.grantCameraConsent({
+    telemetryEnabled: false,
+    aiReflectionOptIn: false,
+    retentionDays: 7,
+  });
+  assert.strictEqual(granted.cameraConsentGranted, true);
+  assert.strictEqual(granted.telemetryEnabled, false);
+  assert.strictEqual(granted.aiReflectionOptIn, false);
+  assert.strictEqual(granted.retentionDays, 7);
+
+  const withdrawn = await VitalGardenPrivacyService.withdrawConsent();
+  assert.strictEqual(withdrawn.cameraConsentGranted, false);
+  assert.strictEqual(withdrawn.aiReflectionOptIn, false);
+  assert(typeof withdrawn.consentWithdrawnAt === 'string' && withdrawn.consentWithdrawnAt.length > 0);
+
+  // Personal goals persistence
+  const savedGoals = VitalGardenPrivacyService.saveUserGoals({
+    dailyMinutesGoal: 12,
+    weeklySessionsGoal: 5,
+    focusIntention: 'Midday pause between engineering sprints',
+  });
+  assert.strictEqual(savedGoals.dailyMinutesGoal, 12);
+  const reloadedGoals = VitalGardenPrivacyService.loadUserGoals();
+  assert.strictEqual(reloadedGoals.weeklySessionsGoal, 5);
+  assert.strictEqual(reloadedGoals.focusIntention, 'Midday pause between engineering sprints');
+  pass('Consent defaults, 7/30/90 retention setting, consent withdrawal, and goals verified');
+
+  // Verify VitalGardenSession gates camera behind consent and stops stream cleanly
+  const sessionUiSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenSession.tsx'),
+    'utf8'
+  );
+  assert(
+    sessionUiSrc.includes('if (!consent.cameraConsentGranted)') &&
+      sessionUiSrc.includes('CONSENT_REQUIRED'),
+    'VitalGardenSession must enforce consent gate before getUserMedia'
+  );
+  assert(
+    sessionUiSrc.includes('pauseSession') &&
+      sessionUiSrc.includes('resumeSession') &&
+      sessionUiSrc.includes('cleanupHardwareAndSdk'),
+    'VitalGardenSession must support Pause/Resume and teardown MediaStream on stop/unmount'
+  );
+
+  // Verify client bridge contains ZERO fake PPG heuristics outside buildDemoSimulationSignals
+  const clientServiceSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/services/vitalGardenService.ts'),
+    'utf8'
+  );
+  assert(
+    clientServiceSrc.indexOf('buildDemoSimulationSignals') < clientServiceSrc.indexOf('Math.sin'),
+    'Math waveforms allowed ONLY inside isolated buildDemoSimulationSignals'
+  );
+  const reflectionBlocked = await VitalGardenClientService.requestOptInReflection({
+    aiReflectionOptIn: false,
+    sessionMode: 'mindfulness',
+    durationSeconds: 60,
+    seedLabel: 'Silver Sage Sapling',
+    zoneLabel: 'Dewdrop Clearing',
+  });
+  assert.strictEqual(reflectionBlocked.ok, false);
+
+  const serverSvc = VitalGardenServerService.getInstance();
+  const serverReflectionBlocked = await serverSvc.generateOptInReflection({
+    aiReflectionOptIn: false,
+    sessionMode: 'live',
+    durationSeconds: 120,
+    seedLabel: 'Silver Sage Sapling',
+    zoneLabel: 'Dewdrop Clearing',
+    geminiClient: null,
+  });
+  assert.strictEqual(serverReflectionBlocked.ok, false);
+  assert.strictEqual(serverReflectionBlocked.status, 403);
+  pass('Consent gate, Pause/Resume/Stop teardown, and 403 AI opt-out guard verified');
+
+  // Verify minimal session archive, retention window pruning, and deletion
+  memoryStorage.clear();
+  await VitalGardenSessionService.saveSession({
+    startedAt: new Date(Date.now() - 45000).toISOString(),
+    endedAt: new Date().toISOString(),
+    durationSeconds: 45,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    consentTimestamp: new Date().toISOString(),
+    signalTypesAvailable: ['pulseRate'],
+    signalQualityStatus: 'verified',
+    sessionMode: 'live',
+    seedPlanted: 'sage_sapling',
+    zoneVisited: 'dewdrop_clearing',
+    weatherExperienced: 'morning_mist',
+    breathingGuideUsed: true,
+    breathCyclesCompleted: 4,
+  });
+  const savedMindful = await VitalGardenSessionService.saveSession({
+    startedAt: new Date(Date.now() - 60000).toISOString(),
+    endedAt: new Date().toISOString(),
+    durationSeconds: 60,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    consentTimestamp: new Date().toISOString(),
+    signalTypesAvailable: [],
+    signalQualityStatus: 'unavailable',
+    sessionMode: 'mindfulness',
+    seedPlanted: 'moon_lotus',
+    zoneVisited: 'whispering_stream',
+    weatherExperienced: 'gentle_rain',
+    breathingGuideUsed: true,
+    breathCyclesCompleted: 6,
+    mindfulnessProgramId: 'one_minute_pause',
+  });
+
+  // Inject an old session (> 30 days) and verify retentionDays=7 prunes ONLY the expired record
+  const currentUserId = savedMindful.record.userId;
+  const oldExpiredRecord = mkSession(
+    'vg_old_expired',
+    100,
+    'demo',
+    'sage_sapling',
+    new Date(Date.now() - 40 * 86_400_000).toISOString()
+  );
+  const existingLocal = JSON.parse(memoryStorage.get(`drt_vg_sessions_v1_${currentUserId}`) || '[]');
+  memoryStorage.set(
+    `drt_vg_sessions_v1_${currentUserId}`,
+    JSON.stringify([oldExpiredRecord, ...existingLocal])
+  );
+  const afterRetention = await VitalGardenSessionService.getSessions('all', 7);
+  assert.strictEqual(afterRetention.length, 2, 'Expired 40-day-old session must be pruned under 7-day policy');
+  assert(!afterRetention.some((s) => s.sessionId === 'vg_old_expired'));
+
+  const liveOnly = await VitalGardenSessionService.getSessions('live');
+  const mindfulOnly = await VitalGardenSessionService.getSessions('mindfulness');
+  assert.strictEqual(liveOnly.length, 1);
+  assert.strictEqual(mindfulOnly.length, 1);
+  assert.strictEqual(mindfulOnly[0].gardenProgress.mindfulnessProgramId, 'one_minute_pause');
+
+  await VitalGardenSessionService.deleteSession(savedMindful.record.sessionId);
+  assert.strictEqual((await VitalGardenSessionService.getSessions('all')).length, 1);
+  const deletedCount = await VitalGardenSessionService.deleteAllSessions();
+  assert.strictEqual(deletedCount, 1);
+  assert.strictEqual((await VitalGardenSessionService.getSessions('all')).length, 0);
+  pass('Retention window pruning, mindfulness/live isolation, and single/bulk deletion verified');
+
+  // =========================================================================
+  // CATEGORY C — Real @smartspectra/node-sdk & Granular Failure Diagnostics
+  // =========================================================================
+  console.log('\n--- Category C: @smartspectra/node-sdk v3.4.0 & Granular States ---');
+
+  const sdkMod = require('@smartspectra/node-sdk');
+  assert(sdkMod && typeof sdkMod.SmartSpectraSDK === 'function', '@smartspectra/node-sdk must load');
+  const runtimeCheck = checkRuntimeCompatibility();
+  assert.strictEqual(runtimeCheck.supported, true, 'Linux x64 / Node >= 20 must report supported');
+
+  const prevPresageKey = process.env.PRESAGE_API_KEY;
+  delete process.env.PRESAGE_API_KEY;
+  VitalGardenServerService.resetForTests();
+  const unauthSvc = VitalGardenServerService.getInstance();
+
+  const readinessNoKey = unauthSvc.getReadinessStatus();
+  assert.strictEqual(readinessNoKey.appVersion, VITALGARDEN_APP_VERSION);
+  assert.strictEqual(readinessNoKey.sdkInstalled, true);
+  assert.strictEqual(readinessNoKey.hasApiKey, false);
+  assert.strictEqual(readinessNoKey.credentialVarName, 'PRESAGE_API_KEY');
+  assert.strictEqual(readinessNoKey.authVerified, false);
+  assert.strictEqual(readinessNoKey.sdkReadyForLive, false);
+  assert.strictEqual(readinessNoKey.state, 'CREDENTIAL_NOT_CONFIGURED');
+
+  const startNoKey = await unauthSvc.startSession({ telemetryEnabled: false });
+  assert.strictEqual(startNoKey.ok, false);
+  assert.strictEqual(startNoKey.state, 'CREDENTIAL_NOT_CONFIGURED');
+
+  // Verify LIVE_READY without falsely claiming authVerified before real SDK metrics arrive
+  process.env.PRESAGE_API_KEY = 'vg_secret_key_must_never_leak_999';
+  VitalGardenServerService.resetForTests();
+  const keyConfiguredSvc = VitalGardenServerService.getInstance() as any;
+  const readinessWithKey = keyConfiguredSvc.getReadinessStatus();
+  assert.strictEqual(readinessWithKey.hasApiKey, true);
+  assert.strictEqual(readinessWithKey.sdkReadyForLive, true);
+  assert.strictEqual(readinessWithKey.state, 'LIVE_READY');
+  assert.strictEqual(readinessWithKey.authVerified, false, 'authVerified must remain false until active metrics arrive');
+
+  // Verify AUTHENTICATION_FAILED surfaces distinctly & scrubs secret key from error text
+  keyConfiguredSvc.lastSdkError = {
+    code: 2,
+    label: 'kAuthenticationFailed',
+    message: 'HTTP 401 unauthorized for key vg_secret_key_must_never_leak_999',
+    retryable: false,
+  };
+  const readinessAuthFailed = keyConfiguredSvc.getReadinessStatus();
+  assert.strictEqual(readinessAuthFailed.state, 'AUTHENTICATION_FAILED');
+  assert(!readinessAuthFailed.diagnosticMessage.includes('vg_secret_key_must_never_leak_999'), 'API key must be redacted from diagnostics');
+  pass('CREDENTIAL_NOT_CONFIGURED, LIVE_READY, AUTHENTICATION_FAILED, and key redaction verified');
+
+  // Protobuf decoding -> LIVE_RUNNING and SIGNAL_QUALITY_INSUFFICIENT
+  const decodedHealthy = decodeMetricsToVitalGardenSignals(
+    {
+      cardio: {
+        pulseRate: [{ value: 66.4, stable: true, confidence: 88.2, timestamp: 1200000 }],
+        hrv: [{ rmssd: 48.5, sdnn: 57.1, meanNn: 903.6, confidence: 76.0, stable: true, timestamp: 1200000 }],
+      },
+      breathing: {
+        rate: [{ value: 13.2, stable: true, confidence: 81.0, timestamp: 1200000 }],
+        amplitude: [{ value: 0.412, stable: true, timestamp: 1200000 }],
+        upperTrace: [{ value: 0.725, stable: true, timestamp: 1200000 }],
+      },
+      face: {
+        expression: [{ stable: true, timestamp: 1200000, scores: [{ type: 6, confidence: 91.5 }] }],
+      },
+    },
+    {
+      processingStatus: 3,
+      validation: { code: 0, label: 'OK', hint: 'Ready', timestampUs: 1200000 },
+      sdkError: null,
+      isAcquiring: true,
+    }
+  );
+  assert.strictEqual(decodedHealthy.state, 'LIVE_RUNNING');
+  assert.strictEqual(decodedHealthy.signalQualityStatus, 'verified');
+  assert.strictEqual(decodedHealthy.pulseRate.value, 66.4);
+  assert.strictEqual(decodedHealthy.pulseRate.timestampUs, 1200000);
+  assert.strictEqual(decodedHealthy.breathingAmplitude.confidence, null);
+
+  const decodedLowQuality = decodeMetricsToVitalGardenSignals(
+    {
+      cardio: {
+        pulseRate: [{ value: 74, stable: false, confidence: 18.0, timestamp: 2200000 }],
+      },
+    },
+    {
+      processingStatus: 3,
+      validation: { code: 5, label: 'Too Dark', hint: 'Increase ambient light.', timestampUs: 2200000 },
+      sdkError: null,
+      isAcquiring: true,
+    }
+  );
+  assert.strictEqual(decodedLowQuality.state, 'SIGNAL_QUALITY_INSUFFICIENT');
+  assert.strictEqual(decodedLowQuality.pulseRate.status, 'low_quality');
+
+  const decodedEmpty = decodeMetricsToVitalGardenSignals(null, {
+    processingStatus: 2,
+    validation: null,
+    sdkError: null,
+    isAcquiring: false,
+  });
+  assert.strictEqual(decodedEmpty.state, 'SIGNAL_UNAVAILABLE');
+  assert.strictEqual(decodedEmpty.pulseRate.value, null);
+  pass('LIVE_RUNNING, SIGNAL_QUALITY_INSUFFICIENT, and SIGNAL_UNAVAILABLE mapping verified');
+
+  // Monotonic timestamp, dimension bounds (<= 1280x960), and stopAsync/destroy cleanup
+  VitalGardenServerService.resetForTests();
+  const mockSvc = VitalGardenServerService.getInstance() as any;
+  let stopCalled = false;
+  let destroyCalled = false;
+  mockSvc.sdk = {
+    sendFrame: () => true,
+    stopAsync: async () => {
+      stopCalled = true;
+    },
+    destroy: async () => {
+      destroyCalled = true;
+    },
+  };
+  mockSvc.activeSessionId = 'vg_live_test_1';
+  mockSvc.isStartingOrRunning = true;
+
+  const validFrame = Buffer.alloc(320 * 240 * 3, 120);
+  const frameOk = await mockSvc.processFrame({
+    sessionId: 'vg_live_test_1',
+    frameBuffer: validFrame,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 1_000_000,
+  });
+  assert.strictEqual(frameOk.accepted, true);
+
+  const frameNonMono = await mockSvc.processFrame({
+    sessionId: 'vg_live_test_1',
+    frameBuffer: validFrame,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 999_000,
+  });
+  assert.strictEqual(frameNonMono.accepted, false);
+  assert.strictEqual(frameNonMono.signals.sdkError?.label, 'kNonMonotonicTimestamp');
+
+  const frameOversized = await mockSvc.processFrame({
+    sessionId: 'vg_live_test_1',
+    frameBuffer: validFrame,
+    width: 1920,
+    height: 1080,
+    stride: 1920 * 3,
+    timestampUs: 1_100_000,
+  });
+  assert.strictEqual(frameOversized.accepted, false);
+  assert.strictEqual(frameOversized.signals.sdkError?.label, 'kFrameConversionFailed');
+
+  const stopRes = await mockSvc.stopSession('vg_live_test_1');
+  assert.strictEqual(stopRes.stopped, true);
+  assert.strictEqual(stopRes.state, 'SESSION_STOPPED');
+  assert.strictEqual(stopCalled, true);
+  assert.strictEqual(destroyCalled, true);
+
+  if (prevPresageKey !== undefined) {
+    process.env.PRESAGE_API_KEY = prevPresageKey;
+  } else {
+    delete process.env.PRESAGE_API_KEY;
+  }
+  VitalGardenServerService.resetForTests();
+  pass('Monotonic timestamp, frame size bounds, and stopAsync/destroy cleanup verified');
+
+  // =========================================================================
+  // CATEGORY D — Mode Separation, Rate Limiting & Help UX Verification
+  // =========================================================================
+  console.log('\n--- Category D: Mode Separation, Rate Limiting & Help UX ---');
+
+  const demoSignals = buildDemoSimulationSignals(14);
+  assert.strictEqual(demoSignals.state, 'DEMO_MODE');
+  assert.strictEqual(demoSignals.mode, 'demo');
+  assert.strictEqual(demoSignals.signalQualityStatus, 'demo_simulated');
+  assert.strictEqual(demoSignals.pulseRate.origin, 'demo_simulated');
+
+  const unavailSignals = createUnavailableLiveSignals('CREDENTIAL_NOT_CONFIGURED');
+  assert.strictEqual(unavailSignals.state, 'CREDENTIAL_NOT_CONFIGURED');
+  assert.strictEqual(unavailSignals.pulseRate.value, null);
+  assert.strictEqual(unavailSignals.pulseRate.origin, 'unavailable');
+
+  const initialSignals = createInitialSignals('CONSENT_REQUIRED', 'live');
+  assert.strictEqual(initialSignals.state, 'CONSENT_REQUIRED');
+
+  const sceneSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenScene.tsx'),
+    'utf8'
+  );
+  const serverImplSrc = fs.readFileSync(path.join(process.cwd(), 'server.impl.ts'), 'utf8');
+  const helpSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenHelp.tsx'),
+    'utf8'
+  );
+
+  assert(
+    sceneSrc.includes('DEMO MODE — SIMULATED DATA — NOT LIVE PRESAGE MEASUREMENTS'),
+    'VitalGardenScene must render permanent Demo Mode disclaimer banner'
+  );
+  assert(
+    sceneSrc.includes('CAMERA-FREE MINDFULNESS STUDIO'),
+    'VitalGardenScene must label Camera-Free Mindfulness Studio'
+  );
+  assert(sceneSrc.includes('Stop Session'), 'VitalGardenScene must keep Stop Session accessible');
+  assert(serverImplSrc.includes("checkRateLimit(`vg-frame:"), 'VitalGarden routes must enforce rate limiting');
+  assert(helpSrc.includes('Known Limitations'), 'VitalGardenHelp must document known limitations');
+  pass('Demo/Mindfulness banners, route rate limiting, and Help/Limitations UI verified');
+
+  console.log(`\n🎉 ALL VITALGARDEN TESTS PASSED (${passedChecks} test groups verified)! 🎉\n`);
+}
+
+runVitalGardenTests().catch((err) => {
+  console.error('❌ VitalGarden Test Suite Failed:', err);
+  process.exit(1);
+});

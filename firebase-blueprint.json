@@ -475,7 +475,40 @@
         "createdAt": { "type": "string", "description": "ISO creation timestamp" },
         "updatedAt": { "type": "string", "description": "ISO last modification timestamp" }
       }
+    },
+    "VitalGardenSession": {
+      "collection": "vitalgarden_sessions",
+      "fields": {
+        "sessionId": { "type": "string", "description": "Unique VitalGarden session ID" },
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp" },
+        "startedAt": { "type": "string", "description": "ISO session start timestamp" },
+        "endedAt": { "type": "string", "description": "ISO session stop timestamp" },
+        "durationSeconds": { "type": "number", "description": "Session duration in seconds" },
+        "consentVersion": { "type": "string", "description": "Explicit consent policy version" },
+        "consentTimestamp": { "type": "string", "description": "ISO timestamp when camera consent was active" },
+        "signalTypesAvailable": { "type": "array", "description": "List of available signal categories (no raw frames or raw time series)" },
+        "signalQualityStatus": { "type": "string", "description": "verified | low_quality | acquiring | unavailable | demo_simulated" },
+        "sessionMode": { "type": "string", "description": "live | demo | mindfulness" },
+        "gardenProgress": { "type": "object", "description": "Botanical participation unlocks (seeds, stage, zones, flowers)" },
+        "deletionStatus": { "type": "string", "description": "active | deleted" }
+      }
+    },
+    "VitalGardenConsent": {
+      "collection": "vitalgarden_consents",
+      "fields": {
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "consentVersion": { "type": "string", "description": "Explicit VitalGarden consent version" },
+        "cameraConsentGranted": { "type": "boolean", "description": "Explicit camera activation consent" },
+        "telemetryEnabled": { "type": "boolean", "description": "SmartSpectra aggregate SDK telemetry preference" },
+        "aiReflectionOptIn": { "type": "boolean", "description": "Opt-in AI reflection preference (false by default)" },
+        "retentionDays": { "type": "number", "description": "Automatic history retention window: 0 | 7 | 30 | 90 days" },
+        "consentGrantedAt": { "type": "string", "description": "ISO timestamp of consent grant or null" },
+        "consentWithdrawnAt": { "type": "string", "description": "ISO timestamp of consent withdrawal or null" },
+        "updatedAt": { "type": "string", "description": "ISO last modification timestamp" }
+      }
     }
   }
 }
+
 
