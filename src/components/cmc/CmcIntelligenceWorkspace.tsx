@@ -36,6 +36,17 @@ import {
   CmcAiAnalystSection,
   CmcEvidenceSection,
 } from './CmcAnalystAndEvidenceViews';
+import { getFirebaseIdToken } from '../../services/firebase';
+
+async function buildOptionalAuthHeaders(
+  extra?: Record<string, string>
+): Promise<Record<string, string>> {
+  const token = await getFirebaseIdToken();
+  return {
+    ...(extra || {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 type CmcSubSection =
   | 'overview'
@@ -103,9 +114,10 @@ export const CmcIntelligenceWorkspace: React.FC = () => {
 
   const loadEvidenceAndStatus = useCallback(async () => {
     try {
+      const headers = await buildOptionalAuthHeaders();
       const [statusRes, evRes] = await Promise.all([
-        fetch('/api/cmc/status'),
-        fetch('/api/cmc/evidence'),
+        fetch('/api/cmc/status', { headers }),
+        fetch('/api/cmc/evidence', { headers }),
       ]);
       if (statusRes.ok) {
         setStatus(await statusRes.json());
@@ -122,13 +134,19 @@ export const CmcIntelligenceWorkspace: React.FC = () => {
 
   const loadAlerts = useCallback(async () => {
     try {
-      const res = await fetch('/api/cmc/alerts');
+      const headers = await buildOptionalAuthHeaders();
+      const res = await fetch('/api/cmc/alerts', { headers });
       if (res.ok) {
         const data = await res.json();
         setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
+      } else {
+        const err = await res.json().catch(() => null);
+        if (err?.error && res.status !== 401) {
+          setAlertError(err.error);
+        }
       }
     } catch {
-      // ignore
+      // ignore transient error on background hydrate
     }
   }, []);
 
@@ -237,9 +255,10 @@ export const CmcIntelligenceWorkspace: React.FC = () => {
     setIsQueryingAgent(true);
     setAgentError(null);
     try {
+      const headers = await buildOptionalAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/cmc/agent/query', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           query: queryText,
           convert: currency,
@@ -290,12 +309,20 @@ export const CmcIntelligenceWorkspace: React.FC = () => {
     note?: string;
   }) => {
     setAlertError(null);
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `cmc-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const headers = await buildOptionalAuthHeaders({
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    });
     const res = await fetch('/api/cmc/alerts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      headers,
+      body: JSON.stringify({ ...payload, idempotencyKey }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
     if (!res.ok) {
       setAlertError(data?.error || 'Failed to save alert.');
       return;
@@ -304,16 +331,33 @@ export const CmcIntelligenceWorkspace: React.FC = () => {
   };
 
   const handleToggleAlert = async (id: string, enabled: boolean) => {
-    await fetch(`/api/cmc/alerts/${encodeURIComponent(id)}`, {
+    setAlertError(null);
+    const headers = await buildOptionalAuthHeaders({ 'Content-Type': 'application/json' });
+    const res = await fetch(`/api/cmc/alerts/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ enabled }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setAlertError(data?.error || 'Failed to update alert state.');
+      return;
+    }
     await loadAlerts();
   };
 
   const handleDeleteAlert = async (id: string) => {
-    await fetch(`/api/cmc/alerts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    setAlertError(null);
+    const headers = await buildOptionalAuthHeaders();
+    const res = await fetch(`/api/cmc/alerts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers,
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setAlertError(data?.error || 'Failed to delete alert.');
+      return;
+    }
     await loadAlerts();
   };
 
@@ -321,9 +365,10 @@ export const CmcIntelligenceWorkspace: React.FC = () => {
     setIsEvaluatingAlerts(true);
     setAlertError(null);
     try {
+      const headers = await buildOptionalAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/cmc/alerts/evaluate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ currency }),
       });
       const data = await res.json();

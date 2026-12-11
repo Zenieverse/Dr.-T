@@ -192,13 +192,14 @@ check('Production refuses CLOUD_RUN_MAX_INSTANCES=4 AND fails closed when CLOUD_
       }),
     ProductionConfigurationError
   );
-  // Verified Cloud Run Admin API maxInstanceCount=1 passes
+  // Verified Cloud Run Admin API maxInstanceCount=1 + CMC_ALERT_STORE_MODE=firestore passes
   const verified = validateStartupConfiguration(
     {
       DRT_RUNTIME_ENV: 'production',
       GOOGLE_CLOUD_PROJECT: 'drt-prod-project',
       FIRESTORE_DATABASE_ID: 'drt-prod-clinical-db',
       POPULATION_GUEST_TOKEN_SECRET: SECRET_SENTINEL,
+      CMC_ALERT_STORE_MODE: 'firestore',
     },
     {
       verifiedInfrastructureMaxInstances: 1,
@@ -206,6 +207,25 @@ check('Production refuses CLOUD_RUN_MAX_INSTANCES=4 AND fails closed when CLOUD_
     }
   );
   assert.strictEqual(verified.multiInstanceSafety.status, 'verified_single_instance');
+  assert.strictEqual(verified.cmcAlertStoreMode, 'firestore');
+
+  // Missing or non-firestore CMC_ALERT_STORE_MODE in production fails closed even when Cloud Run scaling passes
+  assert.throws(
+    () =>
+      validateStartupConfiguration(
+        {
+          DRT_RUNTIME_ENV: 'production',
+          GOOGLE_CLOUD_PROJECT: 'drt-prod-project',
+          FIRESTORE_DATABASE_ID: 'drt-prod-clinical-db',
+          POPULATION_GUEST_TOKEN_SECRET: SECRET_SENTINEL,
+        },
+        {
+          verifiedInfrastructureMaxInstances: 1,
+          verificationSource: 'cloud_run_admin_api',
+        }
+      ),
+    ProductionConfigurationError
+  );
 });
 
 check('public_judging enforces DRT_SYNTHETIC_ONLY=true, dedicated non-dev DB, and verified single instance', () => {
@@ -217,6 +237,7 @@ check('public_judging enforces DRT_SYNTHETIC_ONLY=true, dedicated non-dev DB, an
           GOOGLE_CLOUD_PROJECT: 'drt-judging-project',
           FIRESTORE_DATABASE_ID: 'drt-judging-db',
           POPULATION_GUEST_TOKEN_SECRET: SECRET_SENTINEL,
+          CMC_ALERT_STORE_MODE: 'firestore',
           DRT_SYNTHETIC_ONLY: 'false',
         },
         {
@@ -232,6 +253,7 @@ check('public_judging enforces DRT_SYNTHETIC_ONLY=true, dedicated non-dev DB, an
       GOOGLE_CLOUD_PROJECT: 'drt-judging-project',
       FIRESTORE_DATABASE_ID: 'drt-judging-synthetic-2026',
       POPULATION_GUEST_TOKEN_SECRET: SECRET_SENTINEL,
+      CMC_ALERT_STORE_MODE: 'firestore',
       DRT_SYNTHETIC_ONLY: 'true',
     },
     {
@@ -252,6 +274,7 @@ check('Valid isolated production config passes without exposing secret values', 
     FIRESTORE_DATABASE_ID: 'drt-prod-clinical-db',
     POPULATION_GUEST_TOKEN_SECRET: SECRET_SENTINEL,
     GEMINI_API_KEY: 'GEMINI_SECRET_SENTINEL_123456',
+    CMC_ALERT_STORE_MODE: 'firestore',
     CLOUD_RUN_MAX_INSTANCES: '1',
   } as NodeJS.ProcessEnv;
 
@@ -260,8 +283,10 @@ check('Valid isolated production config passes without exposing secret values', 
   assert.strictEqual(diag.environment, 'production');
   assert.strictEqual(diag.projectId, 'drt-prod-project');
   assert.strictEqual(diag.databaseId, 'drt-prod-clinical-db');
+  assert.strictEqual(diag.cmcAlertStoreMode, 'firestore');
   assert.strictEqual(diag.varsPresent.POPULATION_GUEST_TOKEN_SECRET, true);
   assert.strictEqual(diag.varsPresent.GEMINI_API_KEY, true);
+  assert.strictEqual(diag.varsPresent.CMC_ALERT_STORE_MODE, true);
   assert.strictEqual(diag.multiInstanceSafety.rateLimiterScope, 'process_local_best_effort');
   assert.strictEqual(serialized.includes(SECRET_SENTINEL), false);
   assert.strictEqual(serialized.includes('GEMINI_SECRET_SENTINEL_123456'), false);

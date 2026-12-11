@@ -454,6 +454,27 @@
         "correlationId": { "type": "string", "description": "Trace correlation identifier" },
         "timestamp": { "type": "string", "description": "ISO timestamp" }
       }
+    },
+    "CmcMarketAlert": {
+      "collection": "cmc_market_alerts",
+      "fields": {
+        "id": { "type": "string", "description": "Unique CMC alert document ID" },
+        "ownerUid": { "type": "string", "description": "Firebase UID or workspace owner identifier" },
+        "idempotencyKey": { "type": "string", "description": "Optional client idempotency key" },
+        "symbol": { "type": "string", "description": "Cryptocurrency ticker symbol" },
+        "condition": { "type": "string", "description": "price_above | price_below | pct_24h_above | pct_24h_below | volatility_24h_abs" },
+        "threshold": { "type": "number", "description": "Numeric trigger threshold" },
+        "currency": { "type": "string", "description": "USD | EUR | GBP | JPY | BTC | ETH" },
+        "note": { "type": "string", "description": "Optional user note (max 140 chars)" },
+        "enabled": { "type": "boolean", "description": "Whether alert rule is active" },
+        "evaluationCount": { "type": "number", "description": "Number of live quote evaluations executed" },
+        "lastEvaluationSummary": { "type": "string", "description": "Summary from most recent evaluation" },
+        "lastEvaluatedAt": { "type": "string", "description": "ISO timestamp of most recent evaluation" },
+        "lastMeasuredValue": { "type": "number", "description": "Last measured live spot value or 24h delta" },
+        "lastTriggeredAt": { "type": "string", "description": "ISO timestamp when alert last triggered" },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO last modification timestamp" }
+      }
     }
   }
 }

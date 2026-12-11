@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavTab, LanguageCode, PlatformNotification } from '../../types';
 import { DR_T_AVATAR } from '../../assets/drTAvatar';
 import { 
@@ -44,7 +44,9 @@ import {
   Layers,
   Glasses,
   Sunrise,
-  TrendingUp
+  TrendingUp,
+  Menu,
+  X
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -88,7 +90,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   openGuestAccess,
   authDisplayLabel,
 }) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const unreadCount = notifications.filter(n => !n.read).length;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setLangMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode; badge?: string }> = [
     { 
@@ -146,44 +161,51 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+    <header className="sticky top-0 z-40 w-full max-w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
       {/* Top Banner & Quick Controls */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-w-0">
+        <div className="flex items-center justify-between h-16 gap-2 sm:gap-3 min-w-0">
           
           {/* Logo & Identity */}
-          <div 
-            onClick={() => setActiveTab('drt')}
-            className="flex items-center space-x-3 cursor-pointer group select-none"
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('drt');
+              setMobileMenuOpen(false);
+            }}
+            aria-label="Dr. T Home"
+            className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer group select-none min-w-0 shrink text-left rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
           >
-            <div className="relative flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-tr from-rose-500 via-purple-500 to-teal-400 p-0.5 shadow-md shadow-rose-500/15 group-hover:scale-105 transition transform">
+            <div className="relative flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-rose-500 via-purple-500 to-teal-400 p-0.5 shadow-md shadow-rose-500/15 group-hover:scale-105 transition transform shrink-0">
               <div className="w-full h-full bg-gradient-to-br from-white via-rose-50/50 to-teal-50/50 rounded-[14px] flex items-center justify-center shadow-inner">
-                <Infinity className="w-6 h-6 text-rose-500 group-hover:text-teal-600 transition-colors" />
+                <Infinity className="w-5 h-5 sm:w-6 sm:h-6 text-rose-500 group-hover:text-teal-600 transition-colors" />
               </div>
               <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-gradient-to-tr from-rose-500 to-pink-500 border-2 border-white flex items-center justify-center shadow-xs">
                 <Heart className="w-2 h-2 text-white fill-white" />
               </div>
             </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-lg font-black bg-gradient-to-r from-rose-600 via-pink-600 to-teal-600 bg-clip-text text-transparent tracking-tight font-display">
+            <div className="min-w-0">
+              <div className="flex items-center space-x-2 min-w-0">
+                <span className="text-base sm:text-lg font-black bg-gradient-to-r from-rose-600 via-pink-600 to-teal-600 bg-clip-text text-transparent tracking-tight font-display whitespace-nowrap">
                   Dr. T
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-rose-50 to-teal-50 text-rose-800 border border-rose-200/80 shadow-2xs">
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-rose-50 to-teal-50 text-rose-800 border border-rose-200/80 shadow-2xs whitespace-nowrap">
                   <Heart className="w-2.5 h-2.5 text-rose-500 fill-rose-500 shrink-0" />
                   <span>Polymath with Heart</span>
                 </span>
               </div>
             </div>
-          </div>
+          </button>
 
           {/* Center Quick Action Controls */}
-          <div className="flex items-center space-x-2">
-            {/* Command Palette trigger */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Command Palette trigger (Desktop full bar, compact icon below xl) */}
             <button
+              type="button"
               onClick={openCommandPalette}
-              className="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs border border-slate-200 transition"
+              className="hidden xl:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs border border-slate-200 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
               title="Global Search & Commands (⌘K)"
+              aria-label="Global Search and Commands"
             >
               <Command className="w-3.5 h-3.5 text-slate-400" />
               <span>Search or ask...</span>
@@ -191,61 +213,93 @@ export const Navbar: React.FC<NavbarProps> = ({
                 ⌘K
               </kbd>
             </button>
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              className="flex xl:hidden items-center justify-center p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
+              title="Global Search & Commands (⌘K)"
+              aria-label="Search or ask commands"
+            >
+              <Command className="w-4 h-4 text-slate-500" />
+            </button>
 
-            {/* Birthday Celebration Window Trigger */}
+            {/* Birthday Celebration Window Trigger (Desktop bar; inside responsive menu below xl) */}
             {openBirthdayModal && (
               <button
+                type="button"
                 onClick={openBirthdayModal}
-                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 hover:from-amber-500 hover:to-pink-600 text-slate-950 text-xs font-black shadow-sm shadow-amber-500/20 transition transform hover:scale-105"
+                className="hidden xl:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 hover:from-amber-500 hover:to-pink-600 text-slate-950 text-xs font-black shadow-sm shadow-amber-500/20 transition transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500"
                 title="Open Birthday Dedication & Poem"
               >
                 <Cake className="w-3.5 h-3.5 text-slate-950" />
-                <span className="hidden sm:inline">🎂 Birthday</span>
+                <span>🎂 Birthday</span>
               </button>
             )}
 
             {/* Voice Mode Quick Launch */}
             <button
+              type="button"
               onClick={openVoiceMode}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-xs font-bold shadow-sm shadow-rose-500/20 transition animate-pulse"
+              className="flex items-center space-x-1.5 p-2 xl:px-3 xl:py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white text-xs font-bold shadow-sm shadow-rose-500/20 transition animate-pulse focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500"
               title="Launch Live Voice Conversation"
+              aria-label="Launch Live Voice Conversation"
             >
               <Mic className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Live Voice</span>
+              <span className="hidden xl:inline">Live Voice</span>
             </button>
 
-            {/* Watch Featured Video Launcher */}
+            {/* Watch Featured Video Launcher (Desktop bar; inside responsive menu below xl) */}
             <button
+              type="button"
               onClick={openFeaturedVideo || (() => window.dispatchEvent(new CustomEvent('drt-open-featured-video')))}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 hover:from-red-500 hover:to-pink-500 text-white text-xs font-bold shadow-sm shadow-red-500/20 transition transform hover:scale-105 active:scale-95 focus:outline-hidden focus:ring-2 focus:ring-red-500"
+              className="hidden xl:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 hover:from-red-500 hover:to-pink-500 text-white text-xs font-bold shadow-sm shadow-red-500/20 transition transform hover:scale-105 active:scale-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
               title="Watch Featured Video"
               aria-label="Watch Featured Video"
             >
               <Play className="w-3.5 h-3.5 fill-white text-white" />
-              <span className="hidden sm:inline">Featured Video</span>
+              <span>Featured Video</span>
             </button>
 
-            {/* Demo Journey Walkthrough */}
+            {/* Demo Journey Walkthrough (Desktop bar; inside responsive menu below xl) */}
             <button
+              type="button"
               onClick={openDemoJourney}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold transition"
+              className="hidden xl:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
             >
               <Compass className="w-3.5 h-3.5 text-teal-600" />
-              <span className="hidden sm:inline">Guided Tour</span>
+              <span>Guided Tour</span>
             </button>
 
-            {/* Language Selector */}
-            <div className="relative group">
-              <button className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium border border-slate-200 transition">
+            {/* Language Selector (Desktop dropdown; compact selection inside responsive menu below xl) */}
+            <div className="relative group hidden md:block">
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen((v) => !v)}
+                aria-expanded={langMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`Select language (current: ${currentLanguage})`}
+                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium border border-slate-200 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
                 <Globe className="w-3.5 h-3.5 text-slate-500" />
                 <span className="uppercase text-[11px] font-bold">{currentLanguage}</span>
               </button>
-              <div className="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 hidden group-hover:block z-50 animate-in fade-in zoom-in-95">
+              <div
+                role="menu"
+                className={`absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-50 ${
+                  langMenuOpen ? 'block' : 'hidden group-hover:block'
+                }`}
+              >
                 {LANGUAGES.map((lang) => (
                   <button
                     key={lang.code}
-                    onClick={() => setCurrentLanguage(lang.code)}
-                    className={`w-full text-left px-3 py-1.5 text-xs flex items-center space-x-2 hover:bg-slate-50 transition ${
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={currentLanguage === lang.code}
+                    onClick={() => {
+                      setCurrentLanguage(lang.code);
+                      setLangMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-1.5 text-xs flex items-center space-x-2 hover:bg-slate-50 transition focus-visible:outline-hidden focus-visible:bg-slate-100 ${
                       currentLanguage === lang.code ? 'font-bold text-teal-700 bg-teal-50' : 'text-slate-700'
                     }`}
                   >
@@ -261,15 +315,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={openGuestAccess}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                className={`flex items-center space-x-1.5 p-2 xl:px-2.5 xl:py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600 ${
                   authDisplayLabel
                     ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
                 }`}
                 title={authDisplayLabel ? `Signed in as ${authDisplayLabel}` : 'Continue as Guest or Sign In'}
+                aria-label={authDisplayLabel ? `Account: ${authDisplayLabel}` : 'Guest Mode or Sign In'}
               >
                 <UserCheck className={`w-3.5 h-3.5 ${authDisplayLabel ? 'text-emerald-600' : 'text-teal-600'}`} />
-                <span className="hidden lg:inline max-w-[110px] truncate">
+                <span className="hidden xl:inline max-w-[110px] truncate">
                   {authDisplayLabel || 'Guest Mode'}
                 </span>
               </button>
@@ -277,9 +332,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Notification Center Trigger */}
             <button
+              type="button"
               onClick={openNotifications}
-              className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
+              className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
               title="Notifications"
+              aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
@@ -289,12 +346,126 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
+            {/* Accessible Responsive Quick Actions Menu Toggle (Tablet & Mobile < xl) */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="drt-header-actions-menu"
+              aria-label={mobileMenuOpen ? 'Close quick actions menu' : 'Open quick actions menu'}
+              className="flex xl:hidden items-center justify-center p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+
           </div>
 
         </div>
 
+        {/* Accessible Responsive Quick Actions Panel (Tablet & Mobile < xl) */}
+        {mobileMenuOpen && (
+          <div
+            id="drt-header-actions-menu"
+            role="region"
+            aria-label="Header quick actions"
+            className="xl:hidden border-t border-slate-100 py-3 space-y-3 bg-white"
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openCommandPalette();
+                }}
+                className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <Command className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <span className="truncate">Search &amp; Ask</span>
+              </button>
+
+              {openBirthdayModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openBirthdayModal();
+                  }}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 text-slate-950 text-xs font-black shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500"
+                >
+                  <Cake className="w-3.5 h-3.5 shrink-0" />
+                  <span>Birthday</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  (openFeaturedVideo || (() => window.dispatchEvent(new CustomEvent('drt-open-featured-video'))))();
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-red-600 to-pink-600 text-white text-xs font-bold shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+              >
+                <Play className="w-3.5 h-3.5 fill-white shrink-0" />
+                <span>Featured Video</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openDemoJourney();
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <Compass className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                <span>Guided Tour</span>
+              </button>
+
+              {openGuestAccess && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openGuestAccess();
+                  }}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                  <span className="truncate">{authDisplayLabel || 'Guest Mode'}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+              <span className="text-[11px] font-semibold text-slate-500 mr-1 flex items-center gap-1">
+                <Globe className="w-3.5 h-3.5" /> Language:
+              </span>
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() => {
+                    setCurrentLanguage(lang.code);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                    currentLanguage === lang.code
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {lang.flag} {lang.code.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Primary Tab Navigation Ribbon */}
-        <nav className="flex space-x-1.5 overflow-x-auto scrollbar-none py-1.5 border-t border-slate-100">
+        <nav
+          aria-label="Dr. T Primary Navigation"
+          className="flex w-full max-w-full min-w-0 space-x-1.5 overflow-x-auto scrollbar-none py-1.5 border-t border-slate-100"
+        >
           {navItems.map((item) => {
             const isActive = 
               activeTab === item.id || 
@@ -361,8 +532,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             return (
               <button
                 key={item.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
                   isActive
                     ? getActiveStyle(item.id)
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/90 border border-transparent hover:border-slate-200/60'

@@ -390,6 +390,7 @@ async function run() {
         GOOGLE_CLOUD_PROJECT: 'drt-prod-project',
         FIRESTORE_DATABASE_ID: 'drt-prod-clinical-db',
         POPULATION_GUEST_TOKEN_SECRET: SECRET_SENTINEL,
+        CMC_ALERT_STORE_MODE: 'firestore',
         K_SERVICE: 'drt-prod-svc',
         DRT_CLOUD_REGION: 'asia-southeast1',
         GOOGLE_OAUTH_ACCESS_TOKEN: 'mock-token',

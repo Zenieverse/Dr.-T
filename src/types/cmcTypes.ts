@@ -207,6 +207,8 @@ export type CmcAlertCondition =
 
 export interface CmcPriceAlertRule {
   id: string;
+  ownerUid?: string;
+  idempotencyKey?: string;
   symbol: string;
   condition: CmcAlertCondition;
   threshold: number;
@@ -218,6 +220,21 @@ export interface CmcPriceAlertRule {
   lastEvaluatedAt?: string;
   lastMeasuredValue?: number;
   lastTriggeredAt?: string;
+  evaluationCount?: number;
+  lastEvaluationSummary?: string;
+}
+
+export type CmcAlertStoreMode = 'firestore' | 'memory' | 'file';
+
+export interface CmcAlertPersistenceInfo {
+  mode: CmcAlertStoreMode;
+  backend: 'firestore' | 'memory_dev_only' | 'file_dev_only';
+  durableAcrossRestarts: boolean;
+  multiInstanceSafe: boolean;
+  collection: 'cmc_market_alerts' | null;
+  databaseConfigured?: boolean;
+  configuredExplicitly?: boolean;
+  environment?: 'development' | 'staging' | 'production' | 'public_judging';
 }
 
 export interface CmcAlertEvaluationResult {
@@ -260,6 +277,7 @@ export interface CmcStatusResponse {
     recentRequestsLastMinute: number;
     maxRequestsPerMinute: number;
   };
+  alertPersistence?: CmcAlertPersistenceInfo;
   mcpEndpoint: string;
   mcpToolCount: number;
   checkedAt: string;

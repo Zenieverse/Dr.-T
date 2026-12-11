@@ -29,6 +29,7 @@
 | Silent Fallback to `firebase-applet-config.json` | Allowed | **BLOCKED (Fail-Closed)** | **BLOCKED (Fail-Closed)** | **BLOCKED (Fail-Closed)** |
 | `POPULATION_GUEST_TOKEN_SECRET` | Optional (ephemeral dev CSPRNG) | **MANDATORY (>=32 chars, Secret Manager)** | **MANDATORY (>=32 chars, Secret Manager)** | **MANDATORY (>=32 chars, Secret Manager)** |
 | `DRT_SYNTHETIC_ONLY` | `true` | `true` | `false` | **MANDATORY `true`** |
+| `CMC_ALERT_STORE_MODE` | `firestore` *(or `memory` / `file` in dev)* | **MANDATORY `firestore`** | **MANDATORY `firestore`** *(rejects `memory`, `file`, missing, or invalid)* | **MANDATORY `firestore`** |
 | Empty DB Auto-Seed | `true` (20 demo cohorts) | **`false` (Clean empty unless `DRT_SEED_DEMO_ON_EMPTY=true`)** | **`false` (Clean zero-cohort clinical start)** | **`false` unless explicitly seeded (`DRT_SEED_DEMO_ON_EMPTY=true`) or admin reset token** |
 | `VITE_RUNTIME_ENV` Build Guard | `npm run build:dev` (`VITE_RUNTIME_ENV=development`) | **Mandatory `staging`** + all `VITE_FIREBASE_*` | **Mandatory `production`** + all `VITE_FIREBASE_*` | **Mandatory `public_judging`** + `VITE_SYNTHETIC_ONLY=true` + all `VITE_FIREBASE_*` |
 | Cloud Run Scaling Enforcement | Local sandbox | **Cloud Run Admin API verified `maxInstanceCount=1`** | **Cloud Run Admin API verified `maxInstanceCount=1`** | **Cloud Run Admin API verified `maxInstanceCount=1`** |
@@ -112,6 +113,7 @@ To allow public competition evaluators to test `#population-health` cleanly **wi
 - **Mandatory Env Settings:**
   - `DRT_RUNTIME_ENV=public_judging`
   - `DRT_SYNTHETIC_ONLY=true`
+  - `CMC_ALERT_STORE_MODE=firestore`
   - `GOOGLE_CLOUD_PROJECT=<JUDGING_PROJECT_ID>`
   - `FIRESTORE_DATABASE_ID=drt-judging-synthetic-2026` *(Dedicated DB; never dev or prod)*
   - `POPULATION_GUEST_TOKEN_SECRET` & `DRT_JUDGING_RESET_TOKEN` (`>=24` chars) mounted via Secret Manager

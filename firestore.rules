@@ -668,6 +668,59 @@ service cloud.firestore {
         && request.resource.data.outcome in ['allowed', 'blocked', 'error'];
       allow update, delete: if false; // Immutable CareBridge compliance audit trail
     }
+
+    // ----------------------------------------------------
+    // DR. T — CMC MARKET INTELLIGENCE SMART ALERTS
+    // Strictly owner-isolated per-user price & volatility rules
+    // ----------------------------------------------------
+    function isValidCmcAlertId(alertId) {
+      return alertId is string && alertId.size() >= 1 && alertId.size() <= 128 && alertId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCmcAlertDoc(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'symbol', 'condition', 'threshold', 'currency', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'idempotencyKey', 'symbol', 'condition', 'threshold',
+          'currency', 'note', 'enabled', 'evaluationCount', 'lastEvaluationSummary',
+          'lastEvaluatedAt', 'lastMeasuredValue', 'lastTriggeredAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 20
+        && data.condition in ['price_above', 'price_below', 'pct_24h_above', 'pct_24h_below', 'volatility_24h_abs']
+        && (data.threshold is int || data.threshold is float)
+        && data.currency in ['USD', 'EUR', 'GBP', 'JPY', 'BTC', 'ETH']
+        && data.enabled is bool
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('note' in data) || (data.note is string && data.note.size() <= 140))
+        && (!('idempotencyKey' in data) || (data.idempotencyKey is string && data.idempotencyKey.size() <= 128))
+        && (!('evaluationCount' in data) || (data.evaluationCount is int && data.evaluationCount >= 0))
+        && (!('lastEvaluationSummary' in data) || (data.lastEvaluationSummary is string && data.lastEvaluationSummary.size() <= 300))
+        && (!('lastEvaluatedAt' in data) || (data.lastEvaluatedAt is string && data.lastEvaluatedAt.size() <= 64))
+        && (!('lastMeasuredValue' in data) || (data.lastMeasuredValue is int || data.lastMeasuredValue is float))
+        && (!('lastTriggeredAt' in data) || (data.lastTriggeredAt is string && data.lastTriggeredAt.size() <= 64));
+    }
+
+    match /cmc_market_alerts/{alertId} {
+      allow read: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated()
+        && isValidCmcAlertId(alertId)
+        && isValidCmcAlertDoc(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.id == alertId;
+      allow update: if isAuthenticated()
+        && isValidCmcAlertId(alertId)
+        && isValidCmcAlertDoc(request.resource.data)
+        && (resource.data.ownerUid == request.auth.uid || isAdmin())
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'enabled', 'updatedAt', 'lastEvaluatedAt', 'lastMeasuredValue',
+          'lastTriggeredAt', 'evaluationCount', 'lastEvaluationSummary'
+        ]);
+      allow delete: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+    }
   }
 }
 

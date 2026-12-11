@@ -106,6 +106,7 @@ import { registerCareBridgeRoutes } from './src/server/carebridgeService';
 import { registerCareCueRoutes } from './even-g2-carecue/server';
 import { registerZenTownRoutes } from './reddit-games/zen-town-rise-and-shine/server/expressRouter';
 import { registerCmcRoutes } from './src/server/cmc/cmcRouter';
+import { initializeCmcAlertRepository } from './src/server/cmc/cmcAlertStore';
 import { GeminiCircuitBreaker } from './src/server/geminiCircuitBreaker';
 import {
   getMultiInstanceSafetyDiagnostics,
@@ -6374,9 +6375,12 @@ app.get('/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip.json', (_req, res) => {
 // Setup Vite or Static serving
 async function setupApp() {
   let startupDiagnostics: RedactedRuntimeDiagnostics;
+  let cmcAlertInfo: ReturnType<ReturnType<typeof initializeCmcAlertRepository>['getBackendInfo']>;
   try {
     startupDiagnostics = await verifyStartupConfigurationAsync(process.env);
     verifiedStartupDiagnostics = startupDiagnostics;
+    const cmcRepo = initializeCmcAlertRepository(process.env);
+    cmcAlertInfo = cmcRepo.getBackendInfo();
   } catch (err) {
     const msg =
       err instanceof ProductionConfigurationError
@@ -6390,7 +6394,7 @@ async function setupApp() {
   }
 
   console.log(
-    `🔐 Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
+    `🔐 Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} alertStore=${cmcAlertInfo.mode} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
   );
 
   const persistencePromise = PopulationHealthService.getInstance()

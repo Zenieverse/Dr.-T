@@ -863,12 +863,12 @@ export const CmcAlertsSection: React.FC<{
   return (
     <div className="space-y-4">
       <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-          <div>
+        <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-2.5">
+          <div className="min-w-0 flex-1">
             <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-slate-800">
               Configure Price & Volatility Alert Rule
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5 break-words">
               Evaluated server-side against live CoinMarketCap /v1/cryptocurrency/quotes/latest snapshots.
             </p>
           </div>
@@ -951,7 +951,7 @@ export const CmcAlertsSection: React.FC<{
 
       {lastEvaluation && (
         <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-slate-800">
               Latest Quote Evaluation ({lastEvaluation.checkedCount} rule(s) checked ·{' '}
               {lastEvaluation.triggered.length} triggered)

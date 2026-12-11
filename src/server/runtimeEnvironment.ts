@@ -163,7 +163,9 @@ export interface RedactedRuntimeDiagnostics {
     PRESAGE_API_KEY: boolean;
     K_SERVICE: boolean;
     K_REVISION: boolean;
+    CMC_ALERT_STORE_MODE: boolean;
   };
+  cmcAlertStoreMode: CmcAlertStoreMode;
   guestTokenSecretSource: ResolvedServerFirebaseConfig['guestTokenSecretSource'];
   singleInstanceRecommended: boolean;
   multiInstanceSafety: MultiInstanceSafetyDiagnostics;
@@ -208,6 +210,54 @@ export function resolveRuntimeEnvironment(
 
 export function isNonDevIsolatedEnvironment(envName: DrTRuntimeEnvironment): boolean {
   return envName === 'production' || envName === 'staging' || envName === 'public_judging';
+}
+
+export type CmcAlertStoreMode = 'firestore' | 'memory' | 'file';
+
+const VALID_CMC_ALERT_STORE_MODES = new Set<CmcAlertStoreMode>([
+  'firestore',
+  'memory',
+  'file',
+]);
+
+export interface ResolvedCmcAlertStoreMode {
+  environment: DrTRuntimeEnvironment;
+  mode: CmcAlertStoreMode;
+  explicit: boolean;
+}
+
+export function resolveCmcAlertStoreMode(
+  env: NodeJS.ProcessEnv = process.env
+): ResolvedCmcAlertStoreMode {
+  const environment = resolveRuntimeEnvironment(env);
+  const raw = normalizeConfigEnvValue('CMC_ALERT_STORE_MODE', env.CMC_ALERT_STORE_MODE).toLowerCase();
+
+  if (!raw) {
+    if (isNonDevIsolatedEnvironment(environment)) {
+      throw new ProductionConfigurationError(
+        environment,
+        `[${environment}] Refusing startup: CMC_ALERT_STORE_MODE must be explicitly set to 'firestore' (missing configuration is rejected).`
+      );
+    }
+    return { environment, mode: 'firestore', explicit: false };
+  }
+
+  if (!VALID_CMC_ALERT_STORE_MODES.has(raw as CmcAlertStoreMode)) {
+    throw new ProductionConfigurationError(
+      environment,
+      `[${environment}] Invalid CMC_ALERT_STORE_MODE value. Supported values: firestore, memory, file.`
+    );
+  }
+
+  const mode = raw as CmcAlertStoreMode;
+  if (isNonDevIsolatedEnvironment(environment) && mode !== 'firestore') {
+    throw new ProductionConfigurationError(
+      environment,
+      `[${environment}] Refusing startup: CMC_ALERT_STORE_MODE='${mode}' is restricted to development/test; '${environment}' requires 'firestore'.`
+    );
+  }
+
+  return { environment, mode, explicit: true };
 }
 
 export function validateGuestTokenSecretValue(
@@ -437,6 +487,7 @@ export function redactEnvironmentDiagnostics(
   infraVerification?: InfrastructureScalingVerification | null
 ): RedactedRuntimeDiagnostics {
   const cfg = resolveServerFirebaseConfig(env);
+  const alertStoreMode = resolveCmcAlertStoreMode(env);
   const multiInstanceSafety = getMultiInstanceSafetyDiagnostics(env, infraVerification);
   return {
     environment: cfg.environment,
@@ -456,7 +507,9 @@ export function redactEnvironmentDiagnostics(
       PRESAGE_API_KEY: Boolean(env.PRESAGE_API_KEY),
       K_SERVICE: Boolean(env.K_SERVICE),
       K_REVISION: Boolean(env.K_REVISION),
+      CMC_ALERT_STORE_MODE: alertStoreMode.explicit,
     },
+    cmcAlertStoreMode: alertStoreMode.mode,
     guestTokenSecretSource: cfg.guestTokenSecretSource,
     singleInstanceRecommended: cfg.singleInstanceRecommended,
     multiInstanceSafety,

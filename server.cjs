@@ -182196,6 +182196,38 @@ function resolveRuntimeEnvironment(env2 = process.env) {
 function isNonDevIsolatedEnvironment(envName) {
   return envName === "production" || envName === "staging" || envName === "public_judging";
 }
+var VALID_CMC_ALERT_STORE_MODES = /* @__PURE__ */ new Set([
+  "firestore",
+  "memory",
+  "file"
+]);
+function resolveCmcAlertStoreMode(env2 = process.env) {
+  const environment = resolveRuntimeEnvironment(env2);
+  const raw = normalizeConfigEnvValue("CMC_ALERT_STORE_MODE", env2.CMC_ALERT_STORE_MODE).toLowerCase();
+  if (!raw) {
+    if (isNonDevIsolatedEnvironment(environment)) {
+      throw new ProductionConfigurationError(
+        environment,
+        `[${environment}] Refusing startup: CMC_ALERT_STORE_MODE must be explicitly set to 'firestore' (missing configuration is rejected).`
+      );
+    }
+    return { environment, mode: "firestore", explicit: false };
+  }
+  if (!VALID_CMC_ALERT_STORE_MODES.has(raw)) {
+    throw new ProductionConfigurationError(
+      environment,
+      `[${environment}] Invalid CMC_ALERT_STORE_MODE value. Supported values: firestore, memory, file.`
+    );
+  }
+  const mode = raw;
+  if (isNonDevIsolatedEnvironment(environment) && mode !== "firestore") {
+    throw new ProductionConfigurationError(
+      environment,
+      `[${environment}] Refusing startup: CMC_ALERT_STORE_MODE='${mode}' is restricted to development/test; '${environment}' requires 'firestore'.`
+    );
+  }
+  return { environment, mode, explicit: true };
+}
 function validateGuestTokenSecretValue(secret, environment) {
   const trimmed = (secret || "").trim();
   if (!trimmed) return false;
@@ -182354,6 +182386,7 @@ function resolveServerFirebaseConfig(env2 = process.env, options) {
 }
 function redactEnvironmentDiagnostics(env2 = process.env, infraVerification) {
   const cfg = resolveServerFirebaseConfig(env2);
+  const alertStoreMode = resolveCmcAlertStoreMode(env2);
   const multiInstanceSafety = getMultiInstanceSafetyDiagnostics(env2, infraVerification);
   return {
     environment: cfg.environment,
@@ -182372,8 +182405,10 @@ function redactEnvironmentDiagnostics(env2 = process.env, infraVerification) {
       GEMINI_API_KEY: Boolean(env2.GEMINI_API_KEY),
       PRESAGE_API_KEY: Boolean(env2.PRESAGE_API_KEY),
       K_SERVICE: Boolean(env2.K_SERVICE),
-      K_REVISION: Boolean(env2.K_REVISION)
+      K_REVISION: Boolean(env2.K_REVISION),
+      CMC_ALERT_STORE_MODE: alertStoreMode.explicit
     },
+    cmcAlertStoreMode: alertStoreMode.mode,
     guestTokenSecretSource: cfg.guestTokenSecretSource,
     singleInstanceRecommended: cfg.singleInstanceRecommended,
     multiInstanceSafety
@@ -193243,6 +193278,10 @@ ${JSON.stringify(groundedPayload)}`
 var import_fs11 = __toESM(require("fs"), 1);
 var import_path9 = __toESM(require("path"), 1);
 var import_crypto16 = __toESM(require("crypto"), 1);
+var CMC_ALERTS_COLLECTION = "cmc_market_alerts";
+var DEFAULT_DEV_WORKSPACE_UID = "dev-workspace";
+var MAX_ALERTS_PER_OWNER = 50;
+var METADATA_TOKEN_URL2 = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 var ALLOWED_ALERT_CONDITIONS = [
   "price_above",
   "price_below",
@@ -193250,104 +193289,233 @@ var ALLOWED_ALERT_CONDITIONS = [
   "pct_24h_below",
   "volatility_24h_abs"
 ];
-var CmcAlertStore = class {
-  filePath;
+function normalizeOwnerUid(ownerUid) {
+  const cleaned = typeof ownerUid === "string" ? ownerUid.trim() : "";
+  if (!cleaned) {
+    return DEFAULT_DEV_WORKSPACE_UID;
+  }
+  if (cleaned.length > 128 || /[\s/\\]/.test(cleaned)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Invalid owner identifier."
+    });
+  }
+  return cleaned;
+}
+function normalizeAlertId(id) {
+  const cleaned = typeof id === "string" ? id.trim() : "";
+  if (!cleaned || cleaned.length > 128 || !/^[a-zA-Z0-9_-]+$/.test(cleaned)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Invalid alert rule identifier."
+    });
+  }
+  return cleaned;
+}
+function normalizeIdempotencyKey(raw) {
+  if (typeof raw !== "string") return void 0;
+  const cleaned = raw.trim();
+  if (!cleaned) return void 0;
+  if (cleaned.length > 128 || !/^[a-zA-Z0-9._:-]+$/.test(cleaned)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Invalid Idempotency-Key format."
+    });
+  }
+  return cleaned;
+}
+function deterministicAlertIdFromKey(ownerUid, idempotencyKey) {
+  const digest2 = import_crypto16.default.createHash("sha256").update(`${ownerUid}:${idempotencyKey}`).digest("hex").slice(0, 24);
+  return `cmc-alert-idem-${digest2}`;
+}
+function validateAndBuildAlertRule(input, ownerUid) {
+  const [symbol] = validateSymbolList(input.symbol);
+  if (!symbol) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Alert symbol is required (e.g. BTC, ETH, SOL)."
+    });
+  }
+  if (!ALLOWED_ALERT_CONDITIONS.includes(input.condition)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: `Invalid alert condition "${input.condition}".`
+    });
+  }
+  const threshold = Number(input.threshold);
+  if (!Number.isFinite(threshold)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Alert threshold must be a finite numeric value."
+    });
+  }
+  if ((input.condition === "price_above" || input.condition === "price_below") && threshold <= 0) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Price alert threshold must be greater than zero."
+    });
+  }
+  if (input.condition === "volatility_24h_abs" && threshold <= 0) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Absolute volatility percentage threshold must be greater than zero."
+    });
+  }
+  const currency = normalizeCurrency(input.currency || "USD");
+  const idempotencyKey = normalizeIdempotencyKey(input.idempotencyKey);
+  const noteCleaned = typeof input.note === "string" && input.note.trim() ? sanitizeCmcText(input.note.trim().slice(0, 140)) : void 0;
+  const id = input.explicitId ? normalizeAlertId(input.explicitId) : idempotencyKey ? deterministicAlertIdFromKey(ownerUid, idempotencyKey) : `cmc-alert-${import_crypto16.default.randomBytes(6).toString("hex")}`;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const rule = {
+    id,
+    ownerUid,
+    ...idempotencyKey ? { idempotencyKey } : {},
+    symbol,
+    condition: input.condition,
+    threshold,
+    currency,
+    ...noteCleaned ? { note: noteCleaned } : {},
+    enabled: true,
+    createdAt: now,
+    updatedAt: now,
+    evaluationCount: 0
+  };
+  return { rule, idempotencyKey };
+}
+function evaluateSingleRuleAgainstQuote(rule, quoteAsset, curr, evaluatedAt) {
+  const price = quoteAsset.quote.price;
+  const pct24h = quoteAsset.quote.percentChange24h;
+  let hit = false;
+  let measuredValue = price;
+  let summary = "";
+  switch (rule.condition) {
+    case "price_above":
+      measuredValue = price;
+      hit = price >= rule.threshold;
+      summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} >= ${rule.threshold.toLocaleString()} ${curr}`;
+      break;
+    case "price_below":
+      measuredValue = price;
+      hit = price <= rule.threshold;
+      summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} <= ${rule.threshold.toLocaleString()} ${curr}`;
+      break;
+    case "pct_24h_above":
+      if (pct24h !== null) {
+        measuredValue = pct24h;
+        hit = pct24h >= rule.threshold;
+        summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% >= +${rule.threshold.toFixed(2)}%`;
+      }
+      break;
+    case "pct_24h_below":
+      if (pct24h !== null) {
+        measuredValue = pct24h;
+        hit = pct24h <= rule.threshold;
+        summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% <= ${rule.threshold.toFixed(2)}%`;
+      }
+      break;
+    case "volatility_24h_abs":
+      if (pct24h !== null) {
+        measuredValue = Math.abs(pct24h);
+        hit = Math.abs(pct24h) >= rule.threshold;
+        summary = `${rule.symbol} 24h absolute move |${pct24h.toFixed(2)}%| >= ${rule.threshold.toFixed(2)}%`;
+      }
+      break;
+  }
+  return {
+    ruleId: rule.id,
+    evaluatedAt,
+    measuredValue,
+    hit,
+    quotePrice: price,
+    quotePct24h: pct24h,
+    quoteTimestamp: quoteAsset.quote.lastUpdated,
+    summary
+  };
+}
+var CmcMemoryAlertRepository = class {
+  runtimeEnv;
+  configuredExplicitly;
   rules = [];
-  constructor(storagePath) {
-    this.filePath = storagePath || import_path9.default.join(process.cwd(), ".data", "cmc-intelligence-alerts.json");
-    this.loadFromDisk();
+  constructor(env2 = process.env, configuredExplicitly = false) {
+    const runtimeEnv = resolveRuntimeEnvironment(env2);
+    if (isNonDevIsolatedEnvironment(runtimeEnv)) {
+      throw new ProductionConfigurationError(
+        runtimeEnv,
+        `[${runtimeEnv}] CmcMemoryAlertRepository is forbidden outside development/test. Configure CMC_ALERT_STORE_MODE=firestore.`
+      );
+    }
+    this.runtimeEnv = runtimeEnv;
+    this.configuredExplicitly = configuredExplicitly;
   }
-  loadFromDisk() {
-    try {
-      if (import_fs11.default.existsSync(this.filePath)) {
-        const raw = JSON.parse(import_fs11.default.readFileSync(this.filePath, "utf8"));
-        if (Array.isArray(raw)) {
-          this.rules = raw;
-        }
-      }
-    } catch {
-      this.rules = [];
-    }
+  onMutate() {
   }
-  persistToDisk() {
-    try {
-      const dir = import_path9.default.dirname(this.filePath);
-      if (!import_fs11.default.existsSync(dir)) {
-        import_fs11.default.mkdirSync(dir, { recursive: true });
-      }
-      import_fs11.default.writeFileSync(this.filePath, JSON.stringify(this.rules, null, 2));
-    } catch {
-    }
-  }
-  listAlerts() {
-    return [...this.rules];
-  }
-  createAlert(input) {
-    const [symbol] = validateSymbolList(input.symbol);
-    if (!symbol) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Alert symbol is required (e.g. BTC, ETH, SOL)."
-      });
-    }
-    if (!ALLOWED_ALERT_CONDITIONS.includes(input.condition)) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: `Invalid alert condition "${input.condition}".`
-      });
-    }
-    const threshold = Number(input.threshold);
-    if (!Number.isFinite(threshold)) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Alert threshold must be a finite numeric value."
-      });
-    }
-    if ((input.condition === "price_above" || input.condition === "price_below") && threshold <= 0) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Price alert threshold must be greater than zero."
-      });
-    }
-    if (input.condition === "volatility_24h_abs" && threshold <= 0) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Absolute volatility percentage threshold must be greater than zero."
-      });
-    }
-    const currency = normalizeCurrency(input.currency || "USD");
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const rule = {
-      id: `cmc-alert-${import_crypto16.default.randomBytes(4).toString("hex")}`,
-      symbol,
-      condition: input.condition,
-      threshold,
-      currency,
-      note: typeof input.note === "string" ? input.note.trim().slice(0, 140) : void 0,
-      enabled: true,
-      createdAt: now,
-      updatedAt: now
+  getBackendInfo() {
+    return {
+      mode: "memory",
+      backend: "memory_dev_only",
+      durableAcrossRestarts: false,
+      multiInstanceSafe: false,
+      collection: null,
+      databaseConfigured: false,
+      configuredExplicitly: this.configuredExplicitly,
+      environment: this.runtimeEnv
     };
-    this.rules.unshift(rule);
-    if (this.rules.length > 50) {
-      this.rules.length = 50;
-    }
-    this.persistToDisk();
-    return rule;
   }
-  toggleAlert(id, enabled) {
-    const idx = this.rules.findIndex((r45) => r45.id === id);
+  async listAlerts(ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    return this.rules.filter((r45) => (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner).map((r45) => ({ ...r45 }));
+  }
+  async createAlertIdempotent(input, ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const { rule, idempotencyKey } = validateAndBuildAlertRule(input, owner);
+    if (idempotencyKey) {
+      const existing = this.rules.find(
+        (r45) => (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner && (r45.idempotencyKey === idempotencyKey || r45.id === rule.id)
+      );
+      if (existing) {
+        return { rule: { ...existing }, deduplicated: true };
+      }
+    }
+    const ownerCount = this.rules.filter(
+      (r45) => (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner
+    ).length;
+    if (ownerCount >= MAX_ALERTS_PER_OWNER) {
+      throw new CmcClientError({
+        statusCode: 400,
+        code: "CMC_INVALID_INPUT",
+        message: `Maximum of ${MAX_ALERTS_PER_OWNER} saved alerts reached for this account.`
+      });
+    }
+    this.rules.unshift(rule);
+    this.onMutate();
+    return { rule: { ...rule }, deduplicated: false };
+  }
+  async createAlert(input, ownerUid) {
+    const res = await this.createAlertIdempotent(input, ownerUid);
+    return res.rule;
+  }
+  async toggleAlert(id, enabled, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    const idx = this.rules.findIndex((r45) => r45.id === alertId);
     if (idx === -1) {
       throw new CmcClientError({
         statusCode: 404,
         code: "CMC_ASSET_NOT_FOUND",
-        message: `Alert rule "${id}" not found.`
+        message: `Alert rule "${alertId}" not found.`
       });
+    }
+    const existingOwner = this.rules[idx].ownerUid || DEFAULT_DEV_WORKSPACE_UID;
+    if (existingOwner !== owner) {
+      throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
     }
     const updated = {
       ...this.rules[idx],
@@ -193355,20 +193523,29 @@ var CmcAlertStore = class {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     this.rules[idx] = updated;
-    this.persistToDisk();
-    return updated;
+    this.onMutate();
+    return { ...updated };
   }
-  deleteAlert(id) {
-    const before = this.rules.length;
-    this.rules = this.rules.filter((r45) => r45.id !== id);
-    if (this.rules.length === before) {
+  async deleteAlert(id, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    const idx = this.rules.findIndex((r45) => r45.id === alertId);
+    if (idx === -1) {
       return false;
     }
-    this.persistToDisk();
+    const existingOwner = this.rules[idx].ownerUid || DEFAULT_DEV_WORKSPACE_UID;
+    if (existingOwner !== owner) {
+      throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+    }
+    this.rules.splice(idx, 1);
+    this.onMutate();
     return true;
   }
-  async evaluateActiveAlerts(client, currency = "USD") {
-    const active2 = this.rules.filter((r45) => r45.enabled);
+  async evaluateActiveAlerts(client, currency = "USD", ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const active2 = this.rules.filter(
+      (r45) => r45.enabled && (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner
+    );
     const evaluatedAt = (/* @__PURE__ */ new Date()).toISOString();
     if (active2.length === 0) {
       return {
@@ -193404,60 +193581,28 @@ var CmcAlertStore = class {
           missingSet.add(rule.symbol);
           continue;
         }
-        const price = quoteAsset.quote.price;
-        const pct24h = quoteAsset.quote.percentChange24h;
-        let hit = false;
-        let measuredValue = price;
-        let summary = "";
-        switch (rule.condition) {
-          case "price_above":
-            measuredValue = price;
-            hit = price >= rule.threshold;
-            summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} >= ${rule.threshold.toLocaleString()} ${curr}`;
-            break;
-          case "price_below":
-            measuredValue = price;
-            hit = price <= rule.threshold;
-            summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} <= ${rule.threshold.toLocaleString()} ${curr}`;
-            break;
-          case "pct_24h_above":
-            if (pct24h !== null) {
-              measuredValue = pct24h;
-              hit = pct24h >= rule.threshold;
-              summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% >= +${rule.threshold.toFixed(2)}%`;
-            }
-            break;
-          case "pct_24h_below":
-            if (pct24h !== null) {
-              measuredValue = pct24h;
-              hit = pct24h <= rule.threshold;
-              summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% <= ${rule.threshold.toFixed(2)}%`;
-            }
-            break;
-          case "volatility_24h_abs":
-            if (pct24h !== null) {
-              measuredValue = Math.abs(pct24h);
-              hit = Math.abs(pct24h) >= rule.threshold;
-              summary = `${rule.symbol} 24h absolute move |${pct24h.toFixed(2)}%| >= ${rule.threshold.toFixed(2)}%`;
-            }
-            break;
-        }
+        const computed = evaluateSingleRuleAgainstQuote(rule, quoteAsset, curr, evaluatedAt);
         rule.lastEvaluatedAt = evaluatedAt;
-        rule.lastMeasuredValue = measuredValue;
-        if (hit) {
+        rule.lastMeasuredValue = computed.measuredValue;
+        rule.evaluationCount = (rule.evaluationCount || 0) + 1;
+        rule.updatedAt = evaluatedAt;
+        if (computed.summary) {
+          rule.lastEvaluationSummary = computed.summary.slice(0, 300);
+        }
+        if (computed.hit) {
           rule.lastTriggeredAt = evaluatedAt;
           triggered.push({
             rule: { ...rule },
-            measuredValue,
-            quotePrice: price,
-            quotePct24h: pct24h,
-            quoteTimestamp: quoteAsset.quote.lastUpdated,
-            summary
+            measuredValue: computed.measuredValue,
+            quotePrice: computed.quotePrice,
+            quotePct24h: computed.quotePct24h,
+            quoteTimestamp: computed.quoteTimestamp,
+            summary: computed.summary
           });
         }
       }
     }
-    this.persistToDisk();
+    this.onMutate();
     return {
       evaluatedAt,
       currency,
@@ -193467,7 +193612,514 @@ var CmcAlertStore = class {
     };
   }
 };
-var defaultCmcAlertStore = new CmcAlertStore();
+var CmcAlertStore = class extends CmcMemoryAlertRepository {
+  filePath;
+  constructor(storagePath, env2 = process.env, configuredExplicitly = false) {
+    super(env2, configuredExplicitly);
+    this.filePath = storagePath || import_path9.default.join(process.cwd(), ".data", "cmc-intelligence-alerts.json");
+    this.loadFromDisk();
+  }
+  getBackendInfo() {
+    return {
+      mode: "file",
+      backend: "file_dev_only",
+      durableAcrossRestarts: false,
+      multiInstanceSafe: false,
+      collection: null,
+      databaseConfigured: false,
+      configuredExplicitly: this.configuredExplicitly,
+      environment: this.runtimeEnv
+    };
+  }
+  loadFromDisk() {
+    try {
+      if (import_fs11.default.existsSync(this.filePath)) {
+        const raw = JSON.parse(import_fs11.default.readFileSync(this.filePath, "utf8"));
+        if (Array.isArray(raw)) {
+          this.rules = raw.map((r45) => ({
+            ...r45,
+            ownerUid: r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID
+          }));
+        }
+      }
+    } catch {
+      this.rules = [];
+    }
+  }
+  onMutate() {
+    try {
+      const dir = import_path9.default.dirname(this.filePath);
+      if (!import_fs11.default.existsSync(dir)) {
+        import_fs11.default.mkdirSync(dir, { recursive: true });
+      }
+      import_fs11.default.writeFileSync(this.filePath, JSON.stringify(this.rules, null, 2));
+    } catch {
+    }
+  }
+};
+async function fetchMetadataAccessToken2() {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1800);
+    const res = await fetch(METADATA_TOKEN_URL2, {
+      headers: { "Metadata-Flavor": "Google" },
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.access_token || null;
+  } catch {
+    return null;
+  }
+}
+var CmcFirestoreAlertRepository = class {
+  runtimeEnv;
+  configuredExplicitly;
+  projectId;
+  databaseId;
+  apiOrigin;
+  collectionName;
+  requestTimeoutMs;
+  tokenProvider;
+  constructor(options) {
+    const resolved = resolveServerFirebaseConfig(options?.env || process.env, {
+      projectId: options?.projectId,
+      databaseId: options?.databaseId,
+      skipStrictEnvValidation: Boolean(options?.firestoreApiOrigin)
+    });
+    this.runtimeEnv = resolved.environment;
+    this.configuredExplicitly = Boolean(options?.configuredExplicitly);
+    this.projectId = options?.projectId || resolved.projectId;
+    this.databaseId = options?.databaseId || resolved.databaseId;
+    this.apiOrigin = (options?.firestoreApiOrigin || "https://firestore.googleapis.com").replace(
+      /\/+$/,
+      ""
+    );
+    this.collectionName = options?.collectionName || CMC_ALERTS_COLLECTION;
+    this.requestTimeoutMs = Math.max(250, Math.min(2e4, options?.requestTimeoutMs || 5e3));
+    this.tokenProvider = options?.accessTokenProvider || fetchMetadataAccessToken2;
+  }
+  getBackendInfo() {
+    return {
+      mode: "firestore",
+      backend: "firestore",
+      durableAcrossRestarts: true,
+      multiInstanceSafe: true,
+      collection: CMC_ALERTS_COLLECTION,
+      databaseConfigured: Boolean(this.projectId && this.databaseId),
+      configuredExplicitly: this.configuredExplicitly,
+      environment: this.runtimeEnv
+    };
+  }
+  get documentsRoot() {
+    return `${this.apiOrigin}/v1/projects/${encodeURIComponent(
+      this.projectId
+    )}/databases/${encodeURIComponent(this.databaseId)}/documents`;
+  }
+  async requestFirestore(url, init, retryOnTransient5xx = true) {
+    const token = await this.tokenProvider();
+    if (!token) {
+      throw new CmcClientError({
+        statusCode: 503,
+        code: "CMC_UPSTREAM_ERROR",
+        message: "Alert persistence unavailable: Firestore access token unavailable.",
+        guidance: "Verify Cloud Run ADC / service account IAM role roles/datastore.user on the configured Firestore database."
+      });
+    }
+    const attempts = retryOnTransient5xx ? 2 : 1;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), this.requestTimeoutMs);
+      try {
+        const res = await fetch(url, {
+          ...init,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            ...init.headers || {}
+          },
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if ((res.status === 503 || res.status === 429) && attempt + 1 < attempts) {
+          await new Promise((r45) => setTimeout(r45, 120 * (attempt + 1)));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        clearTimeout(timer);
+        lastError = err;
+        if (attempt + 1 < attempts) {
+          await new Promise((r45) => setTimeout(r45, 100));
+          continue;
+        }
+      }
+    }
+    const detail = lastError instanceof Error && lastError.name === "AbortError" ? "Firestore alert persistence request timed out." : sanitizeCmcText(
+      lastError instanceof Error ? lastError.message : "Firestore alert persistence request failed."
+    );
+    throw new CmcClientError({
+      statusCode: 503,
+      code: "CMC_UPSTREAM_ERROR",
+      message: detail
+    });
+  }
+  async assertOkOrMapFailure(res, operation) {
+    if (res.ok) return;
+    const rawText = await res.text().catch(() => "");
+    const cleanText = sanitizeCmcText(rawText).slice(0, 200);
+    if (res.status === 403) {
+      throw new CmcClientError({
+        statusCode: 503,
+        code: "CMC_UPSTREAM_ERROR",
+        message: `Firestore ${operation} denied by IAM or security rules (HTTP 403).`
+      });
+    }
+    throw new CmcClientError({
+      statusCode: 503,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Firestore ${operation} failed (HTTP ${res.status})${cleanText ? `: ${cleanText}` : ""}.`
+    });
+  }
+  async getRawDocument(alertId) {
+    const res = await this.requestFirestore(
+      `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(alertId)}`,
+      { method: "GET" }
+    );
+    if (res.status === 404) {
+      return null;
+    }
+    await this.assertOkOrMapFailure(res, `get ${alertId}`);
+    const doc = await res.json();
+    return {
+      rule: decodeFirestoreDocument(doc),
+      updateTime: doc.updateTime
+    };
+  }
+  async listAlerts(ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const res = await this.requestFirestore(`${this.documentsRoot}:runQuery`, {
+      method: "POST",
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: this.collectionName }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "ownerUid" },
+              op: "EQUAL",
+              value: { stringValue: owner }
+            }
+          },
+          limit: 100
+        }
+      })
+    });
+    await this.assertOkOrMapFailure(res, "listAlerts");
+    const rows = await res.json();
+    const rules = (Array.isArray(rows) ? rows : []).filter((row) => Boolean(row?.document?.fields)).map((row) => decodeFirestoreDocument(row.document));
+    rules.sort((a25, b5) => String(b5.createdAt || "").localeCompare(String(a25.createdAt || "")));
+    return rules;
+  }
+  async createAlertIdempotent(input, ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const { rule, idempotencyKey } = validateAndBuildAlertRule(input, owner);
+    if (idempotencyKey || input.explicitId) {
+      const existing = await this.getRawDocument(rule.id);
+      if (existing) {
+        if ((existing.rule.ownerUid || "") !== owner) {
+          throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+        }
+        return { rule: existing.rule, deduplicated: true };
+      }
+    }
+    const currentOwnerRules = await this.listAlerts(owner);
+    if (currentOwnerRules.length >= MAX_ALERTS_PER_OWNER) {
+      throw new CmcClientError({
+        statusCode: 400,
+        code: "CMC_INVALID_INPUT",
+        message: `Maximum of ${MAX_ALERTS_PER_OWNER} saved alerts reached for this account.`
+      });
+    }
+    const qs = new URLSearchParams({ documentId: rule.id });
+    const res = await this.requestFirestore(
+      `${this.documentsRoot}/${this.collectionName}?${qs.toString()}`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          fields: encodeFirestoreFields(rule)
+        })
+      }
+    );
+    if (res.status === 409) {
+      const existing = await this.getRawDocument(rule.id);
+      if (!existing) {
+        throw new CmcClientError({
+          statusCode: 503,
+          code: "CMC_UPSTREAM_ERROR",
+          message: "Firestore reported duplicate document ID during alert create, but read returned empty."
+        });
+      }
+      if ((existing.rule.ownerUid || "") !== owner) {
+        throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+      }
+      return { rule: existing.rule, deduplicated: true };
+    }
+    await this.assertOkOrMapFailure(res, `create ${rule.id}`);
+    const createdDoc = await res.json();
+    return {
+      rule: decodeFirestoreDocument(createdDoc),
+      deduplicated: false
+    };
+  }
+  async createAlert(input, ownerUid) {
+    const res = await this.createAlertIdempotent(input, ownerUid);
+    return res.rule;
+  }
+  async toggleAlert(id, enabled, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    const nextEnabled = Boolean(enabled);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await this.getRawDocument(alertId);
+      if (!current) {
+        throw new CmcClientError({
+          statusCode: 404,
+          code: "CMC_ASSET_NOT_FOUND",
+          message: `Alert rule "${alertId}" not found.`
+        });
+      }
+      if ((current.rule.ownerUid || "") !== owner) {
+        throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const qs = new URLSearchParams();
+      qs.append("updateMask.fieldPaths", "enabled");
+      qs.append("updateMask.fieldPaths", "updatedAt");
+      if (current.updateTime) {
+        qs.set("currentDocument.updateTime", current.updateTime);
+      }
+      const res = await this.requestFirestore(
+        `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(alertId)}?${qs.toString()}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            fields: encodeFirestoreFields({
+              enabled: nextEnabled,
+              updatedAt: now
+            })
+          })
+        }
+      );
+      if (res.status === 409 || res.status === 412) {
+        await new Promise((r45) => setTimeout(r45, 40 * (attempt + 1)));
+        continue;
+      }
+      if (res.status === 404) {
+        throw new CmcClientError({
+          statusCode: 404,
+          code: "CMC_ASSET_NOT_FOUND",
+          message: `Alert rule "${alertId}" not found.`
+        });
+      }
+      await this.assertOkOrMapFailure(res, `toggle ${alertId}`);
+      const updatedDoc = await res.json();
+      return decodeFirestoreDocument(updatedDoc);
+    }
+    throw new CmcClientError({
+      statusCode: 409,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Concurrent modification conflict updating alert "${alertId}". Retry request.`
+    });
+  }
+  async deleteAlert(id, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await this.getRawDocument(alertId);
+      if (!current) {
+        return false;
+      }
+      if ((current.rule.ownerUid || "") !== owner) {
+        throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+      }
+      const qs = new URLSearchParams();
+      if (current.updateTime) {
+        qs.set("currentDocument.updateTime", current.updateTime);
+      }
+      const querySuffix = qs.toString() ? `?${qs.toString()}` : "";
+      const res = await this.requestFirestore(
+        `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(alertId)}${querySuffix}`,
+        { method: "DELETE" }
+      );
+      if (res.status === 404) {
+        return false;
+      }
+      if (res.status === 409 || res.status === 412) {
+        await new Promise((r45) => setTimeout(r45, 40 * (attempt + 1)));
+        continue;
+      }
+      await this.assertOkOrMapFailure(res, `delete ${alertId}`);
+      return true;
+    }
+    throw new CmcClientError({
+      statusCode: 409,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Concurrent modification conflict deleting alert "${alertId}". Retry request.`
+    });
+  }
+  async persistEvaluationResult(computed, ownerUid) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const latest = await this.getRawDocument(computed.ruleId);
+      if (!latest) {
+        return null;
+      }
+      if ((latest.rule.ownerUid || "") !== ownerUid) {
+        throw new HttpAuthError(403, "Forbidden: alert rule ownership mismatch.");
+      }
+      const nextCount = (latest.rule.evaluationCount || 0) + 1;
+      const patchFields = {
+        lastEvaluatedAt: computed.evaluatedAt,
+        lastMeasuredValue: computed.measuredValue,
+        evaluationCount: nextCount,
+        updatedAt: computed.evaluatedAt
+      };
+      if (computed.summary) {
+        patchFields.lastEvaluationSummary = computed.summary.slice(0, 300);
+      }
+      if (computed.hit) {
+        patchFields.lastTriggeredAt = computed.evaluatedAt;
+      }
+      const qs = new URLSearchParams();
+      for (const fieldPath of Object.keys(patchFields)) {
+        qs.append("updateMask.fieldPaths", fieldPath);
+      }
+      if (latest.updateTime) {
+        qs.set("currentDocument.updateTime", latest.updateTime);
+      }
+      const res = await this.requestFirestore(
+        `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(computed.ruleId)}?${qs.toString()}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            fields: encodeFirestoreFields(patchFields)
+          })
+        }
+      );
+      if (res.status === 409 || res.status === 412) {
+        await new Promise((r45) => setTimeout(r45, 40 * (attempt + 1)));
+        continue;
+      }
+      if (res.status === 404) {
+        return null;
+      }
+      await this.assertOkOrMapFailure(res, `evaluate update ${computed.ruleId}`);
+      const updatedDoc = await res.json();
+      return decodeFirestoreDocument(updatedDoc);
+    }
+    throw new CmcClientError({
+      statusCode: 503,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Unable to persist evaluation state for alert "${computed.ruleId}" after concurrent write retries.`
+    });
+  }
+  async evaluateActiveAlerts(client, currency = "USD", ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const allOwnerRules = await this.listAlerts(owner);
+    const active2 = allOwnerRules.filter((r45) => r45.enabled);
+    const evaluatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    if (active2.length === 0) {
+      return {
+        evaluatedAt,
+        currency,
+        triggered: [],
+        checkedCount: 0,
+        missingSymbols: []
+      };
+    }
+    const byCurrency = /* @__PURE__ */ new Map();
+    for (const rule of active2) {
+      const targetCurrency = rule.currency || currency;
+      const bucket = byCurrency.get(targetCurrency) || [];
+      bucket.push(rule);
+      byCurrency.set(targetCurrency, bucket);
+    }
+    const triggered = [];
+    const missingSet = /* @__PURE__ */ new Set();
+    for (const [curr, rulesForCurrency] of byCurrency.entries()) {
+      const symbols = Array.from(new Set(rulesForCurrency.map((r45) => r45.symbol)));
+      const { assets, missingIdentifiers } = await client.getQuotesLatest({
+        symbol: symbols,
+        convert: curr
+      });
+      missingIdentifiers.forEach((m9) => missingSet.add(m9));
+      const assetBySymbol = new Map(
+        assets.map((a25) => [a25.symbol, a25])
+      );
+      for (const rule of rulesForCurrency) {
+        const quoteAsset = assetBySymbol.get(rule.symbol);
+        if (!quoteAsset) {
+          missingSet.add(rule.symbol);
+          continue;
+        }
+        const computed = evaluateSingleRuleAgainstQuote(rule, quoteAsset, curr, evaluatedAt);
+        const persistedRule = await this.persistEvaluationResult(computed, owner);
+        if (computed.hit && persistedRule) {
+          triggered.push({
+            rule: persistedRule,
+            measuredValue: computed.measuredValue,
+            quotePrice: computed.quotePrice,
+            quotePct24h: computed.quotePct24h,
+            quoteTimestamp: computed.quoteTimestamp,
+            summary: computed.summary
+          });
+        }
+      }
+    }
+    return {
+      evaluatedAt,
+      currency,
+      triggered,
+      checkedCount: active2.length,
+      missingSymbols: Array.from(missingSet)
+    };
+  }
+};
+function createCmcAlertRepository(env2 = process.env, options) {
+  const resolved = resolveCmcAlertStoreMode(env2);
+  if (resolved.mode === "memory") {
+    return new CmcMemoryAlertRepository(env2, resolved.explicit);
+  }
+  if (resolved.mode === "file") {
+    return new CmcAlertStore(void 0, env2, resolved.explicit);
+  }
+  return new CmcFirestoreAlertRepository({
+    ...options,
+    env: env2,
+    configuredExplicitly: resolved.explicit
+  });
+}
+var cachedDefaultRepository = null;
+function getDefaultCmcAlertRepository() {
+  if (!cachedDefaultRepository) {
+    cachedDefaultRepository = createCmcAlertRepository(process.env);
+  }
+  return cachedDefaultRepository;
+}
+function initializeCmcAlertRepository(env2 = process.env, options) {
+  cachedDefaultRepository = createCmcAlertRepository(env2, options);
+  return cachedDefaultRepository;
+}
+var defaultCmcAlertStore = {
+  getBackendInfo: () => getDefaultCmcAlertRepository().getBackendInfo(),
+  listAlerts: (ownerUid) => getDefaultCmcAlertRepository().listAlerts(ownerUid),
+  createAlert: (input, ownerUid) => getDefaultCmcAlertRepository().createAlert(input, ownerUid),
+  createAlertIdempotent: (input, ownerUid) => getDefaultCmcAlertRepository().createAlertIdempotent(input, ownerUid),
+  toggleAlert: (id, enabled, ownerUid) => getDefaultCmcAlertRepository().toggleAlert(id, enabled, ownerUid),
+  deleteAlert: (id, ownerUid) => getDefaultCmcAlertRepository().deleteAlert(id, ownerUid),
+  evaluateActiveAlerts: (client, currency, ownerUid) => getDefaultCmcAlertRepository().evaluateActiveAlerts(client, currency, ownerUid)
+};
 
 // src/server/cmc/cmcMcpServer.ts
 var CMC_MCP_SUPPORTED_VERSIONS = ["2025-11-25", "2024-11-05"];
@@ -193634,12 +194286,30 @@ async function resolveOptionalAuthenticatedUid2(req) {
   const claims = await verifyFirebaseIdToken(token);
   return { uid: claims.sub, authMode: "verified_firebase" };
 }
+async function resolveCmcActor(req) {
+  const auth = await resolveOptionalAuthenticatedUid2(req);
+  const envName = resolveRuntimeEnvironment();
+  if (!auth.uid && isNonDevIsolatedEnvironment(envName)) {
+    throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
+  }
+  return {
+    ownerUid: auth.uid || DEFAULT_DEV_WORKSPACE_UID,
+    isAuthenticated: Boolean(auth.uid)
+  };
+}
 function sendCmcError(res, err) {
   if (err instanceof HttpAuthError) {
     return res.status(err.statusCode).json({
       error: sanitizeCmcText(err.message),
       code: err.code,
       statusCode: err.statusCode
+    });
+  }
+  if (err instanceof ProductionConfigurationError) {
+    return res.status(503).json({
+      error: sanitizeCmcText(err.message),
+      code: "CMC_UPSTREAM_ERROR",
+      statusCode: 503
     });
   }
   if (err instanceof CmcClientError) {
@@ -193674,6 +194344,7 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
       checkRateLimit(`cmc-status:${req.ip || "local"}`, 90, 6e4);
       await resolveOptionalAuthenticatedUid2(req);
       const diag = cmcClient.getDiagnostics();
+      const alertPersistence = alertStore.getBackendInfo();
       const payload = {
         module: "cmc-intelligence",
         track: "AI Agents and Automation",
@@ -193685,6 +194356,7 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
         supportedCurrencies: [...SUPPORTED_CMC_CURRENCIES],
         cacheEntries: diag.cacheEntries,
         rateLimit: diag.rateLimit,
+        ...alertPersistence ? { alertPersistence } : {},
         mcpEndpoint: "/api/cmc/mcp",
         mcpToolCount: CMC_MCP_TOOLS.length,
         checkedAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -193800,11 +194472,8 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.post("/api/cmc/agent/query", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
-      }
-      checkRateLimit(`cmc-agent:${auth.uid || req.ip || "local"}`, 20, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-agent:${actor.ownerUid}:${req.ip || "local"}`, 20, 6e4);
       const body = req.body || {};
       const query = sanitizeText(body.query, 800);
       const convert = typeof body.convert === "string" ? body.convert : "USD";
@@ -193823,42 +194492,49 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.get("/api/cmc/alerts", async (req, res) => {
     try {
-      await resolveOptionalAuthenticatedUid2(req);
-      checkRateLimit(`cmc-alerts-read:${req.ip || "local"}`, 60, 6e4);
-      return res.json({ alerts: alertStore.listAlerts() });
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-read:${actor.ownerUid}:${req.ip || "local"}`, 60, 6e4);
+      const alerts = await alertStore.listAlerts(actor.ownerUid);
+      return res.json({ alerts });
     } catch (err) {
       return sendCmcError(res, err);
     }
   });
   app2.post("/api/cmc/alerts", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
-      }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || "local"}`, 30, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
       const body = req.body || {};
-      const created = alertStore.createAlert({
-        symbol: String(body.symbol || ""),
-        condition: body.condition,
-        threshold: Number(body.threshold),
-        currency: typeof body.currency === "string" ? body.currency : "USD",
-        note: typeof body.note === "string" ? body.note : void 0
-      });
-      return res.status(201).json({ alert: created });
+      const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey : req.header("idempotency-key") || void 0;
+      const { rule, deduplicated } = await alertStore.createAlertIdempotent(
+        {
+          symbol: String(body.symbol || ""),
+          condition: body.condition,
+          threshold: Number(body.threshold),
+          currency: typeof body.currency === "string" ? body.currency : "USD",
+          note: typeof body.note === "string" ? body.note : void 0,
+          idempotencyKey
+        },
+        actor.ownerUid
+      );
+      return res.status(deduplicated ? 200 : 201).json({ alert: rule, deduplicated });
     } catch (err) {
       return sendCmcError(res, err);
     }
   });
   app2.patch("/api/cmc/alerts/:id", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
+      if (typeof req.body?.enabled !== "boolean") {
+        throw new CmcClientError({
+          statusCode: 400,
+          code: "CMC_INVALID_INPUT",
+          message: 'Request body must specify boolean "enabled".'
+        });
       }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || "local"}`, 30, 6e4);
       const id = String(req.params.id || "");
-      const updated = alertStore.toggleAlert(id, Boolean(req.body?.enabled));
+      const updated = await alertStore.toggleAlert(id, req.body.enabled, actor.ownerUid);
       return res.json({ alert: updated });
     } catch (err) {
       return sendCmcError(res, err);
@@ -193866,13 +194542,10 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.delete("/api/cmc/alerts/:id", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
-      }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || "local"}`, 30, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
       const id = String(req.params.id || "");
-      const deleted = alertStore.deleteAlert(id);
+      const deleted = await alertStore.deleteAlert(id, actor.ownerUid);
       if (!deleted) {
         return res.status(404).json({ error: "Alert rule not found.", code: "CMC_ASSET_NOT_FOUND" });
       }
@@ -193883,13 +194556,14 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.post("/api/cmc/alerts/evaluate", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      checkRateLimit(`cmc-alerts:${auth.uid || req.ip || "local"}`, 30, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
       const currency = normalizeCurrency(
         typeof req.body?.currency === "string" ? req.body.currency : "USD"
       );
-      const evaluation = await alertStore.evaluateActiveAlerts(cmcClient, currency);
-      return res.json({ evaluation, alerts: alertStore.listAlerts() });
+      const evaluation = await alertStore.evaluateActiveAlerts(cmcClient, currency, actor.ownerUid);
+      const alerts = await alertStore.listAlerts(actor.ownerUid);
+      return res.json({ evaluation, alerts });
     } catch (err) {
       return sendCmcError(res, err);
     }
@@ -199520,9 +200194,12 @@ app.get("/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip.json", (_req, res) => {
 });
 async function setupApp() {
   let startupDiagnostics;
+  let cmcAlertInfo;
   try {
     startupDiagnostics = await verifyStartupConfigurationAsync(process.env);
     verifiedStartupDiagnostics = startupDiagnostics;
+    const cmcRepo = initializeCmcAlertRepository(process.env);
+    cmcAlertInfo = cmcRepo.getBackendInfo();
   } catch (err) {
     const msg = err instanceof ProductionConfigurationError ? err.message : err instanceof Error ? err.message : "Invalid runtime configuration";
     console.error(`[Dr. T Startup BLOCKED] ${msg}`);
@@ -199530,7 +200207,7 @@ async function setupApp() {
     return;
   }
   console.log(
-    `\u{1F510} Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
+    `\u{1F510} Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} alertStore=${cmcAlertInfo.mode} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
   );
   const persistencePromise = PopulationHealthService.getInstance().initializeDurablePersistence().catch(() => void 0);
   const distPath = import_path10.default.join(process.cwd(), "dist");

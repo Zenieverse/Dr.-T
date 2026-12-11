@@ -23,7 +23,16 @@ import {
   validateSymbolList,
 } from './cmcClient';
 import { CMC_GEMINI_MODEL, runCmcMarketAgentQuery } from './cmcAgentService';
-import { CmcAlertStore, defaultCmcAlertStore } from './cmcAlertStore';
+import {
+  CmcAlertRepository,
+  DEFAULT_DEV_WORKSPACE_UID,
+  defaultCmcAlertStore,
+} from './cmcAlertStore';
+import {
+  isNonDevIsolatedEnvironment,
+  ProductionConfigurationError,
+  resolveRuntimeEnvironment,
+} from '../runtimeEnvironment';
 import {
   CMC_MCP_DEFAULT_VERSION,
   CMC_MCP_SUPPORTED_VERSIONS,
@@ -34,7 +43,7 @@ import { CmcStatusResponse } from '../../types/cmcTypes';
 
 export interface RegisterCmcRoutesOptions {
   cmcClient?: CmcClient;
-  alertStore?: CmcAlertStore;
+  alertStore?: CmcAlertRepository;
 }
 
 async function resolveOptionalAuthenticatedUid(req: Request): Promise<{
@@ -56,12 +65,34 @@ async function resolveOptionalAuthenticatedUid(req: Request): Promise<{
   return { uid: claims.sub, authMode: 'verified_firebase' };
 }
 
+async function resolveCmcActor(req: Request): Promise<{
+  ownerUid: string;
+  isAuthenticated: boolean;
+}> {
+  const auth = await resolveOptionalAuthenticatedUid(req);
+  const envName = resolveRuntimeEnvironment();
+  if (!auth.uid && isNonDevIsolatedEnvironment(envName)) {
+    throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
+  }
+  return {
+    ownerUid: auth.uid || DEFAULT_DEV_WORKSPACE_UID,
+    isAuthenticated: Boolean(auth.uid),
+  };
+}
+
 function sendCmcError(res: Response, err: unknown) {
   if (err instanceof HttpAuthError) {
     return res.status(err.statusCode).json({
       error: sanitizeCmcText(err.message),
       code: err.code,
       statusCode: err.statusCode,
+    });
+  }
+  if (err instanceof ProductionConfigurationError) {
+    return res.status(503).json({
+      error: sanitizeCmcText(err.message),
+      code: 'CMC_UPSTREAM_ERROR',
+      statusCode: 503,
     });
   }
   if (err instanceof CmcClientError) {
@@ -103,6 +134,7 @@ export function registerCmcRoutes(
       checkRateLimit(`cmc-status:${req.ip || 'local'}`, 90, 60_000);
       await resolveOptionalAuthenticatedUid(req);
       const diag = cmcClient.getDiagnostics();
+      const alertPersistence: CmcStatusResponse['alertPersistence'] = alertStore.getBackendInfo();
       const payload: CmcStatusResponse = {
         module: 'cmc-intelligence',
         track: 'AI Agents and Automation',
@@ -114,6 +146,7 @@ export function registerCmcRoutes(
         supportedCurrencies: [...SUPPORTED_CMC_CURRENCIES],
         cacheEntries: diag.cacheEntries,
         rateLimit: diag.rateLimit,
+        ...(alertPersistence ? { alertPersistence } : {}),
         mcpEndpoint: '/api/cmc/mcp',
         mcpToolCount: CMC_MCP_TOOLS.length,
         checkedAt: new Date().toISOString(),
@@ -247,11 +280,8 @@ export function registerCmcRoutes(
   // 7. 6-Stage AI Market Intelligence Agent Query
   app.post('/api/cmc/agent/query', async (req: Request, res: Response) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
-        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
-      }
-      checkRateLimit(`cmc-agent:${auth.uid || req.ip || 'local'}`, 20, 60_000);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-agent:${actor.ownerUid}:${req.ip || 'local'}`, 20, 60_000);
       const body = req.body || {};
       const query = sanitizeText(body.query, 800);
       const convert = typeof body.convert === 'string' ? body.convert : 'USD';
@@ -272,12 +302,13 @@ export function registerCmcRoutes(
     }
   });
 
-  // 8. Smart Alerts CRUD + Live Quote Evaluation
+  // 8. Smart Alerts CRUD + Live Quote Evaluation (Tenant-isolated & durable in Firestore)
   app.get('/api/cmc/alerts', async (req: Request, res: Response) => {
     try {
-      await resolveOptionalAuthenticatedUid(req);
-      checkRateLimit(`cmc-alerts-read:${req.ip || 'local'}`, 60, 60_000);
-      return res.json({ alerts: alertStore.listAlerts() });
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-read:${actor.ownerUid}:${req.ip || 'local'}`, 60, 60_000);
+      const alerts = await alertStore.listAlerts(actor.ownerUid);
+      return res.json({ alerts });
     } catch (err) {
       return sendCmcError(res, err);
     }
@@ -285,20 +316,26 @@ export function registerCmcRoutes(
 
   app.post('/api/cmc/alerts', async (req: Request, res: Response) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
-        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
-      }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || 'local'}`, 30, 60_000);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || 'local'}`, 30, 60_000);
       const body = req.body || {};
-      const created = alertStore.createAlert({
-        symbol: String(body.symbol || ''),
-        condition: body.condition,
-        threshold: Number(body.threshold),
-        currency: typeof body.currency === 'string' ? body.currency : 'USD',
-        note: typeof body.note === 'string' ? body.note : undefined,
-      });
-      return res.status(201).json({ alert: created });
+      const idempotencyKey =
+        typeof body.idempotencyKey === 'string'
+          ? body.idempotencyKey
+          : req.header('idempotency-key') || undefined;
+
+      const { rule, deduplicated } = await alertStore.createAlertIdempotent(
+        {
+          symbol: String(body.symbol || ''),
+          condition: body.condition,
+          threshold: Number(body.threshold),
+          currency: typeof body.currency === 'string' ? body.currency : 'USD',
+          note: typeof body.note === 'string' ? body.note : undefined,
+          idempotencyKey,
+        },
+        actor.ownerUid
+      );
+      return res.status(deduplicated ? 200 : 201).json({ alert: rule, deduplicated });
     } catch (err) {
       return sendCmcError(res, err);
     }
@@ -306,13 +343,17 @@ export function registerCmcRoutes(
 
   app.patch('/api/cmc/alerts/:id', async (req: Request, res: Response) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
-        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || 'local'}`, 30, 60_000);
+      if (typeof req.body?.enabled !== 'boolean') {
+        throw new CmcClientError({
+          statusCode: 400,
+          code: 'CMC_INVALID_INPUT',
+          message: 'Request body must specify boolean "enabled".',
+        });
       }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || 'local'}`, 30, 60_000);
       const id = String(req.params.id || '');
-      const updated = alertStore.toggleAlert(id, Boolean(req.body?.enabled));
+      const updated = await alertStore.toggleAlert(id, req.body.enabled, actor.ownerUid);
       return res.json({ alert: updated });
     } catch (err) {
       return sendCmcError(res, err);
@@ -321,13 +362,10 @@ export function registerCmcRoutes(
 
   app.delete('/api/cmc/alerts/:id', async (req: Request, res: Response) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === 'production') {
-        throw new HttpAuthError(401, 'Verified Dr. T authentication required in production.');
-      }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || 'local'}`, 30, 60_000);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || 'local'}`, 30, 60_000);
       const id = String(req.params.id || '');
-      const deleted = alertStore.deleteAlert(id);
+      const deleted = await alertStore.deleteAlert(id, actor.ownerUid);
       if (!deleted) {
         return res.status(404).json({ error: 'Alert rule not found.', code: 'CMC_ASSET_NOT_FOUND' });
       }
@@ -339,13 +377,14 @@ export function registerCmcRoutes(
 
   app.post('/api/cmc/alerts/evaluate', async (req: Request, res: Response) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid(req);
-      checkRateLimit(`cmc-alerts:${auth.uid || req.ip || 'local'}`, 30, 60_000);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts:${actor.ownerUid}:${req.ip || 'local'}`, 30, 60_000);
       const currency = normalizeCurrency(
         typeof req.body?.currency === 'string' ? req.body.currency : 'USD'
       );
-      const evaluation = await alertStore.evaluateActiveAlerts(cmcClient, currency);
-      return res.json({ evaluation, alerts: alertStore.listAlerts() });
+      const evaluation = await alertStore.evaluateActiveAlerts(cmcClient, currency, actor.ownerUid);
+      const alerts = await alertStore.listAlerts(actor.ownerUid);
+      return res.json({ evaluation, alerts });
     } catch (err) {
       return sendCmcError(res, err);
     }

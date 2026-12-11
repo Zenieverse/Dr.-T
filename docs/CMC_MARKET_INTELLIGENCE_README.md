@@ -83,13 +83,14 @@ flowchart TB
     AUTH["Firebase Bearer Auth (Optional Dev / Required Prod)<br/>+ Per-Route Rate Limiter (429 CMC_RATE_LIMITED)"]
     CLIENT["cmcClient.ts<br/>Base URL Allowlist · TTL Cache · 429 Pacing · Evidence Ring Buffer"]
     AGENT["cmcAgentService.ts<br/>6-Stage Pipeline & Structured Schema Validation"]
-    ALERTS["cmcAlertStore.ts<br/>.data/cmc-intelligence-alerts.json (max 50 rules)"]
+    ALERTS["cmcAlertStore.ts<br/>Cloud Firestore (cmc_market_alerts)"]
     MCP["cmcMcpServer.ts<br/>JSON-RPC 2.0 (5 Tools)"]
   end
 
   subgraph External["External Services"]
     CMC["CoinMarketCap Pro API v1<br/>https://pro-api.coinmarketcap.com"]
     GEM["Google Gemini (@google/genai)<br/>gemini-4-hydrogen -> gemini-3.1-flash-lite"]
+    FS["Cloud Firestore REST v1<br/>cmc_market_alerts (ownerUid isolated)"]
   end
 
   NAV --> WS
@@ -101,6 +102,7 @@ flowchart TB
   AUTH --> AGENT
   MCP --> CLIENT
   MCP --> AGENT
+  ALERTS --> FS
   ALERTS -->|Batched symbol quotes| CLIENT
   AGENT -->|Validated snapshot JSON| GEM
   AGENT --> CLIENT
@@ -113,13 +115,13 @@ flowchart TB
 
 | Path | Responsibility |
 |---|---|
-| [`src/components/cmc/CmcIntelligenceWorkspace.tsx`](../src/components/cmc/CmcIntelligenceWorkspace.tsx) | Top-level `cmc-intelligence` workspace shell, currency switcher (`USD`, `EUR`, `GBP`, `JPY`, `BTC`, `ETH`), manual refresh, honest error banner, and 7-tab routing |
+| [`src/components/cmc/CmcIntelligenceWorkspace.tsx`](../src/components/cmc/CmcIntelligenceWorkspace.tsx) | Top-level `cmc-intelligence` workspace shell, currency switcher (`USD`, `EUR`, `GBP`, `JPY`, `BTC`, `ETH`), manual refresh, optional Firebase Bearer auth header attachment, honest error banner, and 7-tab routing |
 | [`src/components/cmc/CmcMarketViews.tsx`](../src/components/cmc/CmcMarketViews.tsx) | `CmcMarketOverviewSection`, `CmcExplorerSection` (plus `/info` Asset Inspector), `CmcCompareAssetsSection`, and `CmcAlertsSection` |
 | [`src/components/cmc/CmcAnalystAndEvidenceViews.tsx`](../src/components/cmc/CmcAnalystAndEvidenceViews.tsx) | `CmcAiAnalystSection` (6-stage trace + Observed Facts vs. AI Interpretation), `CmcEvidenceSection` (redacted log + interactive MCP `tools/call` runner), and `CmcAboutSection` |
 | [`src/components/cmc/cmcFormatters.ts`](../src/components/cmc/cmcFormatters.ts) | Currency, compact cap/volume, percent delta, supply, and ISO timestamp formatting helpers |
 | [`src/types/cmcTypes.ts`](../src/types/cmcTypes.ts) | Shared TypeScript interfaces for CMC responses, agent pipeline steps, alerts, evidence entries, and MCP schemas |
 | [`src/App.tsx`](../src/App.tsx) | Deep-link routing accepting `?tab=cmc-intelligence`, `?tab=cmc`, `?tab=cmc-market-intelligence`, and `#cmc-intelligence` |
-| [`src/components/layout/Navbar.tsx`](../src/components/layout/Navbar.tsx) & [`CommandPalette.tsx`](../src/components/layout/CommandPalette.tsx) | Registers the `CMC Market Intel` (`CMC 2026` badge) navigation item and `Cmd/Ctrl+K` launcher |
+| [`src/components/layout/Navbar.tsx`](../src/components/layout/Navbar.tsx) & [`CommandPalette.tsx`](../src/components/layout/CommandPalette.tsx) | Responsive shared navigation bar (accessible Quick Actions panel below `xl` preventing horizontal overflow on tablet/mobile) and `Cmd/Ctrl+K` launcher |
 
 ---
 
@@ -128,10 +130,10 @@ flowchart TB
 | Path | Responsibility |
 |---|---|
 | [`server.impl.ts`](../server.impl.ts) | Mounts `registerCmcRoutes(app, getGemini)` on the main Dr. T Express server |
-| [`src/server/cmc/cmcRouter.ts`](../src/server/cmc/cmcRouter.ts) | Express endpoints under `/api/cmc/*`, input sanitization, Bearer verification, rate limits, and JSON-RPC 2.0 `/api/cmc/mcp` dispatch |
+| [`src/server/cmc/cmcRouter.ts`](../src/server/cmc/cmcRouter.ts) | Express endpoints under `/api/cmc/*`, input sanitization, tenant-scoped Bearer verification, rate limits, idempotency support, and JSON-RPC 2.0 `/api/cmc/mcp` dispatch |
 | [`src/server/cmc/cmcClient.ts`](../src/server/cmc/cmcClient.ts) | Server-only CoinMarketCap HTTP client, env normalization, SSRF base-URL allowlist, TTL caching, pacing guard, error mapping, and redacted evidence ring buffer |
 | [`src/server/cmc/cmcAgentService.ts`](../src/server/cmc/cmcAgentService.ts) | 6-stage intent recognition, tool invocation, metric validation, grounded Gemini analysis, and honest facts-only degradation |
-| [`src/server/cmc/cmcAlertStore.ts`](../src/server/cmc/cmcAlertStore.ts) | JSON-persisted alert rule store (`.data/cmc-intelligence-alerts.json`) and batched live quote evaluator |
+| [`src/server/cmc/cmcAlertStore.ts`](../src/server/cmc/cmcAlertStore.ts) | Durable multi-instance Cloud Firestore (`cmc_market_alerts`) repository (`CmcFirestoreAlertRepository`), optimistic concurrency evaluation updates, and dev-only local file adapter |
 | [`src/server/cmc/cmcMcpServer.ts`](../src/server/cmc/cmcMcpServer.ts) | MCP tool schema registry and executor supporting `2025-11-25` and `2024-11-05` |
 
 ---
@@ -205,18 +207,18 @@ Example JSON-RPC 2.0 `tools/call`:
 
 | Method & Path | Purpose | Upstream / Storage Target | Auth Policy |
 |---|---|---|---|
-| `GET /api/cmc/status` | Server readiness (`hasCmcApiKey`, `hasGeminiApiKey`, model, cache & rate telemetry, MCP count) | Local diagnostics | Optional Bearer (`401` if invalid) |
+| `GET /api/cmc/status` | Server readiness (`hasCmcApiKey`, `hasGeminiApiKey`, `alertPersistence`, model, cache & rate telemetry, MCP count) | Local diagnostics | Optional Bearer (`401` if invalid) |
 | `GET /api/cmc/global-metrics` | Global market cap, 24h volume, BTC/ETH dominance | CMC `/v1/global-metrics/quotes/latest` | Public read (rate limited) |
 | `GET /api/cmc/listings` | Ranked listings (`limit`, `start`, `convert`, `sort`, `refresh`) | CMC `/v1/cryptocurrency/listings/latest` | Public read (rate limited) |
 | `GET /api/cmc/quotes` | Live quotes by `symbol` or `slug` (`convert`, `refresh`) | CMC `/v1/cryptocurrency/quotes/latest` | Public read (rate limited) |
 | `GET /api/cmc/info` | Official project metadata by `symbol` or `slug` | CMC `/v1/cryptocurrency/info` | Public read (rate limited) |
 | `GET /api/cmc/compare` | Side-by-side normalized quotes + metadata (`symbols` min 2, max 15) | CMC `/quotes/latest` + `/info` | Public read (rate limited) |
 | `POST /api/cmc/agent/query` | Execute 6-stage AI Market Analyst query | CMC endpoints + Gemini | Firebase Bearer **required** in `DRT_RUNTIME_ENV=production` |
-| `GET /api/cmc/alerts` | List configured Smart Alert rules | `.data/cmc-intelligence-alerts.json` | Optional Bearer (`401` if invalid) |
-| `POST /api/cmc/alerts` | Create a new price or volatility alert rule | `.data/cmc-intelligence-alerts.json` | Firebase Bearer **required** in `DRT_RUNTIME_ENV=production` |
-| `PATCH /api/cmc/alerts/:id` | Enable or pause an alert rule (`{ enabled: boolean }`) | `.data/cmc-intelligence-alerts.json` | Firebase Bearer **required** in `DRT_RUNTIME_ENV=production` |
-| `DELETE /api/cmc/alerts/:id` | Delete an alert rule by ID (`404` if missing) | `.data/cmc-intelligence-alerts.json` | Firebase Bearer **required** in `DRT_RUNTIME_ENV=production` |
-| `POST /api/cmc/alerts/evaluate` | Evaluate active rules against live batched quotes | CMC `/v1/cryptocurrency/quotes/latest` | Optional Bearer (`401` if invalid) |
+| `GET /api/cmc/alerts` | List owner-scoped Smart Alert rules | Firestore `cmc_market_alerts` | Firebase Bearer **required** in `production`/`staging`/`public_judging` |
+| `POST /api/cmc/alerts` | Create a new price or volatility alert rule (supports `Idempotency-Key`) | Firestore `cmc_market_alerts` | Firebase Bearer **required** in `production`/`staging`/`public_judging` |
+| `PATCH /api/cmc/alerts/:id` | Enable or pause an alert rule (`{ enabled: boolean }`) | Firestore `cmc_market_alerts` | Owner `ownerUid` check (`403`) + Bearer **required** in prod/staging/judging |
+| `DELETE /api/cmc/alerts/:id` | Delete an alert rule by ID (`404` if missing, `403` cross-tenant) | Firestore `cmc_market_alerts` | Owner `ownerUid` check (`403`) + Bearer **required** in prod/staging/judging |
+| `POST /api/cmc/alerts/evaluate` | Evaluate active owner-scoped rules against live batched quotes | CMC `/quotes/latest` + Firestore | Firebase Bearer **required** in `production`/`staging`/`public_judging` |
 | `GET /api/cmc/evidence` | Diagnostics, up to 60 redacted evidence entries & MCP tool schemas | In-memory ring buffer | Optional Bearer (`401` if invalid) |
 | `GET /api/cmc/mcp` | MCP server capabilities and 5 tool schemas | `CMC_MCP_TOOLS` | Public read (rate limited) |
 | `POST /api/cmc/mcp` | JSON-RPC 2.0 handler (`ping`, `initialize`, `tools/list`, `tools/call`) | CMC endpoints / AI Agent | Optional Bearer (`401` if invalid) |
@@ -225,19 +227,19 @@ Example JSON-RPC 2.0 `tools/call`:
 
 ## 12. Smart Alert Lifecycle
 
-1. **Create (`POST /api/cmc/alerts`):** Validates ticker symbol, finite numeric threshold (`> 0` for price and `volatility_24h_abs`), currency, and supported condition (`price_above`, `price_below`, `pct_24h_above`, `pct_24h_below`, `volatility_24h_abs`). Stores up to `50` rules in `.data/cmc-intelligence-alerts.json` (in-memory fallback applies on read-only filesystems).
-2. **Manage (`PATCH /api/cmc/alerts/:id`, `DELETE /api/cmc/alerts/:id`):** Toggle `enabled` (`ACTIVE` vs. `PAUSED`) or delete rules.
-3. **Evaluate (`POST /api/cmc/alerts/evaluate`):** Groups active rules by `currency`, batches unique symbols per currency into `getQuotesLatest`, updates `lastEvaluatedAt`, `lastMeasuredValue`, and `lastTriggeredAt`, and returns triggered summaries with CoinMarketCap `quoteTimestamp` provenance. *(Alerts are evaluated on demand, not via background push notifications.)*
+1. **Create (`POST /api/cmc/alerts`):** Validates ticker symbol, finite numeric threshold (`> 0` for price and `volatility_24h_abs`), currency, optional `Idempotency-Key` / `idempotencyKey`, and supported condition (`price_above`, `price_below`, `pct_24h_above`, `pct_24h_below`, `volatility_24h_abs`). Stores up to `50` owner-scoped rules per `ownerUid` in Cloud Firestore collection `cmc_market_alerts` (atomic create-if-absent for idempotent keys).
+2. **Manage (`PATCH /api/cmc/alerts/:id`, `DELETE /api/cmc/alerts/:id`):** Enforces `ownerUid` ownership (`403 FORBIDDEN` on cross-tenant access) and optimistic concurrency via `currentDocument.updateTime`.
+3. **Evaluate (`POST /api/cmc/alerts/evaluate`):** Groups active owner rules by `currency`, batches unique symbols per currency into `getQuotesLatest`, persists `lastEvaluatedAt`, `lastMeasuredValue`, `evaluationCount`, `lastEvaluationSummary`, and `lastTriggeredAt` with field-masked optimistic concurrency retries so concurrent `enabled` toggles are never clobbered. *(Legacy `.data/cmc-intelligence-alerts.json` entries can be migrated via `npm run migrate:cmc-alerts`; see [Production Hardening](CMC_PRODUCTION_HARDENING.md).)*
 
 ---
 
 ## 13. Authentication & Rate Limits
 
 * **Firebase Bearer Verification (`resolveOptionalAuthenticatedUid`):** Any request carrying an `Authorization` header is strictly validated with `verifyFirebaseIdToken`; malformed headers, empty tokens, or invalid tokens immediately reject with HTTP `401`.
-* **Production Mutation Gate:** When `DRT_RUNTIME_ENV=production`, `POST /api/cmc/agent/query`, `POST /api/cmc/alerts`, `PATCH /api/cmc/alerts/:id`, and `DELETE /api/cmc/alerts/:id` require a verified Firebase Bearer UID (`401`). In development/guest workspaces, those endpoints allow interactive evaluation under rate limits.
+* **Non-Dev Isolation & Tenant Gate:** When `DRT_RUNTIME_ENV` is `production`, `staging`, or `public_judging`, `CMC_ALERT_STORE_MODE=firestore` is **mandatory** (missing, invalid, `memory`, or `file` modes fail startup closed with `ProductionConfigurationError`), and `POST /api/cmc/agent/query` plus all Smart Alert endpoints (`GET/POST/PATCH/DELETE/evaluate` on `/api/cmc/alerts*`) require a verified Firebase Bearer UID (`401`). All alert reads and writes are scoped by `ownerUid` (or `dev-workspace` in local unauthenticated development). Ephemeral `memory` and `.data/` `file` adapters are restricted strictly to `development`.
 * **Route-Level Rate Limit Buckets (`429 CMC_RATE_LIMITED`):**
   * `GET /api/cmc/status`: `90 req/min` per IP
-  * `GET /api/cmc/global-metrics`, `/listings`, `/quotes`, `/info`, `/compare`, `/evidence`, `/alerts`, `GET /api/cmc/mcp`: `60 req/min` per IP
+  * `GET /api/cmc/global-metrics`, `/listings`, `/quotes`, `/info`, `/compare`, `/evidence`, `/alerts`, `GET /api/cmc/mcp`: `60 req/min` per UID/IP
   * `POST /api/cmc/alerts*` & `POST /api/cmc/mcp`: `30 req/min` per UID/IP
   * `POST /api/cmc/agent/query`: `20 req/min` per UID/IP
 
@@ -254,6 +256,9 @@ CMC_API_BASE_URL=https://pro-api.coinmarketcap.com
 
 # Server-side Gemini API key (required for AI commentary; facts-only fallback if omitted)
 GEMINI_API_KEY=your_gemini_api_key
+
+# Alert store persistence backend (production requires 'firestore'; dev supports 'firestore' | 'memory' | 'file')
+CMC_ALERT_STORE_MODE=firestore
 ```
 
 Install dependencies and launch locally on port `3000`:
@@ -275,26 +280,20 @@ Access the workspace directly via:
 ### Commands
 
 ```bash
-npm run test:cmc   # Runs scripts/test-cmc-intelligence.ts (7 verification sections)
-npm run lint       # Runs tsc --noEmit across the TypeScript codebase
-npm run build:dev  # Development build (Vite + esbuild server.impl.ts -> dist, build, .next)
-npm run build      # Production build (requires VITE_RUNTIME_ENV=production & Firebase config)
+npm run test:cmc        # Runs core CMC suite + Firestore alert persistence suite
+npm run test:cmc-alerts # Runs durable Firestore alert persistence & concurrency suite
+npm run migrate:cmc-alerts -- --owner-uid <uid> # Dry-run migration of legacy .data alerts
+npm run lint            # Runs tsc --noEmit across the TypeScript codebase
+npm run build:dev       # Development build (Vite + esbuild server.impl.ts -> dist, build, .next)
+npm run build           # Production build (requires VITE_RUNTIME_ENV=production & Firebase config)
 ```
 
 ### Verification Summary (`2026-12-09`)
 
-* **`npm run test:cmc`:** **PASS — `7/7` checks passed** (workspace navigation & zero-`VITE_` key hygiene, `503 CMC_API_KEY_NOT_CONFIGURED` behavior, input & base-URL validation, all 4 CMC endpoint normalizers + TTL caching, `400/401/403/429` error paths, 6-stage analyst + `geminiClient: null` facts-only degradation, Express router + Smart Alerts + MCP JSON-RPC 2.0 roundtrips). *(The optional inline live-upstream check inside `test-cmc-intelligence.ts` skips automatically when the test subshell has no `CMC_API_KEY`, and live calls were verified separately against the running server on port `3000`.)*
+* **Production Hardening Tests:** See [`docs/CMC_PRODUCTION_HARDENING.md`](CMC_PRODUCTION_HARDENING.md) for CI workflow build-gate details, responsive shared header verification (`1440x900`, `768x1024`, `390x844` with `scrollWidth <= innerWidth`), Firestore `cmc_market_alerts` persistence tests, idempotent migration verification, and live dev Cloud Firestore roundtrip evidence.
+* **`npm run test:cmc`:** **PASS — `7/7` core checks + `9/9` alert persistence checks passed** (`CMC_ALERT_STORE_MODE=firestore`, isolated HTTP Firestore REST v1 multi-instance concurrency + live dev Cloud Firestore roundtrip).
 * **`npm run lint` (`tsc --noEmit`):** **PASS — `0` errors**.
-* **`npm run build:dev`:** **PASS** — `1,999` Vite modules bundled + `dist/server.cjs`, `build/`, and `.next/` generated. *(Production `VITE_RUNTIME_ENV=production npx vite build` blocked locally because production `VITE_FIREBASE_*` variables are intentionally omitted from the sandbox.)*
-* **Live Server & Upstream Verification (`http://127.0.0.1:3000/api/cmc` with AI Studio Secrets):**
-  * `GET /api/cmc/status` -> `200 OK` (`hasCmcApiKey: true`, `hasGeminiApiKey: true`, `aiModel: "gemini-4-hydrogen"`, `mcpToolCount: 5`)
-  * `GET /api/cmc/global-metrics`, `/listings`, `/quotes`, `/info`, `/compare` -> `200 OK` with live timestamps
-  * `POST /api/cmc/agent/query` -> `200 OK` (`grounded_gemini` via `gemini-4-hydrogen` with 6 pipeline steps + observed facts; also verified `gemini_unavailable_facts_only` fallback)
-  * `POST / PATCH / POST evaluate / DELETE` on `/api/cmc/alerts*` -> `201` / `200` / `200` / `200`
-  * `GET / POST /api/cmc/mcp` -> `200 OK` (`initialize` `2025-11-25`, `tools/list` 5 tools, and `tools/call` across all 5 tools)
-  * `GET /api/cmc/evidence` -> `200 OK` (`X-CMC_PRO_API_KEY: [REDACTED]`)
-  * Security guards verified: `401` on invalid `Authorization: Bearer` tokens, `503 CMC_API_KEY_NOT_CONFIGURED` (isolated no-key server), and `429 CMC_RATE_LIMITED` (isolated burst test).
-* **Chromium Walkthrough (`1440x900`, `768x1024`, emulated `390x844`):** All 7 UI tabs and interactive flows succeeded with `0` CMC console errors and `0` failed network responses (`main` container overflow: `false` across all three viewports).
+* **`npm run build:dev`:** Verified clean Vite + esbuild bundle generation (`build`, `dist`, `.next`). Bare `npm run build` continues to fail closed cleanly when production `VITE_FIREBASE_*` environment variables are omitted.
 
 ---
 
@@ -303,6 +302,7 @@ npm run build      # Production build (requires VITE_RUNTIME_ENV=production & Fi
 | Symptom / Code | Cause | Resolution |
 |---|---|---|
 | `503 CMC_API_KEY_NOT_CONFIGURED` | `CMC_API_KEY` is unset in the server runtime | Set `CMC_API_KEY` in `.env` or runtime Secrets (no `VITE_` prefix) and restart the server. |
+| `503` Alert persistence unavailable | Firestore ADC token unavailable, IAM `403`, or missing prod `FIRESTORE_DATABASE_ID` | Verify non-dev `DRT_FIREBASE_PROJECT_ID`, `FIRESTORE_DATABASE_ID`, and `roles/datastore.user` IAM grant. |
 | `400 CMC_INVALID_INPUT` | Unsupported currency, >15 symbols, invalid ticker characters, or `< 2` compare symbols | Use supported currencies (`USD`, `EUR`, `GBP`, `JPY`, `BTC`, `ETH`) and valid comma-separated symbols. |
 | `403 CMC_PLAN_RESTRICTED` | CoinMarketCap API tier restricts a specific endpoint (e.g. certain metadata/plan routes) | Explorer/quotes and AI Analyst continue using accessible endpoints and note the plan gap transparently. |
 | `429 CMC_RATE_LIMITED` | Local route rate limit reached or CoinMarketCap returned `429` with `Retry-After` | Wait for `retryAfterSeconds` and leverage TTL-cached reads instead of `refresh=1`. |
@@ -314,9 +314,9 @@ npm run build      # Production build (requires VITE_RUNTIME_ENV=production & Fi
 ## 17. Known Limitations
 
 1. **Snapshot Telemetry Only:** CoinMarketCap endpoints used here provide point-in-time market snapshots, not historical OHLCV candlestick charts, exchange order-book depth, or news feeds.
-2. **Local Alert Persistence:** Smart Alerts persist to `.data/cmc-intelligence-alerts.json` on the Express host rather than Firestore, and are evaluated on demand rather than pushed via background webhooks.
+2. **On-Demand Alert Evaluation:** Smart Alerts persist durably in Cloud Firestore (`cmc_market_alerts`) and evaluate on demand via `POST /api/cmc/alerts/evaluate` rather than pushed via background webhooks or scheduled cron workers.
 3. **20s Gemini Timeout Margin:** Complex multi-asset comparisons near the 20-second `cmcAgentService.ts` default timeout degrade intentionally to `gemini_unavailable_facts_only`.
-4. **Shared Dr. T Header Overflow at Narrow Viewports:** While the CMC `<main>` workspace itself has zero horizontal overflow at `768px` and `390px`, Dr. T's shared outer navigation header row overflows horizontally on narrow screens.
+4. **GitHub Actions Production Secrets Pending Repo Configuration:** `.github/workflows/chatquest-live.yml` runs `bun run build:dev` and verifies the fail-closed build guard by default; configuring non-dev `VITE_FIREBASE_*` secrets in GitHub Actions unlocks full production build execution in CI.
 
 ---
 

@@ -225,6 +225,17 @@ function runFirestoreSecurityTests() {
     'CareBridge audit logs enforce owner-only reads and immutable append-only records'
   );
 
+  // TEST 19: CMC Market Intelligence Smart Alerts enforce ownerUid isolation, enum validation & immutable ownership
+  const cmcAlertsBlock = rules.match(/match\s+\/cmc_market_alerts\/\{alertId\}\s*\{([\s\S]*?)\}/)?.[1] || '';
+  assert(
+    cmcAlertsBlock.includes('resource.data.ownerUid == request.auth.uid') &&
+      cmcAlertsBlock.includes('request.resource.data.ownerUid == request.auth.uid') &&
+      cmcAlertsBlock.includes('request.resource.data.ownerUid == resource.data.ownerUid') &&
+      cmcAlertsBlock.includes('request.resource.data.createdAt == resource.data.createdAt') &&
+      rules.includes('function isValidCmcAlertDoc(data)'),
+    'CMC Market Alerts enforce ownerUid isolation, immutable owner/createdAt, and strict schema validation'
+  );
+
   console.log('\n----------------------------------------------------');
   console.log(`SUMMARY: ${passed} PASSED, ${failed} FAILED`);
   console.log('----------------------------------------------------');

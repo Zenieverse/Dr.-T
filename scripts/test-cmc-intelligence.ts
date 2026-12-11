@@ -411,6 +411,38 @@ async function main() {
     assert.ok(!uiSrc.toLowerCase().includes('enter your cmc api key'));
   });
 
+  await test('Responsive layout regression guard (390x844 Smart Alerts wrap & shared header containment)', () => {
+    const navbarSrc = fs.readFileSync(path.resolve('src/components/layout/Navbar.tsx'), 'utf8');
+    const marketViewsSrc = fs.readFileSync(path.resolve('src/components/cmc/CmcMarketViews.tsx'), 'utf8');
+    const uiSrc = fs.readFileSync(path.resolve('src/components/cmc/CmcIntelligenceWorkspace.tsx'), 'utf8');
+
+    // Shared header & nav containment (prevents tablet 768x1024 and mobile 390x844 overflow)
+    assert.match(navbarSrc, /<header className="sticky top-0 z-40 w-full max-w-full/);
+    assert.match(navbarSrc, /id="drt-header-actions-menu"/);
+    assert.match(navbarSrc, /aria-controls="drt-header-actions-menu"/);
+    assert.match(uiSrc, /min-w-0/);
+
+    // Smart Alerts header & evaluation summary must wrap on 390px viewports
+    const alertsIdx = marketViewsSrc.indexOf('export const CmcAlertsSection');
+    assert.ok(alertsIdx > -1, 'CmcAlertsSection must exist in CmcMarketViews.tsx');
+    const alertsSection = marketViewsSrc.slice(alertsIdx);
+    assert.match(
+      alertsSection,
+      /flex flex-wrap items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-2\.5/,
+      'Smart Alerts header row must use flex-wrap to prevent 390x844 horizontal overflow'
+    );
+    assert.match(
+      alertsSection,
+      /className="min-w-0 flex-1"/,
+      'Smart Alerts header title block must permit shrinking (min-w-0 flex-1)'
+    );
+    assert.match(
+      alertsSection,
+      /flex flex-wrap items-center justify-between gap-2 text-xs/,
+      'Latest Quote Evaluation header row must wrap on narrow mobile screens'
+    );
+  });
+
   await test('Missing CMC_API_KEY fails honestly with 503 CMC_API_KEY_NOT_CONFIGURED and records redacted evidence', async () => {
     const keylessClient = new CmcClient({ apiKey: '', baseUrl: 'https://pro-api.coinmarketcap.com' });
     await assert.rejects(

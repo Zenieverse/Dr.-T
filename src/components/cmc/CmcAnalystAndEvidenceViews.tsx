@@ -364,7 +364,7 @@ export const CmcEvidenceSection: React.FC<{
     <div className="space-y-4">
       {/* Server Telemetry Summary */}
       {status && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-white border border-slate-200 rounded-lg p-3.5">
             <div className="text-[11px] font-mono uppercase text-slate-500">Server CMC Key</div>
             <div className="mt-1 text-sm font-mono font-semibold text-slate-900">
@@ -387,6 +387,14 @@ export const CmcEvidenceSection: React.FC<{
             <div className="text-[11px] font-mono uppercase text-slate-500">Rate-Limit Guard</div>
             <div className="mt-1 text-sm font-mono tabular-nums font-semibold text-slate-900">
               {status.rateLimit.recentRequestsLastMinute} / {status.rateLimit.maxRequestsPerMinute} req/min
+            </div>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
+            <div className="text-[11px] font-mono uppercase text-slate-500">Alert Storage</div>
+            <div className="mt-1 text-sm font-mono font-semibold text-slate-900">
+              {status.alertPersistence
+                ? `${status.alertPersistence.mode} (${status.alertPersistence.durableAcrossRestarts ? 'Durable' : 'Dev-Only'})`
+                : 'Unverified'}
             </div>
           </div>
         </div>
