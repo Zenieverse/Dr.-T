@@ -236,15 +236,17 @@ function runFirestoreSecurityTests() {
     'CMC Market Alerts enforce ownerUid isolation, immutable owner/createdAt, and strict schema validation'
   );
 
-  // TEST 20: Presage VitalGarden sessions & consents enforce strict owner isolation and immutable sessionMode
+  // TEST 20: Presage VitalGarden sessions & consents enforce strict owner isolation, Demo exclusion & immutable sessionMode
   const vgSessionsBlock = rules.match(/match\s+\/vitalgarden_sessions\/\{sessionId\}\s*\{([\s\S]*?)\}/)?.[1] || '';
   const vgConsentsBlock = rules.match(/match\s+\/vitalgarden_consents\/\{userId\}\s*\{([\s\S]*?)\}/)?.[1] || '';
+  const vgSessionValidatorBlock = rules.match(/function\s+isValidVitalGardenSessionDoc\s*\(data\)\s*\{([\s\S]*?)\}/)?.[1] || '';
   assert(
     vgSessionsBlock.includes('resource.data.userId == request.auth.uid') &&
       vgSessionsBlock.includes('request.resource.data.userId == request.auth.uid') &&
       vgSessionsBlock.includes('request.resource.data.sessionMode == resource.data.sessionMode') &&
-      rules.includes('function isValidVitalGardenSessionDoc(data)'),
-    'VitalGarden sessions enforce owner isolation, immutable userId/sessionMode, and minimal schema checks'
+      vgSessionValidatorBlock.includes("data.sessionMode in ['live', 'mindfulness']") &&
+      !vgSessionValidatorBlock.includes("'demo'"),
+    'VitalGarden sessions enforce owner isolation, Demo exclusion, immutable userId/sessionMode, and minimal schema checks'
   );
   assert(
     vgConsentsBlock.includes('allow get: if isOwner(userId)') &&

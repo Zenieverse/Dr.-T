@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   HelpCircle,
 } from 'lucide-react';
+import { auth, signInWithGoogle, subscribeAuthState } from '../../services/firebase';
 import { VitalGardenClientService } from '../../services/vitalGardenService';
 import {
   VitalGardenPrivacyService,
@@ -33,7 +34,6 @@ import {
   type VitalGardenAccessibilitySettings,
   type VitalGardenConsentRecord,
   type VitalGardenSdkReadiness,
-  type VitalGardenSessionMode,
   type VitalGardenSessionRecord,
   type VitalGardenUserGoals,
 } from '../../types/vitalGarden';
@@ -50,8 +50,11 @@ type VitalGardenSubView =
 
 export const VitalGardenApp: React.FC = () => {
   const [subView, setSubView] = useState<VitalGardenSubView>('home');
-  const [sessionInitialMode, setSessionInitialMode] = useState<VitalGardenSessionMode>('live');
   const [readiness, setReadiness] = useState<VitalGardenSdkReadiness | null>(null);
+  const [isSignedIn, setIsSignedIn] = useState<boolean>(() => Boolean(auth.currentUser));
+  const [accountLabel, setAccountLabel] = useState<string>(() =>
+    auth.currentUser?.email || auth.currentUser?.displayName || resolveVitalGardenUserId()
+  );
   const [consent, setConsent] = useState<VitalGardenConsentRecord>(() =>
     createDefaultConsentRecord(resolveVitalGardenUserId())
   );
@@ -75,17 +78,45 @@ export const VitalGardenApp: React.FC = () => {
     setReadiness(sdkStatus);
     setConsent(consentRec);
     setSessions(sessionList);
+    setGoals(VitalGardenPrivacyService.loadUserGoals());
+    setA11y(VitalGardenPrivacyService.loadAccessibility());
   }, []);
 
   useEffect(() => {
     void refreshAll();
+    const unsubscribe = subscribeAuthState((user) => {
+      setIsSignedIn(Boolean(user));
+      setAccountLabel(user?.email || user?.displayName || resolveVitalGardenUserId());
+      void refreshAll();
+    });
+    return () => unsubscribe();
+  }, [refreshAll]);
+
+  const handleExportData = useCallback(async () => {
+    const payload = await VitalGardenSessionService.exportUserData({ consent, goals });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `vitalgarden-export-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, [consent, goals]);
+
+  const handleSignInGoogle = useCallback(async () => {
+    await signInWithGoogle();
+    await refreshAll();
   }, [refreshAll]);
 
   const progression = evaluateGardenProgression(sessions);
 
   const navButtons: Array<{ id: VitalGardenSubView; label: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'Sanctuary Home', icon: <Home className="w-4 h-4" /> },
-    { id: 'session', label: 'Live & Demo Garden', icon: <Camera className="w-4 h-4" /> },
+    { id: 'session', label: 'Live Camera Garden', icon: <Camera className="w-4 h-4" /> },
     { id: 'mindfulness', label: 'Mindfulness Studio', icon: <Wind className="w-4 h-4" /> },
     { id: 'achievements', label: 'Goals & Seeds', icon: <Award className="w-4 h-4" /> },
     { id: 'history', label: 'History', icon: <History className="w-4 h-4" /> },
@@ -107,7 +138,9 @@ export const VitalGardenApp: React.FC = () => {
               <div className="text-sm font-bold text-white leading-tight">
                 Presage VitalGarden <span className="text-[10px] font-mono text-emerald-300/80">v{VITALGARDEN_APP_VERSION}</span>
               </div>
-              <div className="text-[11px] text-emerald-300/90">Non-Diagnostic Living Sanctuary</div>
+              <div className="text-[11px] text-emerald-300/90">
+                Non-Diagnostic Living Sanctuary · {isSignedIn ? 'Cloud Sync' : 'Local Sandbox'}
+              </div>
             </div>
           </div>
 
@@ -139,14 +172,7 @@ export const VitalGardenApp: React.FC = () => {
             readiness={readiness}
             consent={consent}
             progression={progression}
-            onStartLiveFlow={() => {
-              setSessionInitialMode('live');
-              setSubView('session');
-            }}
-            onStartDemoFlow={() => {
-              setSessionInitialMode('demo');
-              setSubView('session');
-            }}
+            onStartLiveFlow={() => setSubView('session')}
             onStartMindfulness={() => setSubView('mindfulness')}
             onOpenConsent={() => setSubView('consent')}
             onOpenAchievements={() => setSubView('achievements')}
@@ -156,7 +182,6 @@ export const VitalGardenApp: React.FC = () => {
 
         {subView === 'session' && (
           <VitalGardenSession
-            initialMode={sessionInitialMode}
             readiness={readiness}
             consent={consent}
             progression={progression}
@@ -168,6 +193,7 @@ export const VitalGardenApp: React.FC = () => {
             onConsentChange={setConsent}
             onSessionSaved={refreshAll}
             onEnterMindfulness={() => setSubView('mindfulness')}
+            onOpenHelp={() => setSubView('help')}
           />
         )}
 
@@ -202,6 +228,7 @@ export const VitalGardenApp: React.FC = () => {
               await VitalGardenSessionService.deleteAllSessions();
               await refreshAll();
             }}
+            onExportData={handleExportData}
           />
         )}
 
@@ -214,12 +241,9 @@ export const VitalGardenApp: React.FC = () => {
               await refreshAll();
             }}
             onWithdrawConsent={async () => {
+              await VitalGardenClientService.revokeConsentOnServer();
               const updated = await VitalGardenPrivacyService.withdrawConsent();
               setConsent(updated);
-            }}
-            onEnterDemoMode={() => {
-              setSessionInitialMode('demo');
-              setSubView('session');
             }}
             onEnterMindfulness={() => setSubView('mindfulness')}
           />
@@ -229,6 +253,9 @@ export const VitalGardenApp: React.FC = () => {
           <VitalGardenSettings
             consent={consent}
             a11y={a11y}
+            isSignedIn={isSignedIn}
+            accountLabel={accountLabel}
+            onSignInGoogle={handleSignInGoogle}
             onUpdateConsent={async (updates) => {
               const updated = await VitalGardenPrivacyService.saveConsent(updates);
               setConsent(updated);
@@ -237,6 +264,7 @@ export const VitalGardenApp: React.FC = () => {
               }
             }}
             onWithdrawConsent={async () => {
+              await VitalGardenClientService.revokeConsentOnServer();
               const updated = await VitalGardenPrivacyService.withdrawConsent();
               setConsent(updated);
             }}
@@ -244,6 +272,7 @@ export const VitalGardenApp: React.FC = () => {
               VitalGardenPrivacyService.saveAccessibility(next);
               setA11y(next);
             }}
+            onExportData={handleExportData}
             onDeleteAllSessions={async () => {
               await VitalGardenSessionService.deleteAllSessions();
               await refreshAll();

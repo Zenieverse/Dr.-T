@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { History, Trash2, ShieldCheck, AlertTriangle, Wind } from 'lucide-react';
+import { History, Trash2, ShieldCheck, AlertTriangle, Wind, Download } from 'lucide-react';
 import { getSeedDisplayName, getZoneDisplayName } from '../../services/vitalGardenService';
 import type {
   VitalGardenSessionMode,
@@ -10,12 +10,14 @@ interface VitalGardenHistoryProps {
   sessions: VitalGardenSessionRecord[];
   onDeleteSession: (sessionId: string) => Promise<void>;
   onDeleteAll: () => Promise<void>;
+  onExportData?: () => Promise<void>;
 }
 
 export const VitalGardenHistory: React.FC<VitalGardenHistoryProps> = ({
   sessions,
   onDeleteSession,
   onDeleteAll,
+  onExportData,
 }) => {
   const [filter, setFilter] = useState<'all' | VitalGardenSessionMode>('all');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -32,12 +34,12 @@ export const VitalGardenHistory: React.FC<VitalGardenHistoryProps> = ({
             <span>Minimalist Session Archive</span>
           </h2>
           <p className="text-xs text-slate-300 mt-1">
-            Only minimal participation metadata and consent records are stored—never video frames or raw continuous physiological traces. Live sessions and Demo sessions remain strictly separated.
+            Only minimal participation summaries and consent records are stored—never video frames or raw physiological traces.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(['all', 'live', 'mindfulness', 'demo'] as const).map((tab) => (
+          {(['all', 'live', 'mindfulness'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -52,11 +54,20 @@ export const VitalGardenHistory: React.FC<VitalGardenHistoryProps> = ({
                 ? `All (${sessions.length})`
                 : tab === 'live'
                   ? 'Live Camera'
-                  : tab === 'mindfulness'
-                    ? 'Mindfulness'
-                    : 'Demo Simulation'}
+                  : 'Mindfulness Studio'}
             </button>
           ))}
+
+          {onExportData && (
+            <button
+              type="button"
+              onClick={() => void onExportData()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/35 text-teal-200 text-xs font-semibold transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export JSON</span>
+            </button>
+          )}
 
           {sessions.length > 0 && !confirmClearAll && (
             <button
@@ -97,7 +108,7 @@ export const VitalGardenHistory: React.FC<VitalGardenHistoryProps> = ({
         <div className="rounded-xl border border-white/10 bg-black/20 py-12 text-center space-y-2">
           <p className="text-sm font-semibold text-slate-200">No recorded VitalGarden sessions yet.</p>
           <p className="text-xs text-slate-400">
-            Start a Live Camera or Demo Simulation session and save your summary to see your garden timeline.
+            Complete a Live Camera Garden or Mindfulness Studio session and save your summary to see your garden timeline.
           </p>
         </div>
       ) : (

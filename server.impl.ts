@@ -5425,6 +5425,37 @@ app.post('/api/presage/wellness-insights', async (req, res) => {
 // Isolated SmartSpectra adapter with zero frame storage & opt-in AI reflection
 // ========================================================
 
+async function resolveVitalGardenActor(req: express.Request): Promise<{
+  ownerScope: string;
+  isAuthenticated: boolean;
+}> {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (authHeader) {
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!match || !match[1]) {
+      throw new HttpAuthError(401, 'Malformed Authorization Bearer header.');
+    }
+    const claims = await verifyFirebaseIdToken(match[1].trim());
+    return {
+      ownerScope: `uid:${claims.sub}`,
+      isAuthenticated: true,
+    };
+  }
+  return {
+    ownerScope: `guest:${getClientIpKey(req)}`,
+    isAuthenticated: false,
+  };
+}
+
+function enforceVitalGardenMaxBytes(req: express.Request, maxBytes: number): void {
+  const contentLength = Number(req.headers['content-length'] || 0);
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    const err: any = new Error(`Payload exceeds ${maxBytes} byte limit.`);
+    err.statusCode = 413;
+    throw err;
+  }
+}
+
 app.get('/api/vitalgarden/status', (req, res) => {
   try {
     checkRateLimit(`vg-status:${getClientIpKey(req)}`, 120, 60_000);
@@ -5441,12 +5472,37 @@ app.get('/api/vitalgarden/status', (req, res) => {
 
 app.post('/api/vitalgarden/session/start', async (req, res) => {
   try {
-    checkRateLimit(`vg-start:${getClientIpKey(req)}`, 30, 60_000);
+    enforceVitalGardenMaxBytes(req, 16_384);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-start:${actor.ownerScope}`, 30, 60_000);
+
+    const consentGranted = req.body?.consentGranted === true;
+    const consentVersion =
+      typeof req.body?.consentVersion === 'string' ? req.body.consentVersion.trim().slice(0, 64) : '';
+    if (!consentGranted || !consentVersion) {
+      return res.status(403).json({
+        ok: false,
+        state: 'CONSENT_REQUIRED',
+        diagnosticMessage: 'Explicit camera consent is required before starting live SmartSpectra capture.',
+      });
+    }
+
     const telemetryEnabled = req.body?.telemetryEnabled !== false;
     const service = VitalGardenServerService.getInstance();
-    const result = await service.startSession({ telemetryEnabled });
-    return res.status(result.ok ? 200 : 503).json(result);
+    const result = await service.startSession({
+      telemetryEnabled,
+      consentGranted: true,
+      consentVersion,
+      ownerScope: actor.ownerScope,
+    });
+    return res.status(result.status || (result.ok ? 200 : 503)).json(result);
   } catch (err: any) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ ok: false, state: 'ERROR', diagnosticMessage: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ ok: false, state: 'ERROR', diagnosticMessage: err.message });
+    }
     if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
       return res.status(429).json({ ok: false, state: 'ERROR', diagnosticMessage: err.message });
     }
@@ -5461,16 +5517,29 @@ app.post('/api/vitalgarden/session/start', async (req, res) => {
 
 app.post('/api/vitalgarden/session/frame', async (req, res) => {
   try {
-    // Max ~10 FPS ceiling across a 60s sliding window per client IP
-    checkRateLimit(`vg-frame:${getClientIpKey(req)}`, 600, 60_000);
-    const { sessionId, frameBase64, width, height, stride, timestampUs } = req.body || {};
+    enforceVitalGardenMaxBytes(req, 5_000_000);
+    const actor = await resolveVitalGardenActor(req);
+    // Max ~10 FPS ceiling across a 60s sliding window per actor scope
+    checkRateLimit(`vg-frame:${actor.ownerScope}`, 600, 60_000);
+    const { sessionId, sessionToken: bodyToken, frameBase64, width, height, stride, timestampUs } = req.body || {};
+    const headerToken = typeof req.headers['x-vitalgarden-session-token'] === 'string'
+      ? req.headers['x-vitalgarden-session-token'].trim()
+      : undefined;
+    const sessionToken = headerToken || (typeof bodyToken === 'string' ? bodyToken.trim() : undefined);
+
     if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 96) {
       return res.status(400).json({
         accepted: false,
         errorMessage: 'Invalid or missing sessionId.',
       });
     }
-    if (typeof frameBase64 !== 'string' || frameBase64.length === 0 || frameBase64.length > 6_000_000) {
+    if (!sessionToken || sessionToken.length > 128) {
+      return res.status(403).json({
+        accepted: false,
+        errorMessage: 'Missing VitalGarden session capability token.',
+      });
+    }
+    if (typeof frameBase64 !== 'string' || frameBase64.length === 0 || frameBase64.length > 4_000_000) {
       return res.status(400).json({
         accepted: false,
         errorMessage: 'Invalid or oversized frame payload.',
@@ -5497,14 +5566,22 @@ app.post('/api/vitalgarden/session/frame', async (req, res) => {
     const service = VitalGardenServerService.getInstance();
     const result = await service.processFrame({
       sessionId,
+      sessionToken,
+      ownerScope: actor.ownerScope,
       frameBuffer,
       width: w,
       height: h,
       stride: s,
       timestampUs: ts,
     });
-    return res.json(result);
+    return res.status(result.status || 200).json(result);
   } catch (err: any) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ accepted: false, errorMessage: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ accepted: false, errorMessage: err.message });
+    }
     if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
       return res.status(429).json({ accepted: false, errorMessage: err.message });
     }
@@ -5518,12 +5595,30 @@ app.post('/api/vitalgarden/session/frame', async (req, res) => {
 
 app.post('/api/vitalgarden/session/stop', async (req, res) => {
   try {
-    checkRateLimit(`vg-stop:${getClientIpKey(req)}`, 60, 60_000);
+    enforceVitalGardenMaxBytes(req, 8_192);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-stop:${actor.ownerScope}`, 60, 60_000);
     const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.slice(0, 96) : undefined;
+    const headerToken = typeof req.headers['x-vitalgarden-session-token'] === 'string'
+      ? req.headers['x-vitalgarden-session-token'].trim()
+      : undefined;
+    const bodyToken = typeof req.body?.sessionToken === 'string' ? req.body.sessionToken.trim() : undefined;
+    const sessionToken = headerToken || bodyToken;
+
     const service = VitalGardenServerService.getInstance();
-    const result = await service.stopSession(sessionId);
-    return res.json(result);
+    const result = await service.stopSession(sessionId, {
+      sessionToken,
+      ownerScope: actor.ownerScope,
+      consentWithdrawn: req.body?.consentWithdrawn === true,
+    });
+    return res.status(result.status || 200).json(result);
   } catch (err: any) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ stopped: false, state: 'ERROR', error: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ stopped: false, state: 'ERROR', error: err.message });
+    }
     if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
       return res.status(429).json({ stopped: false, state: 'ERROR', error: err.message });
     }
@@ -5532,9 +5627,34 @@ app.post('/api/vitalgarden/session/stop', async (req, res) => {
   }
 });
 
+app.post('/api/vitalgarden/consent/revoke', async (req, res) => {
+  try {
+    enforceVitalGardenMaxBytes(req, 8_192);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-revoke:${actor.ownerScope}`, 30, 60_000);
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.revokeConsentForOwner(actor.ownerScope);
+    return res.json(result);
+  } catch (err: any) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ ok: false, error: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ ok: false, error: err.message });
+    }
+    if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+      return res.status(429).json({ ok: false, error: err.message });
+    }
+    console.error('[API /api/vitalgarden/consent/revoke] Error:', err?.message || err);
+    return res.status(500).json({ ok: false, error: 'Unable to revoke VitalGarden consent cleanly.' });
+  }
+});
+
 app.post('/api/vitalgarden/reflection', async (req, res) => {
   try {
-    checkRateLimit(`vg-reflect:${getClientIpKey(req)}`, 20, 60_000);
+    enforceVitalGardenMaxBytes(req, 16_384);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-reflect:${actor.ownerScope}`, 20, 60_000);
     const body = req.body || {};
     const requestedMode =
       body.sessionMode === 'demo'
@@ -5542,6 +5662,9 @@ app.post('/api/vitalgarden/reflection', async (req, res) => {
         : body.sessionMode === 'mindfulness'
           ? 'mindfulness'
           : 'live';
+    if (requestedMode === 'demo') {
+      return res.status(403).json({ error: 'Demo sessions do not generate persisted AI reflections.' });
+    }
     const service = VitalGardenServerService.getInstance();
     const result = await service.generateOptInReflection({
       aiReflectionOptIn: body.aiReflectionOptIn === true,
@@ -5557,6 +5680,12 @@ app.post('/api/vitalgarden/reflection', async (req, res) => {
     }
     return res.json(result.data);
   } catch (err: any) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ error: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ error: err.message });
+    }
     if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
       return res.status(429).json({ error: err.message });
     }

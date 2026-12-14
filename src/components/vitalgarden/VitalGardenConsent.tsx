@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Camera, Lock, EyeOff, CheckCircle2, PlayCircle, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Camera, Lock, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
   VITALGARDEN_CONSENT_VERSION,
   VITALGARDEN_PRIVACY_DISCLOSURES,
@@ -14,7 +14,6 @@ interface VitalGardenConsentProps {
     retentionDays: 0 | 7 | 30 | 90;
   }) => Promise<void>;
   onWithdrawConsent: () => Promise<void>;
-  onEnterDemoMode?: () => void;
   onEnterMindfulness?: () => void;
   busy?: boolean;
 }
@@ -23,7 +22,6 @@ export const VitalGardenConsent: React.FC<VitalGardenConsentProps> = ({
   consent,
   onGrantConsent,
   onWithdrawConsent,
-  onEnterDemoMode,
   onEnterMindfulness,
   busy = false,
 }) => {
@@ -188,16 +186,6 @@ export const VitalGardenConsent: React.FC<VitalGardenConsentProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-teal-400/40 bg-teal-500/15 hover:bg-teal-500/25 text-teal-100 text-sm font-semibold transition cursor-pointer"
             >
               <span>Use Mindfulness Studio (No Camera)</span>
-            </button>
-          )}
-          {onEnterDemoMode && (
-            <button
-              type="button"
-              onClick={onEnterDemoMode}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 text-sm font-semibold transition cursor-pointer"
-            >
-              <PlayCircle className="w-4 h-4" />
-              <span>Explore Demo Mode</span>
             </button>
           )}
         </div>

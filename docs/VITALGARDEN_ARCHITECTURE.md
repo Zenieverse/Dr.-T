@@ -6,19 +6,20 @@
 Browser (React 18 + Tailwind + Vite)
  ├── VitalGardenApp (sub-views: home | session | mindfulness | achievements | history | consent | settings | help)
  ├── VitalGardenConsent (explicit camera consent gate v2, enableTelemetry opt-out, aiReflectionOptIn OFF, retentionDays)
- ├── VitalGardenSession (camera lifecycle, Pause/Resume, Demo Mode timer, Stop cleanup on unmount)
+ ├── VitalGardenSession (camera lifecycle, visibilitychange auto-pause, Pause/Resume, Withdraw Consent, Stop cleanup)
  │     ├── navigator.mediaDevices.getUserMedia({ video: 640x480@30fps, audio: false }) [Live Mode only]
  │     └── Offscreen canvas 320x240 RGBA -> packed RGB Uint8Array -> base64 -> POST /api/vitalgarden/session/frame
  ├── VitalGardenMindfulness (camera-free 1m/3m/5m guided breathing programs + 4-6 pacer)
  ├── VitalGardenScene (living SVG tree, canopy breathing, pond ripples, 4 zones, 4 weather layers, Pause & Stop HUD)
  └── VitalGardenClientService / VitalGardenPrivacyService / VitalGardenSessionService
        │
-       ▼ HTTPS / REST (isolated /api/vitalgarden/*, per-IP rate limiting + payload bounds)
+       ▼ HTTPS / REST (isolated /api/vitalgarden/*, Bearer + X-VitalGarden-Session-Token, rate limiting + payload bounds)
 Express 5 Backend (server.impl.ts)
  ├── GET  /api/vitalgarden/status         -> VitalGardenServerService.getReadinessStatus()
- ├── POST /api/vitalgarden/session/start  -> VitalGardenServerService.startSession({ telemetryEnabled })
- ├── POST /api/vitalgarden/session/frame  -> VitalGardenServerService.processFrame(...) [<=1280x960, <=6MB b64]
- ├── POST /api/vitalgarden/session/stop   -> VitalGardenServerService.stopSession(sessionId)
+ ├── POST /api/vitalgarden/session/start  -> VitalGardenServerService.startSession({ telemetryEnabled, consentGranted, ownerScope })
+ ├── POST /api/vitalgarden/session/frame  -> VitalGardenServerService.processFrame(...) [<=1280x960, <=4MB b64, 6s stale expiry]
+ ├── POST /api/vitalgarden/session/stop   -> VitalGardenServerService.stopSession(sessionId, auth)
+ ├── POST /api/vitalgarden/consent/revoke -> VitalGardenServerService.revokeConsentForOwner(ownerScope)
  └── POST /api/vitalgarden/reflection     -> VitalGardenServerService.generateOptInReflection(...) [HTTP 403 if opted out]
        │
        ▼ Pure-FFI C ABI (koffi)
@@ -49,17 +50,17 @@ Defined in `src/types/vitalGarden.ts` and surfaced in `VitalGardenLiveSignalsPan
 | `AUTHENTICATION_FAILED` | SmartSpectra reported `kAuthenticationFailed` (`code=2`) or `kCreditExhausted` (`code=4`). |
 | `SDK_UNAVAILABLE` | Native FFI library or SDK configuration failed (`kConfigurationFailed`). |
 | `CONSENT_REQUIRED` | User selected Live Mode without active `cameraConsentGranted`; blocks `getUserMedia`. |
-| `CAMERA_PERMISSION_REQUIRED` | Browser denied/blocked camera permission; offers Retry, Mindfulness Studio, or Demo Mode. |
-| `CAMERA_UNAVAILABLE` | No webcam hardware or `navigator.mediaDevices` unavailable. |
+| `CAMERA_PERMISSION_REQUIRED` | Browser denied/blocked camera permission; offers Retry or Camera-Free Mindfulness Studio. |
+| `CAMERA_UNAVAILABLE` | No webcam hardware, track ended mid-session, or camera busy in another app (`NotReadableError`). |
 | `SIGNAL_INITIALIZING` | Camera stream acquired and server SmartSpectra session initializing. |
 | `SIGNAL_ACQUIRING` | Live RGB frames streaming cleanly; waiting for stable optical signal from SDK. |
 | `SIGNAL_QUALITY_INSUFFICIENT` | Framing/lighting validation warning or unstable/low-confidence metric; surfaced honestly with hint. |
 | `LIVE_READY` | Native SDK runtime + `PRESAGE_API_KEY` present on server; awaiting live consented session (`authVerified` remains `false` until live metrics arrive). |
-| `LIVE_RUNNING` | Active session receiving verified live decoded SmartSpectra metrics (`authVerified: true`). |
-| `PAUSED` | User paused active session cleanly; frame capture timer & elapsed clock halted. |
-| `SIGNAL_UNAVAILABLE` | Session queried without verified decoded packet values. |
+| `LIVE_RUNNING` | Active session receiving fresh verified live decoded SmartSpectra metrics within the last 6s (`authVerified: true`). |
+| `PAUSED` | User paused active session (or backgrounded tab); frame capture timer & elapsed clock halted. |
+| `SIGNAL_UNAVAILABLE` | Session queried without fresh decoded packet values (including stale packets > 6s old). |
 | `SESSION_STOPPED` | Stream tracks stopped, interval timers cleared, and `stopAsync()` / `destroy()` invoked on SDK. |
-| `DEMO_MODE` | Synthetic walkthrough stream with permanent amber banner (`mode: 'demo'`). |
+| `DEMO_MODE` | Legacy state reserved for isolated automated unit verification only (excluded from production UI). |
 | `ERROR` | Real SDK/FFI error (`kNonMonotonicTimestamp`, `kFrameConversionFailed`, etc.) or network error. |
 
 ---

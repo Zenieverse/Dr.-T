@@ -41,7 +41,6 @@ interface VitalGardenControlsProps {
   onSelectWeather: (weather: GardenWeatherId) => void;
   onChangeA11y: (next: VitalGardenAccessibilitySettings) => void;
   onStartLive: () => void;
-  onStartDemo: () => void;
   onPauseSession?: () => void;
   onResumeSession?: () => void;
   onStopSession: () => void;
@@ -64,7 +63,6 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
   onSelectWeather,
   onChangeA11y,
   onStartLive,
-  onStartDemo,
   onPauseSession,
   onResumeSession,
   onStopSession,
@@ -75,31 +73,20 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
         <div className="flex flex-wrap items-center gap-3">
           {!isActive ? (
-            <>
-              <button
-                type="button"
-                onClick={onStartLive}
-                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition cursor-pointer"
-              >
-                <Camera className="w-4 h-4" />
-                <span>
-                  {cameraConsentGranted
-                    ? sdkReadyForLive
-                      ? 'Start Live Camera Session'
-                      : 'Check Live SDK Readiness'
-                    : 'Review Consent & Start Live'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onStartDemo}
-                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 font-semibold text-sm transition cursor-pointer"
-              >
-                <Play className="w-4 h-4" />
-                <span>Start Demo Simulation</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onStartLive}
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition cursor-pointer"
+            >
+              <Camera className="w-4 h-4" />
+              <span>
+                {cameraConsentGranted
+                  ? sdkReadyForLive
+                    ? 'Start Live Camera Session'
+                    : 'Check Live SDK Readiness'
+                  : 'Review Consent & Start Live'}
+              </span>
+            </button>
           ) : (
             <>
               {(onPauseSession || onResumeSession) && (
@@ -118,7 +105,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
                 className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition cursor-pointer"
               >
                 <Square className="w-4 h-4 fill-current" />
-                <span>Stop {mode === 'demo' ? 'Demo' : 'Camera'} Session</span>
+                <span>Stop {mode === 'mindfulness' ? 'Session' : 'Camera Session'}</span>
               </button>
             </>
           )}

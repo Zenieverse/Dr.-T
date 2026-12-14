@@ -11,8 +11,10 @@
  * - Optional AI reflection (gemini-4-hydrogen) is strictly gated behind explicit user opt-in (OFF by default).
  */
 
+import crypto from 'crypto';
 import { createRequire } from 'module';
 import type { GoogleGenAI } from '@google/genai';
+import { PresageServerService } from './presageServerService';
 import {
   VITALGARDEN_APP_VERSION,
   type ExpressionSignalReading,
@@ -445,11 +447,28 @@ export function checkRuntimeCompatibility(): {
   return { supported: true, nativePlatform, nodeVersion };
 }
 
+const SESSION_MAX_LIFETIME_MS = 15 * 60_000;
+const SESSION_IDLE_TIMEOUT_MS = 3 * 60_000;
+const STALE_METRICS_MAX_AGE_MS = 6_000;
+
+function timingSafeTokenMatch(expected: string | null, provided: string | undefined): boolean {
+  if (!expected || !provided) return false;
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(provided, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export class VitalGardenServerService {
   private static instance: VitalGardenServerService | null = null;
 
   private sdk: any = null;
   private activeSessionId: string | null = null;
+  private activeSessionToken: string | null = null;
+  private activeOwnerScope: string | null = null;
+  private sessionStartedAtMs = 0;
+  private sessionLastActivityAtMs = 0;
+  private lastMetricsReceivedAtMs = 0;
   private isStartingOrRunning = false;
   private lastSentTimestampUs = 0;
   private lastDecodedRaw: any = null;
@@ -458,6 +477,7 @@ export class VitalGardenServerService {
   private lastSdkError: VitalGardenLiveSignals['sdkError'] = null;
   private authVerifiedInActiveSession = false;
   private telemetryEnabled = true;
+  private revokedOwnerScopes = new Set<string>();
 
   public static getInstance(): VitalGardenServerService {
     if (!VitalGardenServerService.instance) {
@@ -471,10 +491,66 @@ export class VitalGardenServerService {
   }
 
   private getConfiguredApiKey(): string {
-    return (process.env.PRESAGE_API_KEY || '').trim();
+    return (process.env.PRESAGE_API_KEY || '')
+      .trim()
+      .replace(/^(['"])(.*)\1$/, '$2')
+      .trim();
+  }
+
+  private async enforceSessionExpiryIfNeeded(): Promise<boolean> {
+    if (!this.sdk || !this.isStartingOrRunning) return false;
+    const now = Date.now();
+    const ageExceeded =
+      this.sessionStartedAtMs > 0 && now - this.sessionStartedAtMs > SESSION_MAX_LIFETIME_MS;
+    const idleExceeded =
+      this.sessionLastActivityAtMs > 0 && now - this.sessionLastActivityAtMs > SESSION_IDLE_TIMEOUT_MS;
+    if (ageExceeded || idleExceeded) {
+      await this.forceCleanupActiveSession();
+      return true;
+    }
+    return false;
+  }
+
+  private getFreshDecodedMetrics(nowMs = Date.now()): { metrics: any | null; isStale: boolean } {
+    if (!this.lastDecodedRaw) {
+      return { metrics: null, isStale: false };
+    }
+    if (
+      this.lastMetricsReceivedAtMs > 0 &&
+      nowMs - this.lastMetricsReceivedAtMs > STALE_METRICS_MAX_AGE_MS
+    ) {
+      this.lastDecodedRaw = null;
+      this.lastMetricsReceivedAtMs = 0;
+      return { metrics: null, isStale: true };
+    }
+    return { metrics: this.lastDecodedRaw, isStale: false };
+  }
+
+  public async revokeConsentForOwner(ownerScope: string): Promise<{
+    ok: true;
+    stoppedActiveSession: boolean;
+    state: VitalGardenSignalState;
+  }> {
+    this.revokedOwnerScopes.add(ownerScope);
+    if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === ownerScope)) {
+      await this.forceCleanupActiveSession();
+      return { ok: true, stoppedActiveSession: true, state: 'SESSION_STOPPED' };
+    }
+    return { ok: true, stoppedActiveSession: false, state: 'CONSENT_REQUIRED' };
   }
 
   public getReadinessStatus(): VitalGardenSdkReadiness {
+    if (
+      this.sdk &&
+      this.isStartingOrRunning &&
+      ((this.sessionStartedAtMs > 0 &&
+        Date.now() - this.sessionStartedAtMs > SESSION_MAX_LIFETIME_MS) ||
+        (this.sessionLastActivityAtMs > 0 &&
+          Date.now() - this.sessionLastActivityAtMs > SESSION_IDLE_TIMEOUT_MS))
+    ) {
+      void this.forceCleanupActiveSession();
+    }
+
     const runtime = checkRuntimeCompatibility();
     const mod = runtime.supported ? loadSmartSpectraModule() : null;
     const apiKey = this.getConfiguredApiKey();
@@ -482,6 +558,7 @@ export class VitalGardenServerService {
     const hasApiKey = apiKey.length > 0;
     const sdkReadyForLive = runtime.supported && sdkInstalled && hasApiKey;
     const aiReflectionConfigured = Boolean((process.env.GEMINI_API_KEY || '').trim());
+    const fresh = this.getFreshDecodedMetrics();
 
     let state: VitalGardenSdkReadiness['state'] = 'LIVE_READY';
     let diagnosticMessage =
@@ -497,7 +574,7 @@ export class VitalGardenServerService {
     } else if (!hasApiKey) {
       state = 'CREDENTIAL_NOT_CONFIGURED';
       diagnosticMessage =
-        'PRESAGE_API_KEY is not configured in server environment variables or secrets. Live SmartSpectra capture requires an authorized key; Demo Mode and Camera-Free Mindfulness Studio remain available.';
+        'PRESAGE_API_KEY is not configured in server environment variables or secrets. Live SmartSpectra capture requires an authorized key; Camera-Free Mindfulness Studio remains available.';
     } else if (
       this.lastSdkError &&
       (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)
@@ -508,8 +585,8 @@ export class VitalGardenServerService {
       state = 'ERROR';
       diagnosticMessage = sanitizeDiagnosticText(this.lastSdkError.message, apiKey);
     } else if (this.isStartingOrRunning) {
-      state = this.lastDecodedRaw ? 'LIVE_RUNNING' : 'SIGNAL_ACQUIRING';
-      diagnosticMessage = this.lastDecodedRaw
+      state = fresh.metrics ? 'LIVE_RUNNING' : 'SIGNAL_ACQUIRING';
+      diagnosticMessage = fresh.metrics
         ? 'Receiving live decoded SmartSpectra physiological packets.'
         : 'SmartSpectra custom-frame pipeline active; acquiring live signal.';
     }
@@ -527,7 +604,7 @@ export class VitalGardenServerService {
       sdkReadyForLive,
       state,
       telemetryOptOutSupported: true,
-      activeSessionId: this.activeSessionId,
+      activeSessionId: this.activeSessionId ? 'active' : null,
       requestedMetrics: [
         'cardio.pulseRate',
         'cardio.hrv',
@@ -543,17 +620,34 @@ export class VitalGardenServerService {
 
   public async startSession(options?: {
     telemetryEnabled?: boolean;
+    consentGranted?: boolean;
+    consentVersion?: string;
+    ownerScope?: string;
   }): Promise<{
     ok: boolean;
+    status?: number;
     sessionId?: string;
+    sessionToken?: string;
+    expiresAtIso?: string;
     state: VitalGardenSignalState;
     diagnosticMessage: string;
     sdkError?: VitalGardenLiveSignals['sdkError'];
   }> {
+    if (options?.consentGranted !== true) {
+      return {
+        ok: false,
+        status: 403,
+        state: 'CONSENT_REQUIRED',
+        diagnosticMessage:
+          'Explicit camera consent is required before starting a live SmartSpectra session.',
+      };
+    }
+
     const runtime = checkRuntimeCompatibility();
     if (!runtime.supported) {
       return {
         ok: false,
+        status: 503,
         state: 'RUNTIME_UNSUPPORTED',
         diagnosticMessage: runtime.reason || 'Unsupported server runtime.',
       };
@@ -563,6 +657,7 @@ export class VitalGardenServerService {
     if (!mod || typeof mod.SmartSpectraSDK !== 'function') {
       return {
         ok: false,
+        status: 503,
         state: cachedLoadErrorKind || 'SDK_NOT_INSTALLED',
         diagnosticMessage: cachedLoadError || '@smartspectra/node-sdk could not be loaded.',
       };
@@ -572,25 +667,37 @@ export class VitalGardenServerService {
     if (!apiKey) {
       return {
         ok: false,
+        status: 503,
         state: 'CREDENTIAL_NOT_CONFIGURED',
         diagnosticMessage:
           'Server environment variable PRESAGE_API_KEY is unset. Refusing to start an unauthenticated live session.',
       };
     }
 
-    // Native SDK state is process-global: ensure previous instance is fully destroyed first
+    // Native SDK state is process-global: ensure any prior VitalGarden or Round One session is stopped first
+    if ((PresageServerService as any).instance) {
+      try {
+        await (PresageServerService as any).instance.stopSession();
+      } catch {
+        // ignore best-effort Round One drain
+      }
+    }
     if (this.sdk) {
-      await this.stopSession(this.activeSessionId || undefined);
+      await this.forceCleanupActiveSession();
     }
 
     const telemetry = options?.telemetryEnabled !== false;
     this.telemetryEnabled = telemetry;
     this.lastDecodedRaw = null;
+    this.lastMetricsReceivedAtMs = 0;
     this.lastValidation = null;
     this.lastSdkError = null;
     this.lastProcessingStatus = null;
     this.lastSentTimestampUs = 0;
     this.authVerifiedInActiveSession = false;
+    if (options?.ownerScope) {
+      this.revokedOwnerScopes.delete(options.ownerScope);
+    }
 
     try {
       const {
@@ -641,6 +748,7 @@ export class VitalGardenServerService {
             const decoded = decodeMetrics(buf);
             if (!Buffer.isBuffer(decoded)) {
               this.lastDecodedRaw = decoded;
+              this.lastMetricsReceivedAtMs = Date.now();
               if (!this.lastSdkError) {
                 this.authVerifiedInActiveSession = true;
               }
@@ -668,13 +776,22 @@ export class VitalGardenServerService {
       sdk.start();
 
       const sessionId = `vg_live_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      const sessionToken = crypto.randomBytes(24).toString('hex');
+      const nowMs = Date.now();
       this.sdk = sdk;
       this.activeSessionId = sessionId;
+      this.activeSessionToken = sessionToken;
+      this.activeOwnerScope = options?.ownerScope || 'local';
+      this.sessionStartedAtMs = nowMs;
+      this.sessionLastActivityAtMs = nowMs;
       this.isStartingOrRunning = true;
 
       return {
         ok: true,
+        status: 200,
         sessionId,
+        sessionToken,
+        expiresAtIso: new Date(nowMs + SESSION_MAX_LIFETIME_MS).toISOString(),
         state: 'SIGNAL_ACQUIRING',
         diagnosticMessage: 'SmartSpectra session started. Acquiring live optical signal.',
       };
@@ -689,6 +806,10 @@ export class VitalGardenServerService {
       this.lastSdkError = sdkError;
       this.sdk = null;
       this.activeSessionId = null;
+      this.activeSessionToken = null;
+      this.activeOwnerScope = null;
+      this.sessionStartedAtMs = 0;
+      this.sessionLastActivityAtMs = 0;
       this.isStartingOrRunning = false;
       this.authVerifiedInActiveSession = false;
 
@@ -701,6 +822,7 @@ export class VitalGardenServerService {
 
       return {
         ok: false,
+        status: code === 2 || code === 4 ? 401 : 503,
         state: mappedState,
         diagnosticMessage: sdkError.message,
         sdkError,
@@ -710,6 +832,8 @@ export class VitalGardenServerService {
 
   public async processFrame(params: {
     sessionId: string;
+    sessionToken?: string;
+    ownerScope?: string;
     frameBuffer: Buffer;
     width: number;
     height: number;
@@ -717,6 +841,7 @@ export class VitalGardenServerService {
     timestampUs: number;
   }): Promise<{
     accepted: boolean;
+    status?: number;
     signals: VitalGardenLiveSignals;
     errorMessage?: string;
   }> {
@@ -731,8 +856,25 @@ export class VitalGardenServerService {
       };
       return {
         accepted: false,
+        status: 503,
         signals: errSignals,
         errorMessage: errSignals.sdkError.message,
+      };
+    }
+
+    if (await this.enforceSessionExpiryIfNeeded()) {
+      const expiredSignals = createInitialSignals('SESSION_STOPPED', 'live');
+      expiredSignals.sdkError = {
+        code: 1,
+        label: 'SESSION_EXPIRED',
+        message: 'VitalGarden live session expired. Start a new consented session.',
+        retryable: false,
+      };
+      return {
+        accepted: false,
+        status: 410,
+        signals: expiredSignals,
+        errorMessage: expiredSignals.sdkError.message,
       };
     }
 
@@ -746,10 +888,51 @@ export class VitalGardenServerService {
       };
       return {
         accepted: false,
+        status: 404,
         signals: errSignals,
         errorMessage: errSignals.sdkError.message,
       };
     }
+
+    if (params.ownerScope && this.revokedOwnerScopes.has(params.ownerScope)) {
+      if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === params.ownerScope)) {
+        await this.forceCleanupActiveSession();
+      }
+      const consentSignals = createInitialSignals('CONSENT_REQUIRED', 'live');
+      consentSignals.sdkError = {
+        code: 2,
+        label: 'CONSENT_REQUIRED',
+        message: 'Camera consent was withdrawn. Live SmartSpectra processing has stopped.',
+        retryable: false,
+      };
+      return {
+        accepted: false,
+        status: 403,
+        signals: consentSignals,
+        errorMessage: consentSignals.sdkError.message,
+      };
+    }
+
+    if (
+      (this.activeOwnerScope && params.ownerScope && params.ownerScope !== this.activeOwnerScope) ||
+      !timingSafeTokenMatch(this.activeSessionToken, params.sessionToken)
+    ) {
+      const forbiddenSignals = createInitialSignals('ERROR', 'live');
+      forbiddenSignals.sdkError = {
+        code: 2,
+        label: 'SESSION_FORBIDDEN',
+        message: 'Session authorization token or owner scope does not match the active session.',
+        retryable: false,
+      };
+      return {
+        accepted: false,
+        status: 403,
+        signals: forbiddenSignals,
+        errorMessage: forbiddenSignals.sdkError.message,
+      };
+    }
+
+    this.sessionLastActivityAtMs = Date.now();
 
     // Surface async authentication failure cleanly if Presage server rejected credentials
     if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
@@ -761,6 +944,7 @@ export class VitalGardenServerService {
       });
       return {
         accepted: false,
+        status: 401,
         signals: authSignals,
         errorMessage: this.lastSdkError.message,
       };
@@ -845,12 +1029,22 @@ export class VitalGardenServerService {
       );
       this.lastSentTimestampUs = params.timestampUs;
 
-      const signals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+      const fresh = this.getFreshDecodedMetrics();
+      const signals = decodeMetricsToVitalGardenSignals(fresh.metrics, {
         processingStatus: this.lastProcessingStatus,
         validation: this.lastValidation,
         sdkError: this.lastSdkError,
-        isAcquiring: this.isStartingOrRunning,
+        isAcquiring: this.isStartingOrRunning && !fresh.isStale,
       });
+
+      if (fresh.isStale && signals.state === 'SIGNAL_UNAVAILABLE') {
+        signals.validation = signals.validation || {
+          code: 11,
+          label: 'Signal Stale',
+          hint: 'No fresh SmartSpectra packet received within 6 seconds; acquiring updated live signal.',
+          timestampUs: params.timestampUs,
+        };
+      }
 
       return {
         accepted: Boolean(accepted),
@@ -865,7 +1059,7 @@ export class VitalGardenServerService {
         retryable: Boolean(err?.retryable),
       };
       this.lastSdkError = sdkError;
-      const signals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+      const signals = decodeMetricsToVitalGardenSignals(null, {
         processingStatus: this.lastProcessingStatus,
         validation: this.lastValidation,
         sdkError,
@@ -879,14 +1073,15 @@ export class VitalGardenServerService {
     }
   }
 
-  public async stopSession(sessionId?: string): Promise<{ stopped: boolean; state: VitalGardenSignalState }> {
-    if (sessionId && this.activeSessionId && sessionId !== this.activeSessionId) {
-      return { stopped: false, state: 'SESSION_STOPPED' };
-    }
-
+  private async forceCleanupActiveSession(): Promise<void> {
     const activeSdk = this.sdk;
     this.sdk = null;
     this.activeSessionId = null;
+    this.activeSessionToken = null;
+    this.activeOwnerScope = null;
+    this.sessionStartedAtMs = 0;
+    this.sessionLastActivityAtMs = 0;
+    this.lastMetricsReceivedAtMs = 0;
     this.isStartingOrRunning = false;
     this.lastSentTimestampUs = 0;
     this.lastDecodedRaw = null;
@@ -914,9 +1109,40 @@ export class VitalGardenServerService {
         console.warn('[VitalGardenServerService] destroy notice:', sanitizeDiagnosticText(destroyErr?.message));
       }
     }
+  }
 
+  public async stopSession(
+    sessionId?: string,
+    auth?: { sessionToken?: string; ownerScope?: string; consentWithdrawn?: boolean }
+  ): Promise<{ stopped: boolean; status?: number; state: VitalGardenSignalState; error?: string }> {
+    if (auth?.consentWithdrawn === true && auth?.ownerScope) {
+      this.revokedOwnerScopes.add(auth.ownerScope);
+    }
+
+    if (!this.sdk && !this.activeSessionId) {
+      return { stopped: true, status: 200, state: 'SESSION_STOPPED' };
+    }
+
+    if (sessionId && this.activeSessionId && sessionId !== this.activeSessionId) {
+      return { stopped: false, status: 404, state: 'SESSION_STOPPED', error: 'Session ID not active.' };
+    }
+
+    if (
+      (this.activeOwnerScope && auth?.ownerScope && auth.ownerScope !== this.activeOwnerScope) ||
+      !timingSafeTokenMatch(this.activeSessionToken, auth?.sessionToken)
+    ) {
+      return {
+        stopped: false,
+        status: 403,
+        state: 'ERROR',
+        error: 'Session stop rejected: invalid session token or owner scope.',
+      };
+    }
+
+    await this.forceCleanupActiveSession();
     return {
       stopped: true,
+      status: 200,
       state: 'SESSION_STOPPED',
     };
   }

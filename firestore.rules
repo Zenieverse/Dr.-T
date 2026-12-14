@@ -752,8 +752,8 @@ service cloud.firestore {
         && data.consentVersion is string && data.consentVersion.size() >= 1 && data.consentVersion.size() <= 64
         && data.consentTimestamp is string && data.consentTimestamp.size() <= 64
         && data.signalTypesAvailable is list && data.signalTypesAvailable.size() <= 12
-        && data.signalQualityStatus in ['verified', 'low_quality', 'acquiring', 'unavailable', 'demo_simulated']
-        && data.sessionMode in ['live', 'demo', 'mindfulness']
+        && data.signalQualityStatus in ['verified', 'low_quality', 'acquiring', 'unavailable']
+        && data.sessionMode in ['live', 'mindfulness']
         && data.gardenProgress is map
         && data.deletionStatus in ['active', 'deleted'];
     }

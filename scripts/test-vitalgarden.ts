@@ -142,14 +142,23 @@ async function runVitalGardenTests() {
   assert(progMindful.achievementsUnlocked.includes('mindfulness_sanctuary'));
   assert(!progMindful.achievementsUnlocked.includes('live_camera_pioneer'), 'Mindfulness must not grant live pioneer badge');
 
-  // 2-day streak + 6 sessions totaling >= 600s unlocks all seeds, zones, and Stage 5
+  // Demo sessions MUST remain isolated and never advance real progression or streaks
+  const progDemoOnly = evaluateGardenProgression([mkSession('d_isolated', 600, 'demo', 'sage_sapling', todayIso)]);
+  assert.strictEqual(progDemoOnly.completedSessionsCount, 0, 'Demo runs must never count toward completedSessionsCount');
+  assert.strictEqual(progDemoOnly.demoSessionsCount, 1, 'Demo count may be tracked separately for diagnostics');
+  assert.strictEqual(progDemoOnly.totalParticipationSeconds, 0);
+  assert.strictEqual(progDemoOnly.todaySeconds, 0);
+  assert.strictEqual(progDemoOnly.dailyStreakDays, 0);
+  assert.strictEqual(progDemoOnly.treeGrowthStage, 1);
+
+  // 2-day streak + 6 real sessions (live + mindfulness) totaling >= 600s unlocks all seeds, zones, and Stage 5
   const manySessions = [
     mkSession('s1', 120, 'live', 'sage_sapling', todayIso),
     mkSession('s2', 120, 'mindfulness', 'sage_sapling', yesterdayIso),
-    mkSession('s3', 120, 'demo', 'sage_sapling', yesterdayIso),
-    mkSession('s4', 120, 'demo', 'sage_sapling', yesterdayIso),
-    mkSession('s5', 60, 'demo', 'sage_sapling', yesterdayIso),
-    mkSession('s6', 80, 'demo', 'sage_sapling', yesterdayIso),
+    mkSession('s3', 120, 'live', 'sage_sapling', yesterdayIso),
+    mkSession('s4', 120, 'mindfulness', 'sage_sapling', yesterdayIso),
+    mkSession('s5', 60, 'live', 'sage_sapling', yesterdayIso),
+    mkSession('s6', 80, 'mindfulness', 'sage_sapling', yesterdayIso),
   ];
   const progMax = evaluateGardenProgression(manySessions, 'cedar_ancient');
   assert.strictEqual(progMax.treeGrowthStage, 5);
@@ -161,7 +170,7 @@ async function runVitalGardenTests() {
   assert(progMax.achievementsUnlocked.includes('botanical_collector'));
   assert(progMax.achievementsUnlocked.includes('all_zones_explored'));
   assert(TREE_STAGES.length === 5, 'Five tree growth stages defined');
-  pass('Participation progression, Mindfulness unlocks, and UTC daily streaks verified');
+  pass('Participation progression, strict Demo isolation, Mindfulness unlocks, and UTC daily streaks verified');
 
   // =========================================================================
   // CATEGORY B — Privacy, Consent Gate, Retention Pruning, Goals & Deletion
@@ -285,23 +294,54 @@ async function runVitalGardenTests() {
     mindfulnessProgramId: 'one_minute_pause',
   });
 
-  // Inject an old session (> 30 days) and verify retentionDays=7 prunes ONLY the expired record
+  // Demo sessions MUST be blocked from saving into real user history
+  await assert.rejects(
+    () =>
+      VitalGardenSessionService.saveSession({
+        startedAt: new Date(Date.now() - 30000).toISOString(),
+        endedAt: new Date().toISOString(),
+        durationSeconds: 30,
+        consentVersion: VITALGARDEN_CONSENT_VERSION,
+        consentTimestamp: new Date().toISOString(),
+        signalTypesAvailable: ['pulseRate'],
+        signalQualityStatus: 'demo_simulated',
+        sessionMode: 'demo',
+        seedPlanted: 'sage_sapling',
+        zoneVisited: 'dewdrop_clearing',
+        weatherExperienced: 'morning_mist',
+        breathingGuideUsed: true,
+        breathCyclesCompleted: 3,
+      }),
+    /isolated/i
+  );
+
+  // Inject an old session (> 30 days) and a stray demo record; retention + isolation filter must exclude both
   const currentUserId = savedMindful.record.userId;
   const oldExpiredRecord = mkSession(
     'vg_old_expired',
     100,
-    'demo',
+    'live',
     'sage_sapling',
     new Date(Date.now() - 40 * 86_400_000).toISOString()
   );
+  const strayDemoRecord = mkSession('vg_stray_demo', 100, 'demo', 'sage_sapling', new Date().toISOString());
   const existingLocal = JSON.parse(memoryStorage.get(`drt_vg_sessions_v1_${currentUserId}`) || '[]');
   memoryStorage.set(
     `drt_vg_sessions_v1_${currentUserId}`,
-    JSON.stringify([oldExpiredRecord, ...existingLocal])
+    JSON.stringify([oldExpiredRecord, strayDemoRecord, ...existingLocal])
   );
   const afterRetention = await VitalGardenSessionService.getSessions('all', 7);
-  assert.strictEqual(afterRetention.length, 2, 'Expired 40-day-old session must be pruned under 7-day policy');
+  assert.strictEqual(afterRetention.length, 2, 'Expired 40-day-old session and demo record must be excluded');
   assert(!afterRetention.some((s) => s.sessionId === 'vg_old_expired'));
+  assert(!afterRetention.some((s) => s.sessionMode === 'demo'));
+
+  const exportedArchive = await VitalGardenSessionService.exportUserData({
+    consent: await VitalGardenPrivacyService.loadConsent(),
+    goals: VitalGardenPrivacyService.loadUserGoals(),
+  });
+  assert.strictEqual(exportedArchive.appVersion, VITALGARDEN_APP_VERSION);
+  assert.strictEqual(exportedArchive.sessions.length, 2);
+  assert(!exportedArchive.sessions.some((s) => s.sessionMode === 'demo'));
 
   const liveOnly = await VitalGardenSessionService.getSessions('live');
   const mindfulOnly = await VitalGardenSessionService.getSessions('mindfulness');
@@ -314,7 +354,7 @@ async function runVitalGardenTests() {
   const deletedCount = await VitalGardenSessionService.deleteAllSessions();
   assert.strictEqual(deletedCount, 1);
   assert.strictEqual((await VitalGardenSessionService.getSessions('all')).length, 0);
-  pass('Retention window pruning, mindfulness/live isolation, and single/bulk deletion verified');
+  pass('Demo save rejection, JSON export, retention pruning, and single/bulk deletion verified');
 
   // =========================================================================
   // CATEGORY C — Real @smartspectra/node-sdk & Granular Failure Diagnostics
@@ -340,14 +380,24 @@ async function runVitalGardenTests() {
   assert.strictEqual(readinessNoKey.sdkReadyForLive, false);
   assert.strictEqual(readinessNoKey.state, 'CREDENTIAL_NOT_CONFIGURED');
 
-  const startNoKey = await unauthSvc.startSession({ telemetryEnabled: false });
+  const startNoConsent = await unauthSvc.startSession({ telemetryEnabled: false });
+  assert.strictEqual(startNoConsent.ok, false);
+  assert.strictEqual(startNoConsent.state, 'CONSENT_REQUIRED');
+
+  const startNoKey = await unauthSvc.startSession({
+    telemetryEnabled: false,
+    consentGranted: true,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+  });
   assert.strictEqual(startNoKey.ok, false);
   assert.strictEqual(startNoKey.state, 'CREDENTIAL_NOT_CONFIGURED');
 
-  // Verify LIVE_READY without falsely claiming authVerified before real SDK metrics arrive
-  process.env.PRESAGE_API_KEY = 'vg_secret_key_must_never_leak_999';
+  // Verify LIVE_READY without falsely claiming authVerified before real SDK metrics arrive,
+  // and verify accidental matching quotes around PRESAGE_API_KEY are stripped cleanly.
+  process.env.PRESAGE_API_KEY = '  "vg_secret_key_must_never_leak_999"  ';
   VitalGardenServerService.resetForTests();
   const keyConfiguredSvc = VitalGardenServerService.getInstance() as any;
+  assert.strictEqual(keyConfiguredSvc.getConfiguredApiKey(), 'vg_secret_key_must_never_leak_999');
   const readinessWithKey = keyConfiguredSvc.getReadinessStatus();
   assert.strictEqual(readinessWithKey.hasApiKey, true);
   assert.strictEqual(readinessWithKey.sdkReadyForLive, true);
@@ -364,7 +414,7 @@ async function runVitalGardenTests() {
   const readinessAuthFailed = keyConfiguredSvc.getReadinessStatus();
   assert.strictEqual(readinessAuthFailed.state, 'AUTHENTICATION_FAILED');
   assert(!readinessAuthFailed.diagnosticMessage.includes('vg_secret_key_must_never_leak_999'), 'API key must be redacted from diagnostics');
-  pass('CREDENTIAL_NOT_CONFIGURED, LIVE_READY, AUTHENTICATION_FAILED, and key redaction verified');
+  pass('CREDENTIAL_NOT_CONFIGURED, quote trimming, LIVE_READY, AUTHENTICATION_FAILED, and key redaction verified');
 
   // Protobuf decoding -> LIVE_RUNNING and SIGNAL_QUALITY_INSUFFICIENT
   const decodedHealthy = decodeMetricsToVitalGardenSignals(
@@ -421,7 +471,7 @@ async function runVitalGardenTests() {
   assert.strictEqual(decodedEmpty.pulseRate.value, null);
   pass('LIVE_RUNNING, SIGNAL_QUALITY_INSUFFICIENT, and SIGNAL_UNAVAILABLE mapping verified');
 
-  // Monotonic timestamp, dimension bounds (<= 1280x960), and stopAsync/destroy cleanup
+  // Monotonic timestamp, dimension bounds (<= 1280x960), session ownership/token scope, expiry, and stopAsync/destroy cleanup
   VitalGardenServerService.resetForTests();
   const mockSvc = VitalGardenServerService.getInstance() as any;
   let stopCalled = false;
@@ -436,11 +486,43 @@ async function runVitalGardenTests() {
     },
   };
   mockSvc.activeSessionId = 'vg_live_test_1';
+  mockSvc.activeSessionToken = 'vg_tok_secret_1';
+  mockSvc.activeOwnerScope = 'uid:owner_alpha';
+  mockSvc.sessionStartedAtMs = Date.now();
+  mockSvc.sessionLastActivityAtMs = Date.now();
   mockSvc.isStartingOrRunning = true;
 
+  // Readiness must never expose internal activeSessionId string
+  assert.notStrictEqual(mockSvc.getReadinessStatus().activeSessionId, 'vg_live_test_1');
+
   const validFrame = Buffer.alloc(320 * 240 * 3, 120);
+
+  // Wrong ownerScope or missing token MUST be rejected with 403 SESSION_FORBIDDEN
+  const frameWrongOwner = await mockSvc.processFrame({
+    sessionId: 'vg_live_test_1',
+    sessionToken: 'vg_tok_secret_1',
+    ownerScope: 'uid:attacker_beta',
+    frameBuffer: validFrame,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 900_000,
+  });
+  assert.strictEqual(frameWrongOwner.accepted, false);
+  assert.strictEqual(frameWrongOwner.status, 403);
+  assert.strictEqual(frameWrongOwner.signals.sdkError?.label, 'SESSION_FORBIDDEN');
+
+  const stopWrongToken = await mockSvc.stopSession('vg_live_test_1', {
+    sessionToken: 'wrong_token',
+    ownerScope: 'uid:owner_alpha',
+  });
+  assert.strictEqual(stopWrongToken.stopped, false);
+  assert.strictEqual(stopWrongToken.status, 403);
+
   const frameOk = await mockSvc.processFrame({
     sessionId: 'vg_live_test_1',
+    sessionToken: 'vg_tok_secret_1',
+    ownerScope: 'uid:owner_alpha',
     frameBuffer: validFrame,
     width: 320,
     height: 240,
@@ -451,6 +533,8 @@ async function runVitalGardenTests() {
 
   const frameNonMono = await mockSvc.processFrame({
     sessionId: 'vg_live_test_1',
+    sessionToken: 'vg_tok_secret_1',
+    ownerScope: 'uid:owner_alpha',
     frameBuffer: validFrame,
     width: 320,
     height: 240,
@@ -462,6 +546,8 @@ async function runVitalGardenTests() {
 
   const frameOversized = await mockSvc.processFrame({
     sessionId: 'vg_live_test_1',
+    sessionToken: 'vg_tok_secret_1',
+    ownerScope: 'uid:owner_alpha',
     frameBuffer: validFrame,
     width: 1920,
     height: 1080,
@@ -471,11 +557,110 @@ async function runVitalGardenTests() {
   assert.strictEqual(frameOversized.accepted, false);
   assert.strictEqual(frameOversized.signals.sdkError?.label, 'kFrameConversionFailed');
 
-  const stopRes = await mockSvc.stopSession('vg_live_test_1');
+  const stopRes = await mockSvc.stopSession('vg_live_test_1', {
+    sessionToken: 'vg_tok_secret_1',
+    ownerScope: 'uid:owner_alpha',
+  });
   assert.strictEqual(stopRes.stopped, true);
   assert.strictEqual(stopRes.state, 'SESSION_STOPPED');
   assert.strictEqual(stopCalled, true);
   assert.strictEqual(destroyCalled, true);
+
+  // Verify stale metrics (> 6s old) expire automatically and never persist as LIVE_RUNNING
+  mockSvc.sdk = {
+    sendFrame: () => true,
+    stopAsync: async () => undefined,
+    destroy: async () => undefined,
+  };
+  mockSvc.activeSessionId = 'vg_live_stale_check';
+  mockSvc.activeSessionToken = 'vg_tok_stale_check';
+  mockSvc.activeOwnerScope = 'uid:owner_alpha';
+  mockSvc.sessionStartedAtMs = Date.now();
+  mockSvc.sessionLastActivityAtMs = Date.now();
+  mockSvc.isStartingOrRunning = true;
+  mockSvc.lastSentTimestampUs = 0;
+  mockSvc.lastDecodedRaw = {
+    cardio: { pulseRate: [{ value: 71.2, stable: true, confidence: 90, timestamp: 100 }] },
+  };
+  mockSvc.lastMetricsReceivedAtMs = Date.now() - 8_000;
+  const staleFrame = await mockSvc.processFrame({
+    sessionId: 'vg_live_stale_check',
+    sessionToken: 'vg_tok_stale_check',
+    ownerScope: 'uid:owner_alpha',
+    frameBuffer: validFrame,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 1_250_000,
+  });
+  assert.strictEqual(staleFrame.accepted, true);
+  assert.notStrictEqual(staleFrame.signals.state, 'LIVE_RUNNING', 'Stale metrics >6s must never report LIVE_RUNNING');
+  assert.strictEqual(staleFrame.signals.pulseRate.value, null, 'Stale pulse BPM must be cleared rather than reused as live');
+
+  // Verify consent revocation immediately terminates active session & blocks frames with 403 CONSENT_REQUIRED
+  let revokeDestroyCalled = false;
+  mockSvc.sdk = {
+    sendFrame: () => true,
+    stopAsync: async () => undefined,
+    destroy: async () => {
+      revokeDestroyCalled = true;
+    },
+  };
+  mockSvc.activeSessionId = 'vg_live_revoke';
+  mockSvc.activeSessionToken = 'vg_tok_revoke';
+  mockSvc.activeOwnerScope = 'uid:owner_alpha';
+  mockSvc.sessionStartedAtMs = Date.now();
+  mockSvc.sessionLastActivityAtMs = Date.now();
+  mockSvc.isStartingOrRunning = true;
+  mockSvc.lastSentTimestampUs = 0;
+
+  const revokeRes = await mockSvc.revokeConsentForOwner('uid:owner_alpha');
+  assert.strictEqual(revokeRes.ok, true);
+  assert.strictEqual(revokeRes.stoppedActiveSession, true);
+  assert.strictEqual(revokeDestroyCalled, true);
+
+  const frameAfterRevoke = await mockSvc.processFrame({
+    sessionId: 'vg_live_revoke',
+    sessionToken: 'vg_tok_revoke',
+    ownerScope: 'uid:owner_alpha',
+    frameBuffer: validFrame,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 1_300_000,
+  });
+  assert.strictEqual(frameAfterRevoke.accepted, false);
+
+  // Verify automatic session TTL expiry cleans up native SDK resources
+  let expiredDestroyCalled = false;
+  mockSvc.revokedOwnerScopes.clear();
+  mockSvc.sdk = {
+    sendFrame: () => true,
+    stopAsync: async () => undefined,
+    destroy: async () => {
+      expiredDestroyCalled = true;
+    },
+  };
+  mockSvc.activeSessionId = 'vg_live_expired';
+  mockSvc.activeSessionToken = 'vg_tok_expired';
+  mockSvc.activeOwnerScope = 'uid:owner_alpha';
+  mockSvc.sessionStartedAtMs = Date.now() - 20 * 60_000;
+  mockSvc.sessionLastActivityAtMs = Date.now();
+  mockSvc.isStartingOrRunning = true;
+  const expiredFrame = await mockSvc.processFrame({
+    sessionId: 'vg_live_expired',
+    sessionToken: 'vg_tok_expired',
+    ownerScope: 'uid:owner_alpha',
+    frameBuffer: validFrame,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 1_400_000,
+  });
+  assert.strictEqual(expiredFrame.accepted, false);
+  assert.strictEqual(expiredFrame.status, 410);
+  assert.strictEqual(expiredFrame.signals.sdkError?.label, 'SESSION_EXPIRED');
+  assert.strictEqual(expiredDestroyCalled, true);
 
   if (prevPresageKey !== undefined) {
     process.env.PRESAGE_API_KEY = prevPresageKey;
@@ -483,7 +668,7 @@ async function runVitalGardenTests() {
     delete process.env.PRESAGE_API_KEY;
   }
   VitalGardenServerService.resetForTests();
-  pass('Monotonic timestamp, frame size bounds, and stopAsync/destroy cleanup verified');
+  pass('Monotonic timestamp, frame bounds, stale metric expiry, consent revocation, and stopAsync/destroy cleanup verified');
 
   // =========================================================================
   // CATEGORY D — Mode Separation, Rate Limiting & Help UX Verification
@@ -508,15 +693,36 @@ async function runVitalGardenTests() {
     path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenScene.tsx'),
     'utf8'
   );
+  const homeSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenHome.tsx'),
+    'utf8'
+  );
+  const controlsSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenControls.tsx'),
+    'utf8'
+  );
+  const consentSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenConsent.tsx'),
+    'utf8'
+  );
   const serverImplSrc = fs.readFileSync(path.join(process.cwd(), 'server.impl.ts'), 'utf8');
   const helpSrc = fs.readFileSync(
     path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenHelp.tsx'),
     'utf8'
   );
 
+  // Confirm simulator/demo triggers are completely excluded from production UI components
+  assert(!homeSrc.includes('onStartDemoFlow') && !homeSrc.includes('Launch Labeled Demo'), 'Home UI must not expose demo simulator CTAs');
+  assert(!controlsSrc.includes('onStartDemo') && !controlsSrc.includes('Start Demo Simulation'), 'Controls UI must not expose demo simulator CTAs');
+  assert(!consentSrc.includes('onEnterDemoMode') && !consentSrc.includes('Explore Demo Mode'), 'Consent UI must not expose demo simulator CTAs');
+  assert(!sessionUiSrc.includes('startDemoSession') && !sessionUiSrc.includes('buildDemoSimulationSignals'), 'Session UI must not invoke simulator');
+  assert(sessionUiSrc.includes('visibilitychange'), 'VitalGardenSession must pause on tab backgrounding');
+  assert(sessionUiSrc.includes('revokeConsentOnServer'), 'VitalGardenSession must enforce server consent withdrawal');
+  assert(!sceneSrc.includes("signals.state === 'LIVE_READY'"), 'VitalGardenScene must never treat LIVE_READY as LIVE_RUNNING');
+
   assert(
     sceneSrc.includes('DEMO MODE — SIMULATED DATA — NOT LIVE PRESAGE MEASUREMENTS'),
-    'VitalGardenScene must render permanent Demo Mode disclaimer banner'
+    'VitalGardenScene defensive demo banner guard must remain intact'
   );
   assert(
     sceneSrc.includes('CAMERA-FREE MINDFULNESS STUDIO'),
@@ -524,8 +730,9 @@ async function runVitalGardenTests() {
   );
   assert(sceneSrc.includes('Stop Session'), 'VitalGardenScene must keep Stop Session accessible');
   assert(serverImplSrc.includes("checkRateLimit(`vg-frame:"), 'VitalGarden routes must enforce rate limiting');
+  assert(serverImplSrc.includes('/api/vitalgarden/consent/revoke'), 'Server must expose /api/vitalgarden/consent/revoke');
   assert(helpSrc.includes('Known Limitations'), 'VitalGardenHelp must document known limitations');
-  pass('Demo/Mindfulness banners, route rate limiting, and Help/Limitations UI verified');
+  pass('Production UI simulator exclusion, visibility pause, server consent revocation, rate limiting, and Help UX verified');
 
   console.log(`\n🎉 ALL VITALGARDEN TESTS PASSED (${passedChecks} test groups verified)! 🎉\n`);
 }

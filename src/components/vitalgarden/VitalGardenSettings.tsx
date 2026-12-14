@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Settings, ShieldCheck, Trash2, EyeOff } from 'lucide-react';
+import { Settings, ShieldCheck, Trash2, EyeOff, Download, UserCheck } from 'lucide-react';
 import {
   VITALGARDEN_APP_VERSION,
   type VitalGardenAccessibilitySettings,
@@ -9,6 +9,9 @@ import {
 interface VitalGardenSettingsProps {
   consent: VitalGardenConsentRecord;
   a11y: VitalGardenAccessibilitySettings;
+  isSignedIn: boolean;
+  accountLabel: string;
+  onSignInGoogle: () => Promise<void>;
   onUpdateConsent: (
     updates: Partial<
       Pick<
@@ -19,15 +22,20 @@ interface VitalGardenSettingsProps {
   ) => Promise<void>;
   onWithdrawConsent: () => Promise<void>;
   onChangeA11y: (next: VitalGardenAccessibilitySettings) => void;
+  onExportData: () => Promise<void>;
   onDeleteAllSessions: () => Promise<void>;
 }
 
 export const VitalGardenSettings: React.FC<VitalGardenSettingsProps> = ({
   consent,
   a11y,
+  isSignedIn,
+  accountLabel,
+  onSignInGoogle,
   onUpdateConsent,
   onWithdrawConsent,
   onChangeA11y,
+  onExportData,
   onDeleteAllSessions,
 }) => {
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -41,7 +49,7 @@ export const VitalGardenSettings: React.FC<VitalGardenSettingsProps> = ({
             <span>Privacy, Data Retention &amp; Accessibility Controls</span>
           </h2>
           <p className="text-xs text-slate-300 mt-1">
-            Manage camera consent, SmartSpectra aggregate telemetry opt-out, automatic retention schedule, optional AI reflections, and saved session records.
+            Manage camera consent, SmartSpectra aggregate telemetry opt-out, automatic retention schedule, optional AI reflections, data export, and saved session records.
           </p>
         </div>
         <span className="text-[11px] font-mono text-emerald-300 bg-black/30 border border-white/10 px-2.5 py-1 rounded-lg">
@@ -54,6 +62,37 @@ export const VitalGardenSettings: React.FC<VitalGardenSettingsProps> = ({
           {statusNotice}
         </div>
       )}
+
+      {/* Account & Storage Isolation */}
+      <section className="rounded-xl border border-white/10 bg-black/25 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="text-sm font-semibold text-white flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-emerald-400" />
+            <span>
+              {isSignedIn ? 'Cloud Firestore Account Sync Active' : 'Guest Local Browser Mode'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-300 mt-0.5">
+            Active scope: <span className="font-mono text-emerald-200">{accountLabel}</span> ·{' '}
+            {isSignedIn
+              ? 'Consent and participation summaries sync privately to your Firebase UID.'
+              : 'Records remain isolated to this browser unless you sign in with Google.'}
+          </p>
+        </div>
+        {!isSignedIn && (
+          <button
+            type="button"
+            onClick={async () => {
+              await onSignInGoogle();
+              setStatusNotice('Account sync refreshed.');
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer"
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            <span>Sign In for Cloud Sync</span>
+          </button>
+        )}
+      </section>
 
       {/* Privacy Preferences */}
       <section className="space-y-4">
@@ -201,6 +240,27 @@ export const VitalGardenSettings: React.FC<VitalGardenSettingsProps> = ({
             />
           </label>
         </div>
+      </section>
+
+      {/* Data Export */}
+      <section className="rounded-xl border border-emerald-400/25 bg-emerald-950/20 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="text-sm font-bold text-emerald-200">Export Your VitalGarden Data</div>
+          <p className="text-xs text-slate-300 mt-0.5">
+            Download a portable JSON copy of your consent preferences, personal goals, and saved participation summaries.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            await onExportData();
+            setStatusNotice('Exported VitalGarden JSON archive.');
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[40px] rounded-xl border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 text-xs font-bold cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>Export My Data (JSON)</span>
+        </button>
       </section>
 
       {/* Data Erasure */}

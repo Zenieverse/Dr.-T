@@ -179,6 +179,24 @@ export function buildDemoSimulationSignals(elapsedSeconds: number): VitalGardenL
   };
 }
 
+async function buildVitalGardenHeaders(sessionToken?: string | null): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (sessionToken) {
+    headers['X-VitalGarden-Session-Token'] = sessionToken;
+  }
+  if (typeof window === 'undefined') return headers;
+  try {
+    const { getFirebaseIdToken } = await import('./firebase');
+    const token = await getFirebaseIdToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // Guest sandbox mode (no Firebase user signed in)
+  }
+  return headers;
+}
+
 export class VitalGardenClientService {
   public static async getSdkReadiness(): Promise<VitalGardenSdkReadiness> {
     try {
@@ -207,22 +225,32 @@ export class VitalGardenClientService {
     }
   }
 
-  public static async startLiveSdkSession(telemetryEnabled: boolean): Promise<{
+  public static async startLiveSdkSession(options: {
+    telemetryEnabled: boolean;
+    consentGranted: boolean;
+    consentVersion: string;
+  }): Promise<{
     ok: boolean;
     sessionId?: string;
+    sessionToken?: string;
     state: VitalGardenLiveSignals['state'];
     diagnosticMessage: string;
   }> {
     try {
       const res = await fetch('/api/vitalgarden/session/start', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ telemetryEnabled }),
+        headers: await buildVitalGardenHeaders(),
+        body: JSON.stringify({
+          telemetryEnabled: options.telemetryEnabled,
+          consentGranted: options.consentGranted,
+          consentVersion: options.consentVersion,
+        }),
       });
       const json = await res.json();
       return {
         ok: Boolean(json?.ok),
         sessionId: json?.sessionId,
+        sessionToken: json?.sessionToken,
         state: json?.state || (res.ok ? 'SIGNAL_ACQUIRING' : 'SDK_UNAVAILABLE'),
         diagnosticMessage: json?.diagnosticMessage || json?.error || 'Unable to start SmartSpectra session.',
       };
@@ -277,6 +305,7 @@ export class VitalGardenClientService {
 
   public static async sendLiveFrame(params: {
     sessionId: string;
+    sessionToken?: string | null;
     frameBase64: string;
     width: number;
     height: number;
@@ -286,8 +315,15 @@ export class VitalGardenClientService {
     try {
       const res = await fetch('/api/vitalgarden/session/frame', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
+        headers: await buildVitalGardenHeaders(params.sessionToken),
+        body: JSON.stringify({
+          sessionId: params.sessionId,
+          frameBase64: params.frameBase64,
+          width: params.width,
+          height: params.height,
+          stride: params.stride,
+          timestampUs: params.timestampUs,
+        }),
       });
       const json = await res.json();
       if (json?.signals) {
@@ -313,15 +349,34 @@ export class VitalGardenClientService {
     }
   }
 
-  public static async stopLiveSdkSession(sessionId?: string | null): Promise<void> {
+  public static async stopLiveSdkSession(
+    sessionId?: string | null,
+    sessionToken?: string | null,
+    consentWithdrawn = false
+  ): Promise<void> {
     try {
       await fetch('/api/vitalgarden/session/stop', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: sessionId || undefined }),
+        headers: await buildVitalGardenHeaders(sessionToken),
+        body: JSON.stringify({
+          sessionId: sessionId || undefined,
+          consentWithdrawn,
+        }),
       });
     } catch {
       // Best-effort cleanup
+    }
+  }
+
+  public static async revokeConsentOnServer(): Promise<void> {
+    try {
+      await fetch('/api/vitalgarden/consent/revoke', {
+        method: 'POST',
+        headers: await buildVitalGardenHeaders(),
+        body: JSON.stringify({ consentWithdrawn: true }),
+      });
+    } catch {
+      // Best-effort server-side session termination
     }
   }
 
@@ -356,7 +411,23 @@ export class VitalGardenClientService {
           ok: false,
           state: 'CAMERA_PERMISSION_REQUIRED',
           reason:
-            'Camera permission was denied or blocked by the browser. Allow camera access or explore Demo Mode.',
+            'Camera permission was denied or blocked by the browser. Allow camera access in site permissions to start live sensing, or use the Camera-Free Mindfulness Studio.',
+        };
+      }
+      if (name === 'NotReadableError' || name === 'AbortError' || name === 'TrackStartError') {
+        return {
+          ok: false,
+          state: 'CAMERA_UNAVAILABLE',
+          reason:
+            'Camera hardware is currently busy or in use by another application or browser tab. Close the other camera stream and retry, or switch to Camera-Free Mindfulness Studio.',
+        };
+      }
+      if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        return {
+          ok: false,
+          state: 'CAMERA_UNAVAILABLE',
+          reason:
+            'No accessible camera device matching video capture requirements was detected.',
         };
       }
       return {
@@ -407,7 +478,7 @@ export class VitalGardenClientService {
     try {
       const res = await fetch('/api/vitalgarden/reflection', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await buildVitalGardenHeaders(),
         body: JSON.stringify(params),
       });
       const json = await res.json();

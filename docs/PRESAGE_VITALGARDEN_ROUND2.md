@@ -8,7 +8,7 @@
 
 ## 1. What Is Presage VitalGarden?
 
-**Presage VitalGarden** (*Grow Your Living Garden*) is an interactive, non-diagnostic botanical wellbeing sanctuary combining real-time contactless physiological sensing from **`@smartspectra/node-sdk` (v3.4.0)** with a 100% camera-free **Mindfulness Studio** and a strictly separated **Demo Simulation**.
+**Presage VitalGarden** (*Grow Your Living Garden*) is an interactive, non-diagnostic botanical wellbeing sanctuary combining real-time contactless physiological sensing from **`@smartspectra/node-sdk` (v3.4.0)** with a 100% camera-free **Mindfulness Studio**. Synthetic test simulation helpers are strictly isolated to automated verification tests and inaccessible from the production user journey.
 
 Rather than pushing clinical vitals targets, VitalGarden translates verified live sensing—pulse rate, breathing cadence, breathing amplitude/phase trace, HRV, and facial expression—into calm environmental feedback inside a responsive SVG sanctuary:
 
@@ -28,9 +28,9 @@ VitalGarden was designed and built as a genuinely new Round Two application alon
 | **Core Experience** | Telemetry vitals reader (`PresageSenseModule`) & health alerting (`HealthAlertCompanionModule`) | Interactive botanical sanctuary (`VitalGardenApp`) with live sensing, Camera-Free Mindfulness Studio, personal goals, and pause/resume |
 | **Signal Usage** | Direct numeric display & wellness alert evaluation | Expressive botanical motion & water synchrony alongside timestamped signal cards & validation coaching |
 | **Progression Model** | None / session logs | Participation-only growth across 5 tree stages, 5 seeds, 4 zones, daily streaks, and self-chosen daily/weekly goals |
-| **Privacy & Consent** | Standard session recording (`presage_sense_sessions`) | Versioned Consent Gate (`vg-consent-2026-r2-v2`), `enableTelemetry` opt-out, default-OFF AI reflections, configurable retention (`7/30/90/Manual`), zero frame persistence |
+| **Privacy & Consent** | Standard session recording (`presage_sense_sessions`) | Versioned Consent Gate (`vg-consent-2026-r2-v2`), `enableTelemetry` opt-out, default-OFF AI reflections, configurable retention (`7/30/90/Manual`), portable JSON export, zero frame persistence |
 | **Data Isolation** | Legacy routes `/api/presage/*` & collection `presage_sense_sessions` | Isolated routes `/api/vitalgarden/*` with rate limiting & owner-scoped collections `vitalgarden_sessions` and `vitalgarden_consents` |
-| **Demo vs. Live** | Simulated fallback inside widget | Strictly separated Demo Mode (`DEMO_MODE`) with permanent amber banner & Mindfulness Studio (`mindfulness`) |
+| **Demo vs. Live** | Simulated fallback inside widget | Live Camera Garden ONLY for optical sensing (zero synthetic substitution); Camera-Free Mindfulness Studio (`mindfulness`) when resting without camera |
 
 All legacy Round One code (`PresageSenseModule`, `PresageServerService`, `/api/presage/*`, `presage_sense_sessions`, and `HealthAlertCompanionModule`) remains untouched.
 

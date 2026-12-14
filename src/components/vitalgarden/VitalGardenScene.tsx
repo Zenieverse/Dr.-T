@@ -155,7 +155,7 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
   const palette = SEED_PALETTES[seedType] || SEED_PALETTES.sage_sapling;
   const backdrop = ZONE_BACKDROPS[zoneId] || ZONE_BACKDROPS.dewdrop_clearing;
 
-  const isLiveRunning = signals.state === 'LIVE_RUNNING' || signals.state === 'LIVE_READY';
+  const isLiveRunning = signals.state === 'LIVE_RUNNING';
 
   // Breathing-driven canopy expansion:
   // Uses verified live SmartSpectra upperTrace or breathingRate when present, or demo simulation phase in demo mode.
@@ -501,7 +501,7 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
             </g>
           </g>
 
-          {/* Ground Flora (reflects unlocked flowers) */}
+          {/* Ground Flora (blooms gently with verified live breathing session or Mindfulness pacer) */}
           {[
             { x: 170, y: 446, c: '#A7F3D0' },
             { x: 245, y: 465, c: '#67E8F9' },
@@ -512,12 +512,27 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
           ].map((fl, i) => {
             const visible = i < Math.max(1, unlockedFlowers.length);
             if (!visible) return null;
+            const canBloomLive =
+              mode === 'live' && isActive && !isPaused && hasBreathSignal;
+            const canBloomCalm =
+              (mode === 'mindfulness' || mode === 'demo') && isActive && !isPaused;
+            const petalOpen =
+              !reducedMotion && (canBloomLive || canBloomCalm)
+                ? 0.92 + breathFactor * 0.34
+                : 1;
             return (
               <g key={i} transform={`translate(${fl.x}, ${fl.y})`}>
                 <path d="M0 0 Q-3 -14 -8 -20" stroke="#34D399" strokeWidth="2" fill="none" />
                 <path d="M0 0 Q4 -12 9 -18" stroke="#10B981" strokeWidth="2" fill="none" />
-                <circle cx="-8" cy="-21" r="4" fill={fl.c} />
-                <circle cx="9" cy="-19" r="3.5" fill={palette.blossom} />
+                <g transform={`translate(-8, -21) scale(${petalOpen})`}>
+                  <circle cx="0" cy="0" r="4" fill={fl.c} />
+                  {(canBloomLive || canBloomCalm) && (
+                    <circle cx="0" cy="0" r="6.5" fill={fl.c} opacity="0.22" />
+                  )}
+                </g>
+                <g transform={`translate(9, -19) scale(${petalOpen})`}>
+                  <circle cx="0" cy="0" r="3.5" fill={palette.blossom} />
+                </g>
               </g>
             );
           })}

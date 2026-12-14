@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Sprout,
   Camera,
-  PlayCircle,
   ShieldCheck,
   Trees,
   Sparkles,
@@ -24,7 +23,6 @@ interface VitalGardenHomeProps {
   consent: VitalGardenConsentRecord;
   progression: GardenProgressionSnapshot;
   onStartLiveFlow: () => void;
-  onStartDemoFlow: () => void;
   onStartMindfulness: () => void;
   onOpenConsent: () => void;
   onOpenAchievements: () => void;
@@ -36,7 +34,6 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
   consent,
   progression,
   onStartLiveFlow,
-  onStartDemoFlow,
   onStartMindfulness,
   onOpenConsent,
   onOpenAchievements,
@@ -53,10 +50,10 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
         <section className="rounded-2xl border border-teal-400/30 bg-teal-950/35 px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="space-y-1 max-w-3xl">
             <div className="font-bold text-teal-200 uppercase tracking-wider text-[11px]">
-              Welcome to Presage VitalGarden — 3 Ways to Experience Your Sanctuary
+              Welcome to Presage VitalGarden — 2 Ways to Experience Your Sanctuary
             </div>
             <p className="text-slate-200 leading-relaxed">
-              1) <strong>Live Camera Garden</strong> connects with explicit consent to <code className="text-emerald-300">@smartspectra/node-sdk</code> · 2) <strong>Mindfulness Studio</strong> guides 1–5 minute camera-free breathing · 3) <strong>Demo Mode</strong> explores telemetry-driven visuals with clearly labeled simulated signals.
+              1) <strong>Live Camera Garden</strong> connects with explicit consent to <code className="text-emerald-300">@smartspectra/node-sdk</code> for real-time contactless sensing · 2) <strong>Mindfulness Studio</strong> guides 1–5 minute camera-free breathing pauses anytime.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -103,7 +100,7 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
                 className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
-                <span>Enter Live Garden Session</span>
+                <span>Enter Live Camera Garden</span>
               </button>
 
               <button
@@ -113,15 +110,6 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
               >
                 <Wind className="w-4 h-4" />
                 <span>Mindfulness Studio (Camera-Free)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onStartDemoFlow}
-                className="inline-flex items-center gap-2 px-4 py-3 min-h-[44px] rounded-xl border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 font-semibold text-sm transition cursor-pointer"
-              >
-                <PlayCircle className="w-4 h-4" />
-                <span>Demo Simulation</span>
               </button>
 
               <button

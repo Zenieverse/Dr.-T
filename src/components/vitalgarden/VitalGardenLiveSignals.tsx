@@ -13,19 +13,19 @@ interface VitalGardenLiveSignalsProps {
 }
 
 const STATE_DESCRIPTIONS: Record<VitalGardenSignalState, string> = {
-  NOT_INITIALIZED: 'Ready to begin when you choose a Live Camera session, Mindfulness Studio, or Demo Simulation.',
+  NOT_INITIALIZED: 'Ready to begin when you start a consented Live Camera Garden session or visit Mindfulness Studio.',
   SDK_NOT_INSTALLED: '@smartspectra/node-sdk is not installed on this server.',
   RUNTIME_UNSUPPORTED: 'Server Node.js version or OS architecture does not match @smartspectra/node-sdk prebuilt binaries.',
   CREDENTIAL_NOT_CONFIGURED:
-    'Server secret PRESAGE_API_KEY is not configured. Live SmartSpectra measurement cannot run; Demo Mode and Mindfulness Studio remain available.',
+    'Server secret PRESAGE_API_KEY is not configured. Live SmartSpectra measurement cannot run; Camera-Free Mindfulness Studio remains available.',
   AUTHENTICATION_FAILED:
     'Presage SmartSpectra rejected authentication (invalid key or credits exhausted). Check PRESAGE_API_KEY configuration.',
   SDK_UNAVAILABLE:
-    'SmartSpectra native FFI library could not initialize on this host. Demo Mode and Mindfulness Studio remain available.',
+    'SmartSpectra native FFI library could not initialize on this host. Camera-Free Mindfulness Studio remains available.',
   CONSENT_REQUIRED: 'Camera access awaits your explicit privacy consent.',
   CAMERA_PERMISSION_REQUIRED:
     'Camera permission is required in your browser to begin live optical sensing.',
-  CAMERA_UNAVAILABLE: 'No accessible camera device was detected on this device.',
+  CAMERA_UNAVAILABLE: 'No accessible camera device was detected or camera is in use by another app.',
   SIGNAL_INITIALIZING: 'Starting the SmartSpectra C ABI processing graph...',
   SIGNAL_ACQUIRING: 'Warming up optical sensing pipeline; keep face softly illuminated and centered.',
   SIGNAL_QUALITY_INSUFFICIENT:
@@ -33,13 +33,23 @@ const STATE_DESCRIPTIONS: Record<VitalGardenSignalState, string> = {
   LIVE_READY: 'Server SmartSpectra native runtime and credential are configured and ready for live capture.',
   LIVE_RUNNING: 'Receiving live decoded SmartSpectra physiological measurements.',
   PAUSED: 'Live session paused cleanly; frame capture halted.',
-  SIGNAL_UNAVAILABLE: 'No valid metric packet received yet from SmartSpectra.',
+  SIGNAL_UNAVAILABLE: 'No fresh valid metric packet received yet from SmartSpectra.',
   SESSION_STOPPED: 'Session ended cleanly and camera stream released.',
-  DEMO_MODE: 'Demo simulation stream — displays synthetic illustrative waveforms only.',
+  DEMO_MODE: 'Diagnostic test simulation stream.',
   ERROR: 'An SDK or capture error occurred; see technical diagnostics below.',
 };
 
-function formatSignalTimestamp(tsUs: number | null, fallbackIso: string): string {
+function formatSignalTimestamp(
+  tsUs: number | null,
+  status: MetricAvailabilityStatus,
+  fallbackIso: string,
+): string {
+  if (status === 'unavailable') {
+    return 'No active sample';
+  }
+  if (status === 'acquiring') {
+    return 'Awaiting SmartSpectra sample';
+  }
   if (typeof tsUs === 'number' && Number.isFinite(tsUs) && tsUs > 0) {
     return `Sample ts: ${Math.round(tsUs / 1000)} ms`;
   }
@@ -179,7 +189,7 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
                 : 'Awaiting stable SmartSpectra rate'}
           </div>
           <div className="text-[10px] font-mono text-slate-500">
-            {formatSignalTimestamp(signals.breathingRate.timestampUs, signals.lastUpdatedIso)}
+            {formatSignalTimestamp(signals.breathingRate.timestampUs, signals.breathingRate.status, signals.lastUpdatedIso)}
           </div>
         </div>
 
@@ -203,7 +213,7 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
                 : 'Awaiting SmartSpectra cardio packet'}
           </div>
           <div className="text-[10px] font-mono text-slate-500">
-            {formatSignalTimestamp(signals.pulseRate.timestampUs, signals.lastUpdatedIso)}
+            {formatSignalTimestamp(signals.pulseRate.timestampUs, signals.pulseRate.status, signals.lastUpdatedIso)}
           </div>
         </div>
 
@@ -227,7 +237,7 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
                 : 'Available only when HRV stabilizes'}
           </div>
           <div className="text-[10px] font-mono text-slate-500">
-            {formatSignalTimestamp(signals.hrv.timestampUs, signals.lastUpdatedIso)}
+            {formatSignalTimestamp(signals.hrv.timestampUs, signals.hrv.status, signals.lastUpdatedIso)}
           </div>
         </div>
 
@@ -251,7 +261,7 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
                 : 'From SmartSpectra face expressions'}
           </div>
           <div className="text-[10px] font-mono text-slate-500">
-            {formatSignalTimestamp(signals.expression.timestampUs, signals.lastUpdatedIso)}
+            {formatSignalTimestamp(signals.expression.timestampUs, signals.expression.status, signals.lastUpdatedIso)}
           </div>
         </div>
       </div>

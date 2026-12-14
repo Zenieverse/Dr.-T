@@ -488,8 +488,8 @@
         "consentVersion": { "type": "string", "description": "Explicit consent policy version" },
         "consentTimestamp": { "type": "string", "description": "ISO timestamp when camera consent was active" },
         "signalTypesAvailable": { "type": "array", "description": "List of available signal categories (no raw frames or raw time series)" },
-        "signalQualityStatus": { "type": "string", "description": "verified | low_quality | acquiring | unavailable | demo_simulated" },
-        "sessionMode": { "type": "string", "description": "live | demo | mindfulness" },
+        "signalQualityStatus": { "type": "string", "description": "verified | low_quality | acquiring | unavailable" },
+        "sessionMode": { "type": "string", "description": "live | mindfulness (demo sessions strictly isolated and never persisted)" },
         "gardenProgress": { "type": "object", "description": "Botanical participation unlocks (seeds, stage, zones, flowers)" },
         "deletionStatus": { "type": "string", "description": "active | deleted" }
       }

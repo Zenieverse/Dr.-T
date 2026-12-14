@@ -34,7 +34,7 @@ export const VITALGARDEN_PRIVACY_DISCLOSURES = [
   {
     title: 'Purpose of Camera Sensing & Camera-Free Option',
     detail:
-      'Your webcam is used solely during consented Live Garden sessions to power real-time botanical animations via the Presage SmartSpectra SDK. You can enjoy Camera-Free Mindfulness Studio or Demo Simulation anytime with camera off.',
+      'Your webcam is used solely during consented Live Garden sessions to power real-time botanical animations via the Presage SmartSpectra SDK. You can enjoy Camera-Free Mindfulness Studio anytime with your camera off.',
   },
   {
     title: 'Measurements That May Be Produced',

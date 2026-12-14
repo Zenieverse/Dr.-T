@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Camera,
   Wind,
-  PlayCircle,
   BookOpen,
 } from 'lucide-react';
 import {
@@ -36,15 +35,15 @@ export const VitalGardenHelp: React.FC<VitalGardenHelpProps> = ({ readiness }) =
           </div>
         </div>
 
-        {/* Quick-Start 3 Modes */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Core Modes */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-xl border border-emerald-400/25 bg-black/25 p-4 space-y-2">
             <div className="flex items-center gap-2 text-sm font-bold text-emerald-200">
               <Camera className="w-4 h-4" />
               <span>1. Live Camera Garden</span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Requires explicit privacy consent, browser webcam access, and a server-configured <code className="text-emerald-300">PRESAGE_API_KEY</code>. Samples frames in memory into <code className="text-emerald-300">@smartspectra/node-sdk</code> to map live breathing, pulse ripples, HRV, and expression cues onto the garden.
+              Requires explicit privacy consent, browser webcam access, and a server-configured <code className="text-emerald-300">PRESAGE_API_KEY</code>. Samples frames in memory into <code className="text-emerald-300">@smartspectra/node-sdk</code> to map live breathing, pulse ripples, HRV, and expression cues onto the garden. Never substitutes synthetic values when signal is absent or stale.
             </p>
           </div>
 
@@ -55,16 +54,6 @@ export const VitalGardenHelp: React.FC<VitalGardenHelpProps> = ({ readiness }) =
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               100% camera-free guided 1-minute, 3-minute, and 5-minute breathing pauses. Always available even without webcam hardware or Presage credentials, growing your sanctuary tree purely through consistent practice.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-amber-400/25 bg-black/25 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-amber-200">
-              <PlayCircle className="w-4 h-4" />
-              <span>3. Labeled Demo Simulation</span>
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Demonstrates how breathing canopy expansion and pond ripples respond to telemetry using synthetic waveforms under a permanent amber <strong className="text-amber-200">DEMO MODE</strong> banner. Never counted as live camera sessions.
             </p>
           </div>
         </div>

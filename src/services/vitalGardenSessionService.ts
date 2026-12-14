@@ -12,6 +12,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
   orderBy,
   query,
   setDoc,
@@ -21,14 +22,17 @@ import {
   getVitalGardenBrowserFirebase,
   resolveVitalGardenUserId,
 } from './vitalGardenPrivacyService';
-import type {
-  GardenProgressionSnapshot,
-  GardenSeedType,
-  GardenWeatherId,
-  GardenZoneId,
-  MindfulnessProgramId,
-  VitalGardenSessionMode,
-  VitalGardenSessionRecord,
+import {
+  VITALGARDEN_APP_VERSION,
+  type GardenProgressionSnapshot,
+  type GardenSeedType,
+  type GardenWeatherId,
+  type GardenZoneId,
+  type MindfulnessProgramId,
+  type VitalGardenConsentRecord,
+  type VitalGardenSessionMode,
+  type VitalGardenSessionRecord,
+  type VitalGardenUserGoals,
 } from '../types/vitalGarden';
 
 const SESSIONS_STORAGE_PREFIX = 'drt_vg_sessions_v1_';
@@ -185,7 +189,7 @@ export const ACHIEVEMENTS_CATALOG: Array<{
   {
     id: 'first_seed_planted',
     title: 'First Seed Planted',
-    requirementText: 'Complete your first VitalGarden session (Live, Mindfulness, or Demo).',
+    requirementText: 'Complete your first Live Camera or Mindfulness Studio session.',
     check: ({ completedCount }) => completedCount >= 1,
   },
   {
@@ -261,15 +265,17 @@ export function evaluateGardenProgression(
   preferredSeed: GardenSeedType = 'sage_sapling'
 ): GardenProgressionSnapshot {
   const active = sessions.filter((s) => s.deletionStatus !== 'deleted');
-  const totalParticipationSeconds = active.reduce(
+  // Demo sessions never contribute synthetic data or unlocks to real user progression
+  const realSessions = active.filter((s) => s.sessionMode !== 'demo');
+  const totalParticipationSeconds = realSessions.reduce(
     (sum, s) => sum + Math.max(0, Number(s.durationSeconds) || 0),
     0
   );
-  const completedSessionsCount = active.length;
-  const liveSessionsCount = active.filter((s) => s.sessionMode === 'live').length;
+  const completedSessionsCount = realSessions.length;
+  const liveSessionsCount = realSessions.filter((s) => s.sessionMode === 'live').length;
   const demoSessionsCount = active.filter((s) => s.sessionMode === 'demo').length;
-  const mindfulnessSessionsCount = active.filter((s) => s.sessionMode === 'mindfulness').length;
-  const { dailyStreakDays, todaySeconds } = computeDailyStreakAndToday(active);
+  const mindfulnessSessionsCount = realSessions.filter((s) => s.sessionMode === 'mindfulness').length;
+  const { dailyStreakDays, todaySeconds } = computeDailyStreakAndToday(realSessions);
 
   let currentStage = TREE_STAGES[0];
   for (const st of TREE_STAGES) {
@@ -395,20 +401,21 @@ export class VitalGardenSessionService {
     }
     const fb = await getVitalGardenBrowserFirebase();
     const userId = resolveVitalGardenUserId(fb?.auth?.currentUser?.uid);
-    let sessions = this.readLocalSessions(userId);
+    let sessions = this.readLocalSessions(userId).filter((s) => s.sessionMode !== 'demo');
 
     if (fb?.db && fb?.auth?.currentUser && fb.auth.currentUser.uid === userId) {
       try {
         const q = query(
           collection(fb.db, 'vitalgarden_sessions'),
           where('userId', '==', userId),
-          orderBy('createdAt', 'desc')
+          orderBy('createdAt', 'desc'),
+          limit(100)
         );
         const snap = await getDocs(q);
         const remote: VitalGardenSessionRecord[] = [];
         snap.forEach((docSnap) => {
           const data = docSnap.data() as VitalGardenSessionRecord;
-          if (data && data.deletionStatus !== 'deleted') {
+          if (data && data.deletionStatus !== 'deleted' && data.sessionMode !== 'demo') {
             remote.push({ ...data, sessionId: docSnap.id });
           }
         });
@@ -442,6 +449,9 @@ export class VitalGardenSessionService {
     record: VitalGardenSessionRecord;
     progression: GardenProgressionSnapshot;
   }> {
+    if (input.sessionMode === 'demo') {
+      throw new Error('Demo simulation sessions are isolated and cannot be saved to real user history.');
+    }
     const fb = await getVitalGardenBrowserFirebase();
     const userId = resolveVitalGardenUserId(fb?.auth?.currentUser?.uid);
     const existing = await this.getSessions('all');
@@ -532,5 +542,32 @@ export class VitalGardenSessionService {
     }
 
     return existing.length;
+  }
+
+  public static async exportUserData(params: {
+    consent: VitalGardenConsentRecord;
+    goals: VitalGardenUserGoals;
+  }): Promise<{
+    exportedAt: string;
+    appVersion: string;
+    userId: string;
+    storageMode: 'firestore_authenticated' | 'local_guest';
+    consent: VitalGardenConsentRecord;
+    goals: VitalGardenUserGoals;
+    sessions: VitalGardenSessionRecord[];
+  }> {
+    const fb = await getVitalGardenBrowserFirebase();
+    const signedInUid = fb?.auth?.currentUser?.uid || null;
+    const userId = resolveVitalGardenUserId(signedInUid);
+    const sessions = await this.getSessions('all', params.consent.retentionDays ?? 0);
+    return {
+      exportedAt: new Date().toISOString(),
+      appVersion: VITALGARDEN_APP_VERSION,
+      userId,
+      storageMode: signedInUid ? 'firestore_authenticated' : 'local_guest',
+      consent: params.consent,
+      goals: params.goals,
+      sessions,
+    };
   }
 }

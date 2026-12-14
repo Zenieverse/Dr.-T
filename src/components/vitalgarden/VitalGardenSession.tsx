@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CameraOff,
   CheckCircle2,
-  PlayCircle,
+  EyeOff,
   Save,
   Sparkles,
   Trash2,
@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import {
   VitalGardenClientService,
-  buildDemoSimulationSignals,
   createUnavailableLiveSignals,
   getSeedDisplayName,
   getZoneDisplayName,
@@ -34,11 +33,9 @@ import type {
   VitalGardenLiveSignals,
   VitalGardenOptInReflection,
   VitalGardenSdkReadiness,
-  VitalGardenSessionMode,
 } from '../../types/vitalGarden';
 
 interface VitalGardenSessionProps {
-  initialMode: VitalGardenSessionMode;
   readiness: VitalGardenSdkReadiness | null;
   consent: VitalGardenConsentRecord;
   progression: GardenProgressionSnapshot;
@@ -47,10 +44,10 @@ interface VitalGardenSessionProps {
   onConsentChange: (next: VitalGardenConsentRecord) => void;
   onSessionSaved: () => Promise<void>;
   onEnterMindfulness?: () => void;
+  onOpenHelp?: () => void;
 }
 
 export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
-  initialMode,
   readiness,
   consent,
   progression,
@@ -59,16 +56,15 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   onConsentChange,
   onSessionSaved,
   onEnterMindfulness,
+  onOpenHelp,
 }) => {
-  const [mode, setMode] = useState<VitalGardenSessionMode>(initialMode);
+  const mode = 'live' as const;
   const [isActive, setIsActive] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [cameraActive, setCameraActive] = useState<boolean>(false);
   const [signals, setSignals] = useState<VitalGardenLiveSignals>(() =>
     createUnavailableLiveSignals(
-      initialMode === 'live' && !consent.cameraConsentGranted
-        ? 'CONSENT_REQUIRED'
-        : 'NOT_INITIALIZED'
+      !consent.cameraConsentGranted ? 'CONSENT_REQUIRED' : 'NOT_INITIALIZED'
     )
   );
   const [selectedSeed, setSelectedSeed] = useState<GardenSeedType>(progression.activeSeed);
@@ -81,7 +77,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
     startedAt: string;
     endedAt: string;
     durationSeconds: number;
-    mode: VitalGardenSessionMode;
+    mode: 'live';
     signalTypesAvailable: string[];
     signalQualityStatus: VitalGardenLiveSignals['signalQualityStatus'];
     breathCyclesCompleted: number;
@@ -98,6 +94,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const sdkSessionIdRef = useRef<string | null>(null);
+  const sdkSessionTokenRef = useRef<string | null>(null);
   const frameIntervalRef = useRef<number | null>(null);
   const clockIntervalRef = useRef<number | null>(null);
   const startedAtIsoRef = useRef<string | null>(null);
@@ -108,7 +105,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const availableTypesSetRef = useRef<Set<string>>(new Set());
   const lastQualityRef = useRef<VitalGardenLiveSignals['signalQualityStatus']>('unavailable');
 
-  const cleanupHardwareAndSdk = useCallback(async () => {
+  const cleanupHardwareAndSdk = useCallback(async (consentWithdrawn = false) => {
     if (frameIntervalRef.current !== null) {
       window.clearInterval(frameIntervalRef.current);
       frameIntervalRef.current = null;
@@ -123,9 +120,11 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
     setCameraActive(false);
 
     const activeId = sdkSessionIdRef.current;
+    const activeToken = sdkSessionTokenRef.current;
     sdkSessionIdRef.current = null;
+    sdkSessionTokenRef.current = null;
     if (activeId) {
-      await VitalGardenClientService.stopLiveSdkSession(activeId);
+      await VitalGardenClientService.stopLiveSdkSession(activeId, activeToken, consentWithdrawn);
     }
   }, []);
 
@@ -144,20 +143,28 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
     }
     isPausedRef.current = true;
     setIsPaused(true);
-    if (mode === 'live') {
-      setSignals((prev) => ({ ...prev, state: 'PAUSED' }));
-    }
-  }, [isActive, mode]);
+    setSignals((prev) => ({ ...prev, state: 'PAUSED' }));
+  }, [isActive]);
 
   const resumeSession = useCallback(() => {
     if (!isActive || !isPausedRef.current) return;
     resumePerfMsRef.current = performance.now();
     isPausedRef.current = false;
     setIsPaused(false);
-    if (mode === 'live') {
-      setSignals((prev) => ({ ...prev, state: 'SIGNAL_ACQUIRING' }));
-    }
-  }, [isActive, mode]);
+    setSignals((prev) => ({ ...prev, state: 'SIGNAL_ACQUIRING' }));
+  }, [isActive]);
+
+  // Automatically pause live frame capture when the browser tab becomes hidden
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibilityChange = () => {
+      if (document.hidden && isActive && !isPausedRef.current) {
+        pauseSession();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [isActive, pauseSession]);
 
   const stopSession = useCallback(async () => {
     await cleanupHardwareAndSdk();
@@ -182,55 +189,30 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       startedAt,
       endedAt,
       durationSeconds: dur,
-      mode,
+      mode: 'live',
       signalTypesAvailable: Array.from(availableTypesSetRef.current),
-      signalQualityStatus: mode === 'demo' ? 'demo_simulated' : lastQualityRef.current,
+      signalQualityStatus: lastQualityRef.current,
       breathCyclesCompleted: Math.floor(dur / 10),
       saved: false,
     });
-  }, [cleanupHardwareAndSdk, elapsedSeconds, mode]);
+  }, [cleanupHardwareAndSdk, elapsedSeconds]);
 
-  const startDemoSession = useCallback(async () => {
-    await cleanupHardwareAndSdk();
-    setCompletedSummary(null);
-    setReflectionResult(null);
-    setReflectionError(null);
-    setMode('demo');
-    setIsActive(true);
-    setIsPaused(false);
+  const handleWithdrawConsentHere = useCallback(async () => {
+    await cleanupHardwareAndSdk(true);
+    await VitalGardenClientService.revokeConsentOnServer();
+    const updated = await VitalGardenPrivacyService.withdrawConsent();
     isPausedRef.current = false;
-    setElapsedSeconds(0);
-
-    startedAtIsoRef.current = new Date().toISOString();
-    activeElapsedMsRef.current = 0;
-    resumePerfMsRef.current = performance.now();
-    availableTypesSetRef.current = new Set([
-      'pulseRate',
-      'breathingRate',
-      'breathingAmplitude',
-      'hrv',
-      'expression',
-    ]);
-    lastQualityRef.current = 'demo_simulated';
-    setSignals(buildDemoSimulationSignals(0));
-
-    clockIntervalRef.current = window.setInterval(() => {
-      if (isPausedRef.current) return;
-      const elapsed = Math.max(
-        0,
-        (activeElapsedMsRef.current + (performance.now() - resumePerfMsRef.current)) / 1000
-      );
-      setElapsedSeconds(Math.floor(elapsed));
-      setSignals(buildDemoSimulationSignals(elapsed));
-    }, 450);
-  }, [cleanupHardwareAndSdk]);
+    setIsPaused(false);
+    setIsActive(false);
+    onConsentChange(updated);
+    setSignals(createUnavailableLiveSignals('CONSENT_REQUIRED'));
+  }, [cleanupHardwareAndSdk, onConsentChange]);
 
   const startLiveSession = useCallback(async () => {
     await cleanupHardwareAndSdk();
     setCompletedSummary(null);
     setReflectionResult(null);
     setReflectionError(null);
-    setMode('live');
 
     // Step 1: Strictly verify explicit camera consent BEFORE touching getUserMedia
     if (!consent.cameraConsentGranted) {
@@ -273,6 +255,22 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
 
     streamRef.current = camResult.stream;
     setCameraActive(true);
+    camResult.stream.getVideoTracks().forEach((track) => {
+      track.addEventListener('ended', () => {
+        void cleanupHardwareAndSdk();
+        isPausedRef.current = false;
+        setIsPaused(false);
+        setIsActive(false);
+        const lostCam = createUnavailableLiveSignals('CAMERA_UNAVAILABLE');
+        lostCam.sdkError = {
+          code: 7,
+          label: 'CAMERA_UNAVAILABLE',
+          message: 'Camera stream ended or device was disconnected mid-session.',
+          retryable: true,
+        };
+        setSignals(lostCam);
+      });
+    });
     if (videoRef.current) {
       videoRef.current.srcObject = camResult.stream;
       try {
@@ -283,7 +281,11 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
     }
 
     // Step 4: Initialize server SmartSpectra session
-    const sdkStart = await VitalGardenClientService.startLiveSdkSession(consent.telemetryEnabled);
+    const sdkStart = await VitalGardenClientService.startLiveSdkSession({
+      telemetryEnabled: consent.telemetryEnabled,
+      consentGranted: consent.cameraConsentGranted,
+      consentVersion: consent.consentVersion || VITALGARDEN_CONSENT_VERSION,
+    });
     if (!sdkStart.ok || !sdkStart.sessionId) {
       await cleanupHardwareAndSdk();
       setIsActive(false);
@@ -299,6 +301,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
     }
 
     sdkSessionIdRef.current = sdkStart.sessionId;
+    sdkSessionTokenRef.current = sdkStart.sessionToken || null;
     startedAtIsoRef.current = new Date().toISOString();
     activeElapsedMsRef.current = 0;
     resumePerfMsRef.current = performance.now();
@@ -340,6 +343,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
 
       const resp = await VitalGardenClientService.sendLiveFrame({
         sessionId,
+        sessionToken: sdkSessionTokenRef.current,
         frameBase64: packed.frameBase64,
         width: packed.width,
         height: packed.height,
@@ -348,20 +352,30 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       });
 
       if (resp?.signals && !isPausedRef.current) {
+        const st = resp.signals.state;
+        const lbl = resp.signals.sdkError?.label || '';
+        if (
+          st === 'AUTHENTICATION_FAILED' ||
+          st === 'CREDENTIAL_NOT_CONFIGURED' ||
+          st === 'SDK_UNAVAILABLE' ||
+          st === 'RUNTIME_UNSUPPORTED' ||
+          st === 'SDK_NOT_INSTALLED' ||
+          st === 'SESSION_STOPPED' ||
+          lbl === 'SESSION_EXPIRED' ||
+          lbl === 'SESSION_FORBIDDEN'
+        ) {
+          await cleanupHardwareAndSdk();
+          setIsActive(false);
+          setIsPaused(false);
+          setSignals(resp.signals);
+          return;
+        }
         resp.signals.signalTypesAvailable.forEach((t) => availableTypesSetRef.current.add(t));
         lastQualityRef.current = resp.signals.signalQualityStatus;
         setSignals(resp.signals);
       }
     }, 333);
-  }, [cleanupHardwareAndSdk, consent.cameraConsentGranted, consent.telemetryEnabled]);
-
-  // Trigger demo automatically if user clicked Demo flow from Home
-  useEffect(() => {
-    if (initialMode === 'demo' && !isActive && !completedSummary) {
-      void startDemoSession();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialMode]);
+  }, [cleanupHardwareAndSdk, consent.cameraConsentGranted, consent.consentVersion, consent.telemetryEnabled]);
 
   const handleSaveCompletedSession = async () => {
     if (!completedSummary || completedSummary.saved) return;
@@ -420,7 +434,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
       {/* Explicit Consent Gate when user chooses Live Mode without active consent */}
-      {mode === 'live' && !consent.cameraConsentGranted && (
+      {!consent.cameraConsentGranted && (
         <VitalGardenConsent
           consent={consent}
           onGrantConsent={async (opts) => {
@@ -428,78 +442,73 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
             onConsentChange(updated);
             setSignals(createUnavailableLiveSignals('NOT_INITIALIZED'));
           }}
-          onWithdrawConsent={async () => {
-            await cleanupHardwareAndSdk();
-            const updated = await VitalGardenPrivacyService.withdrawConsent();
-            onConsentChange(updated);
-          }}
-          onEnterDemoMode={() => void startDemoSession()}
+          onWithdrawConsent={handleWithdrawConsentHere}
           onEnterMindfulness={onEnterMindfulness}
         />
       )}
 
       {/* Honest Fallback / Recovery Alert when SDK, Credential, or Camera cannot start */}
-      {mode === 'live' &&
-        (signals.state === 'CREDENTIAL_NOT_CONFIGURED' ||
-          signals.state === 'AUTHENTICATION_FAILED' ||
-          signals.state === 'RUNTIME_UNSUPPORTED' ||
-          signals.state === 'SDK_NOT_INSTALLED' ||
-          signals.state === 'SDK_UNAVAILABLE' ||
-          signals.state === 'CAMERA_PERMISSION_REQUIRED' ||
-          signals.state === 'CAMERA_UNAVAILABLE' ||
-          signals.state === 'ERROR') && (
-          <div className="rounded-2xl border border-amber-400/35 bg-amber-950/35 p-5 text-amber-100 space-y-3">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-              <div className="space-y-1.5">
-                <h3 className="text-sm font-bold text-white">
-                  Live Sensing Unavailable ({signals.state.replace(/_/g, ' ')})
-                </h3>
-                <p className="text-xs text-amber-100/90 leading-relaxed">
-                  {signals.sdkError?.message ||
-                    'Live SmartSpectra camera sensing is not currently active in this environment. VitalGarden never substitutes simulated values as live signals.'}
+      {(signals.state === 'CREDENTIAL_NOT_CONFIGURED' ||
+        signals.state === 'AUTHENTICATION_FAILED' ||
+        signals.state === 'RUNTIME_UNSUPPORTED' ||
+        signals.state === 'SDK_NOT_INSTALLED' ||
+        signals.state === 'SDK_UNAVAILABLE' ||
+        signals.state === 'CAMERA_PERMISSION_REQUIRED' ||
+        signals.state === 'CAMERA_UNAVAILABLE' ||
+        signals.state === 'ERROR') && (
+        <div className="rounded-2xl border border-amber-400/35 bg-amber-950/35 p-5 text-amber-100 space-y-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <div className="space-y-1.5">
+              <h3 className="text-sm font-bold text-white">
+                Live Sensing Unavailable ({signals.state.replace(/_/g, ' ')})
+              </h3>
+              <p className="text-xs text-amber-100/90 leading-relaxed">
+                {signals.sdkError?.message ||
+                  'Live SmartSpectra camera sensing is not currently active in this environment. VitalGarden never substitutes simulated values as live signals.'}
+              </p>
+              {signals.state === 'CREDENTIAL_NOT_CONFIGURED' && (
+                <p className="text-[11px] text-amber-200/90 bg-black/30 border border-amber-400/20 rounded-lg px-3 py-2">
+                  Deployment note: Configure <code className="text-emerald-300">PRESAGE_API_KEY</code> in your server environment or Google Cloud Run secret manager to enable live SmartSpectra measurements. Never expose or paste API keys into client source code.
                 </p>
-                {signals.state === 'CREDENTIAL_NOT_CONFIGURED' && (
-                  <p className="text-[11px] text-amber-200/90 bg-black/30 border border-amber-400/20 rounded-lg px-3 py-2">
-                    Deployment note: Configure <code className="text-emerald-300">PRESAGE_API_KEY</code> in your server environment or Google Cloud Run secret manager to enable live SmartSpectra measurements. Never expose or paste API keys into client source code.
-                  </p>
-                )}
-                {signals.state === 'AUTHENTICATION_FAILED' && (
-                  <p className="text-[11px] text-rose-200 bg-black/30 border border-rose-400/25 rounded-lg px-3 py-2">
-                    Presage SmartSpectra rejected the configured credential or credits are exhausted. Verify your active Presage account key in server secrets.
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => void startDemoSession()}
-                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition cursor-pointer"
-              >
-                <PlayCircle className="w-4 h-4" />
-                <span>Switch to Clearly Labeled Demo Mode</span>
-              </button>
-              {onEnterMindfulness && (
-                <button
-                  type="button"
-                  onClick={onEnterMindfulness}
-                  className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-teal-500/20 border border-teal-400/40 hover:bg-teal-500/30 text-teal-100 text-xs font-semibold transition cursor-pointer"
-                >
-                  <span>Open Camera-Free Mindfulness Studio</span>
-                </button>
               )}
-              <button
-                type="button"
-                onClick={() => void startLiveSession()}
-                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl border border-white/15 bg-black/30 hover:bg-black/45 text-white text-xs font-semibold transition cursor-pointer"
-              >
-                <CameraOff className="w-4 h-4" />
-                <span>Retry Live Camera Check</span>
-              </button>
+              {signals.state === 'AUTHENTICATION_FAILED' && (
+                <p className="text-[11px] text-rose-200 bg-black/30 border border-rose-400/25 rounded-lg px-3 py-2">
+                  Presage SmartSpectra rejected the configured credential or credits are exhausted. Verify your active Presage account key in server secrets.
+                </p>
+              )}
             </div>
           </div>
-        )}
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => void startLiveSession()}
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+            >
+              <CameraOff className="w-4 h-4" />
+              <span>Retry Live Camera Check</span>
+            </button>
+            {onEnterMindfulness && (
+              <button
+                type="button"
+                onClick={onEnterMindfulness}
+                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-teal-500/20 border border-teal-400/40 hover:bg-teal-500/30 text-teal-100 text-xs font-semibold transition cursor-pointer"
+              >
+                <span>Open Camera-Free Mindfulness Studio</span>
+              </button>
+            )}
+            {onOpenHelp && (
+              <button
+                type="button"
+                onClick={onOpenHelp}
+                className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl border border-white/15 bg-black/30 hover:bg-black/45 text-slate-200 text-xs font-semibold transition cursor-pointer"
+              >
+                <span>Support &amp; Troubleshooting</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Living Botanical Scene */}
       <VitalGardenScene
@@ -541,11 +550,27 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         onSelectWeather={setSelectedWeather}
         onChangeA11y={onChangeA11y}
         onStartLive={() => void startLiveSession()}
-        onStartDemo={() => void startDemoSession()}
         onPauseSession={pauseSession}
         onResumeSession={resumeSession}
         onStopSession={() => void stopSession()}
       />
+
+      {/* Quick In-Session Consent Revocation Bar */}
+      {consent.cameraConsentGranted && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-4 py-2.5 text-xs text-slate-300">
+          <span>
+            Camera consent active (<span className="font-mono text-emerald-300">{consent.consentVersion}</span>). Video is sampled in memory only and never saved.
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleWithdrawConsentHere()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-semibold transition cursor-pointer"
+          >
+            <EyeOff className="w-3.5 h-3.5" />
+            <span>Withdraw Consent &amp; Revoke Camera</span>
+          </button>
+        </div>
+      )}
 
       {/* Post-Session Participation Summary & Opt-in Reflection */}
       {completedSummary && (
@@ -553,7 +578,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                Session Complete ({completedSummary.mode === 'demo' ? 'Demo Simulation' : 'Live Session'})
+                Session Complete (Live Camera Garden)
               </div>
               <h3 className="text-lg font-bold text-white mt-0.5">
                 {completedSummary.durationSeconds} seconds spent tending {getSeedDisplayName(selectedSeed)}

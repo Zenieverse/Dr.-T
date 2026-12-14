@@ -1,6 +1,6 @@
 # Presage VitalGarden — Round Two DEV Community Submission Draft
 
-> **Submission Readiness Status:** Application code (`v2.0.0-r2`), backend security hardening, automated test suite, and documentation are implemented and verified. Before publishing on DEV (`#presagechallenge`) prior to **December 27, 2026 at 11:59 PM PT**, deploy `PRESAGE_API_KEY` in Cloud Run secrets and insert live hardware screenshots + recorded demo video URL below.
+> **Submission Readiness Status:** Application code (`v2.0.0-r2`), backend security hardening, Firestore rules (`DeployRules`), stale-signal expiry (`> 6s`), live consent revocation (`POST /api/vitalgarden/consent/revoke`), automated test suites (`9/9` VitalGarden, `36/36` Firestore Rules, `5/5` Presage Sense, `46/46` Health Alert), and documentation are implemented and verified against the running `http://localhost:3000` server (all hardened routes active, `@smartspectra/node-sdk v3.4.0` initialized with `PRESAGE_API_KEY`, Round One `/api/presage/process-frame` unaffected). Before publishing on DEV (`#presagechallenge`) prior to **December 27, 2026 at 11:59 PM PT**, run a physical webcam session (`LIVE_RUNNING`) on the Development URL, sync `feat/presage-vitalgarden-round2` via AI Studio GitHub integration, publish the Shared Preview, and insert live hardware screenshots + recorded demo video URL below.
 
 ---
 
@@ -43,7 +43,7 @@ Dr. T participated in Round One with **Presage Sense** (`PresageSenseModule`) an
 1. **Client Frame Packing (`VitalGardenClientService`):** After explicit camera consent (`vg-consent-2026-r2-v2`), `getUserMedia` samples 320×240 RGB frames in memory (zero client-side PPG math) and sends them to rate-limited `POST /api/vitalgarden/session/frame` with monotonic `timestampUs`.
 2. **Server Native FFI Adapter (`VitalGardenServerService`):** Initializes `@smartspectra/node-sdk` (`useCustomInput(FrameTransform.kNone)` + `sendFrame(..., PixelFormat.kRGB, timestampUs)`) using server-side `PRESAGE_API_KEY`, redacting any key fragments in diagnostics.
 3. **Protobuf Decoding:** `decodeMetricsToVitalGardenSignals` extracts `cardio.pulseRate`, `cardio.hrv`, `breathing.rate`, `breathing.amplitude`, `breathing.upperTrace`, and `face.expression` with timestamps (`timestampUs`) and strict confidence thresholds.
-4. **Clearly Separated Demo & Mindfulness Modes:** Demo Simulation carries a permanent amber `DEMO MODE — SIMULATED DATA — NOT LIVE PRESAGE MEASUREMENTS` banner; Mindfulness Studio carries `CAMERA-FREE MINDFULNESS STUDIO`.
+4. **Camera-Free Mindfulness & Honest Unavailable Recovery:** Whenever no webcam is attached, consent is withdrawn, or metrics expire (`> 6s`), VitalGarden clears live metrics (`—`) and offers **Mindfulness Studio** (`CAMERA-FREE MINDFULNESS STUDIO`) without ever substituting synthetic data in Live Mode.
 
 ---
 
