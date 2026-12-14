@@ -15,7 +15,11 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import type { GoogleGenAI } from '@google/genai';
 import { PresageServerService } from './presageServerService';
-import { withSmartSpectraNativeLock } from './smartSpectraNativeLock';
+import {
+  activateNativeSessionOwnerUnlocked,
+  clearNativeSessionOwnerUnlocked,
+  withSmartSpectraNativeLock,
+} from './smartSpectraNativeLock';
 import {
   VITALGARDEN_APP_VERSION,
   type ExpressionSignalReading,
@@ -678,6 +682,9 @@ export class VitalGardenServerService {
     }
 
     return withSmartSpectraNativeLock(async () => {
+      await activateNativeSessionOwnerUnlocked('vitalgarden', () =>
+        this.forceCleanupActiveSessionUnlocked()
+      );
       // Native SDK state is process-global: ensure any prior Round One or VitalGarden session is stopped and destroyed first
       if ((PresageServerService as any).instance) {
         try {
@@ -1157,6 +1164,7 @@ export class VitalGardenServerService {
   private async forceCleanupActiveSessionUnlocked(
     preservedSdkError: VitalGardenLiveSignals['sdkError'] = null
   ): Promise<void> {
+    clearNativeSessionOwnerUnlocked('vitalgarden');
     const activeSdk = this.sdk;
     this.sdk = null;
     this.activeSessionId = null;

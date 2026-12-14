@@ -30,6 +30,7 @@ const memoryStorage = new Map<string, string>();
   },
 };
 
+import { PresageServerService } from '../src/server/presageServerService';
 import {
   VitalGardenServerService,
   checkRuntimeCompatibility,
@@ -895,13 +896,38 @@ async function runVitalGardenTests() {
   await recoverySvc.revokeConsentForOwner('uid:owner_e');
   assert.strictEqual(recoverySvc.sdk, null, 'Consent revocation must release active native SDK');
 
+  // 6. Bidirectional Round One <-> Round Two native SDK switching cleanly drains the prior owner
+  const vgBeforeR1 = await recoverySvc.startSession({
+    telemetryEnabled: false,
+    consentGranted: true,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    ownerScope: 'uid:owner_e',
+  });
+  assert.strictEqual(vgBeforeR1.ok, true);
+  const r1Svc = PresageServerService.getInstance();
+  const r1Frame = await r1Svc.processFrame(testBuf, 320, 240, 320 * 3, 500_000);
+  assert.strictEqual(r1Frame.accepted, true, 'Round One processFrame must cleanly drain active VitalGarden session');
+  assert.strictEqual(recoverySvc.sdk, null, 'VitalGarden SDK must be torn down when Round One takes native ownership');
+  await r1Svc.stopSession();
+  const vgAfterR1 = await recoverySvc.startSession({
+    telemetryEnabled: false,
+    consentGranted: true,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    ownerScope: 'uid:owner_e',
+  });
+  assert.strictEqual(vgAfterR1.ok, true, 'VitalGarden must start cleanly after Round One stopSession');
+  await recoverySvc.stopSession(vgAfterR1.sessionId, {
+    sessionToken: vgAfterR1.sessionToken,
+    ownerScope: 'uid:owner_e',
+  });
+
   if (prevKeyCatE !== undefined) {
     process.env.PRESAGE_API_KEY = prevKeyCatE;
   } else {
     delete process.env.PRESAGE_API_KEY;
   }
   VitalGardenServerService.resetForTests();
-  pass('SmartSpectra kInvalidState teardown, Stopping/Error guard, serialized Retry, and consent cleanup verified');
+  pass('SmartSpectra kInvalidState teardown, Stopping/Error guard, serialized Retry, bidirectional R1/R2 isolation, and consent cleanup verified');
 
   console.log(`\n🎉 ALL VITALGARDEN TESTS PASSED (${passedChecks} test groups verified)! 🎉\n`);
 }

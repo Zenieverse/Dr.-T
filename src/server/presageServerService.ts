@@ -11,7 +11,11 @@ import {
   PresageVitalsData, 
   SubjectiveCheckIn 
 } from '../components/presagesense/types';
-import { withSmartSpectraNativeLock } from './smartSpectraNativeLock';
+import {
+  activateNativeSessionOwnerUnlocked,
+  clearNativeSessionOwnerUnlocked,
+  withSmartSpectraNativeLock,
+} from './smartSpectraNativeLock';
 
 let sdkLoadedModule: any = null;
 
@@ -133,6 +137,8 @@ export class PresageServerService {
         return { accepted: false, lastMetrics: null, validation: null };
       }
 
+      await activateNativeSessionOwnerUnlocked('round1', () => this.destroySessionUnlocked());
+
       if (this.sdk && (this.sdk.processingStatus === 4 || this.sdk.processingStatus === 5)) {
         await this.destroySessionUnlocked();
       }
@@ -184,6 +190,7 @@ export class PresageServerService {
     const activeSdk = this.sdk;
     this.sdk = null;
     this.isProcessing = false;
+    clearNativeSessionOwnerUnlocked('round1');
     if (!activeSdk) return;
     try {
       if (typeof activeSdk.stopAsync === 'function') {

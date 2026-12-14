@@ -20308,14 +20308,14 @@ var require_etag = __commonJS({
   "node_modules/etag/index.js"(exports2, module2) {
     "use strict";
     module2.exports = etag;
-    var crypto19 = require("crypto");
+    var crypto20 = require("crypto");
     var Stats = require("fs").Stats;
     var toString2 = Object.prototype.toString;
     function entitytag(entity) {
       if (entity.length === 0) {
         return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"';
       }
-      var hash2 = crypto19.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
+      var hash2 = crypto20.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
       var len = typeof entity === "string" ? Buffer.byteLength(entity, "utf8") : entity.length;
       return '"' + len.toString(16) + "-" + hash2 + '"';
     }
@@ -24397,17 +24397,17 @@ var require_content_disposition = __commonJS({
 // node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
   "node_modules/cookie-signature/index.js"(exports2) {
-    var crypto19 = require("crypto");
+    var crypto20 = require("crypto");
     exports2.sign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto19.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto20.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports2.unsign = function(input, secret) {
       if ("string" != typeof input) throw new TypeError("Signed cookie string must be provided.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
       var tentativeValue = input.slice(0, input.lastIndexOf(".")), expectedInput = exports2.sign(tentativeValue, secret), expectedBuffer = Buffer.from(expectedInput), inputBuffer = Buffer.from(input);
-      return expectedBuffer.length === inputBuffer.length && crypto19.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
+      return expectedBuffer.length === inputBuffer.length && crypto20.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
     };
   }
 });
@@ -38111,22 +38111,22 @@ var require_crypto2 = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NodeCrypto = void 0;
-    var crypto19 = require("crypto");
+    var crypto20 = require("crypto");
     var NodeCrypto = class {
       async sha256DigestBase64(str) {
-        return crypto19.createHash("sha256").update(str).digest("base64");
+        return crypto20.createHash("sha256").update(str).digest("base64");
       }
       randomBytesBase64(count) {
-        return crypto19.randomBytes(count).toString("base64");
+        return crypto20.randomBytes(count).toString("base64");
       }
       async verify(pubkey, data, signature) {
-        const verifier = crypto19.createVerify("RSA-SHA256");
+        const verifier = crypto20.createVerify("RSA-SHA256");
         verifier.update(data);
         verifier.end();
         return verifier.verify(pubkey, signature, "base64");
       }
       async sign(privateKey, data) {
-        const signer = crypto19.createSign("RSA-SHA256");
+        const signer = crypto20.createSign("RSA-SHA256");
         signer.update(data);
         signer.end();
         return signer.sign(privateKey, "base64");
@@ -38144,7 +38144,7 @@ var require_crypto2 = __commonJS({
        *   string in hexadecimal encoding.
        */
       async sha256DigestHex(str) {
-        return crypto19.createHash("sha256").update(str).digest("hex");
+        return crypto20.createHash("sha256").update(str).digest("hex");
       }
       /**
        * Computes the HMAC hash of a message using the provided crypto key and the
@@ -38156,7 +38156,7 @@ var require_crypto2 = __commonJS({
        */
       async signWithHmacSha256(key, msg) {
         const cryptoKey = typeof key === "string" ? key : toBuffer(key);
-        return toArrayBuffer(crypto19.createHmac("sha256", cryptoKey).update(msg).digest());
+        return toArrayBuffer(crypto20.createHmac("sha256", cryptoKey).update(msg).digest());
       }
     };
     exports2.NodeCrypto = NodeCrypto;
@@ -39069,10 +39069,10 @@ var require_oauth2client = __commonJS({
        * https://github.com/googleapis/google-auth-library-nodejs/blob/main/samples/oauth2-codeVerifier.js
        */
       async generateCodeVerifierAsync() {
-        const crypto19 = (0, crypto_1.createCrypto)();
-        const randomString = crypto19.randomBytesBase64(96);
+        const crypto20 = (0, crypto_1.createCrypto)();
+        const randomString = crypto20.randomBytesBase64(96);
         const codeVerifier = randomString.replace(/\+/g, "~").replace(/=/g, "_").replace(/\//g, "-");
-        const unencodedCodeChallenge = await crypto19.sha256DigestBase64(codeVerifier);
+        const unencodedCodeChallenge = await crypto20.sha256DigestBase64(codeVerifier);
         const codeChallenge = unencodedCodeChallenge.split("=")[0].replace(/\+/g, "-").replace(/\//g, "_");
         return { codeVerifier, codeChallenge };
       }
@@ -39513,7 +39513,7 @@ var require_oauth2client = __commonJS({
        * @return Returns a promise resolving to LoginTicket on verification.
        */
       async verifySignedJwtWithCertsAsync(jwt, certs, requiredAudience, issuers, maxExpiry) {
-        const crypto19 = (0, crypto_1.createCrypto)();
+        const crypto20 = (0, crypto_1.createCrypto)();
         if (!maxExpiry) {
           maxExpiry = _OAuth2Client.DEFAULT_MAX_TOKEN_LIFETIME_SECS_;
         }
@@ -39526,7 +39526,7 @@ var require_oauth2client = __commonJS({
         let envelope;
         let payload;
         try {
-          envelope = JSON.parse(crypto19.decodeBase64StringUtf8(segments[0]));
+          envelope = JSON.parse(crypto20.decodeBase64StringUtf8(segments[0]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token envelope: ${segments[0]}': ${err.message}`;
@@ -39537,7 +39537,7 @@ var require_oauth2client = __commonJS({
           throw new Error("Can't parse token envelope: " + segments[0]);
         }
         try {
-          payload = JSON.parse(crypto19.decodeBase64StringUtf8(segments[1]));
+          payload = JSON.parse(crypto20.decodeBase64StringUtf8(segments[1]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token payload '${segments[0]}`;
@@ -39554,7 +39554,7 @@ var require_oauth2client = __commonJS({
         if (envelope.alg === "ES256") {
           signature = formatEcdsa.joseToDer(signature, "ES256").toString("base64");
         }
-        const verified = await crypto19.verify(cert, signed, signature);
+        const verified = await crypto20.verify(cert, signed, signature);
         if (!verified) {
           throw new Error("Invalid token signature: " + jwt);
         }
@@ -39929,14 +39929,14 @@ var require_buffer_equal_constant_time = __commonJS({
 var require_jwa = __commonJS({
   "node_modules/jwa/index.js"(exports2, module2) {
     var Buffer5 = require_safe_buffer().Buffer;
-    var crypto19 = require("crypto");
+    var crypto20 = require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
     var util2 = require("util");
     var MSG_INVALID_ALGORITHM = '"%s" is not a valid algorithm.\n  Supported algorithms are:\n  "HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512" and "none".';
     var MSG_INVALID_SECRET = "secret must be a string or buffer";
     var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
     var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
-    var supportsKeyObjects = typeof crypto19.createPublicKey === "function";
+    var supportsKeyObjects = typeof crypto20.createPublicKey === "function";
     if (supportsKeyObjects) {
       MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
       MSG_INVALID_SECRET += "or a KeyObject";
@@ -40026,17 +40026,17 @@ var require_jwa = __commonJS({
       return function sign2(thing, secret) {
         checkIsSecretKey(secret);
         thing = normalizeInput(thing);
-        var hmac2 = crypto19.createHmac("sha" + bits, secret);
+        var hmac2 = crypto20.createHmac("sha" + bits, secret);
         var sig = (hmac2.update(thing), hmac2.digest("base64"));
         return fromBase64(sig);
       };
     }
     var bufferEqual;
-    var timingSafeEqual = "timingSafeEqual" in crypto19 ? function timingSafeEqual2(a25, b5) {
+    var timingSafeEqual = "timingSafeEqual" in crypto20 ? function timingSafeEqual2(a25, b5) {
       if (a25.byteLength !== b5.byteLength) {
         return false;
       }
-      return crypto19.timingSafeEqual(a25, b5);
+      return crypto20.timingSafeEqual(a25, b5);
     } : function timingSafeEqual2(a25, b5) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
@@ -40053,7 +40053,7 @@ var require_jwa = __commonJS({
       return function sign2(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto19.createSign("RSA-SHA" + bits);
+        var signer = crypto20.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign(privateKey, "base64"));
         return fromBase64(sig);
       };
@@ -40063,7 +40063,7 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto19.createVerify("RSA-SHA" + bits);
+        var verifier = crypto20.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify(publicKey, signature, "base64");
       };
@@ -40072,11 +40072,11 @@ var require_jwa = __commonJS({
       return function sign2(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto19.createSign("RSA-SHA" + bits);
+        var signer = crypto20.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign({
           key: privateKey,
-          padding: crypto19.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto19.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto20.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto20.constants.RSA_PSS_SALTLEN_DIGEST
         }, "base64"));
         return fromBase64(sig);
       };
@@ -40086,12 +40086,12 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto19.createVerify("RSA-SHA" + bits);
+        var verifier = crypto20.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify({
           key: publicKey,
-          padding: crypto19.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto19.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto20.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto20.constants.RSA_PSS_SALTLEN_DIGEST
         }, signature, "base64");
       };
     }
@@ -42667,14 +42667,14 @@ var require_awsrequestsigner = __commonJS({
       }
     };
     exports2.AwsRequestSigner = AwsRequestSigner;
-    async function sign2(crypto19, key, msg) {
-      return await crypto19.signWithHmacSha256(key, msg);
+    async function sign2(crypto20, key, msg) {
+      return await crypto20.signWithHmacSha256(key, msg);
     }
-    async function getSigningKey(crypto19, key, dateStamp, region, serviceName) {
-      const kDate = await sign2(crypto19, `AWS4${key}`, dateStamp);
-      const kRegion = await sign2(crypto19, kDate, region);
-      const kService = await sign2(crypto19, kRegion, serviceName);
-      const kSigning = await sign2(crypto19, kService, "aws4_request");
+    async function getSigningKey(crypto20, key, dateStamp, region, serviceName) {
+      const kDate = await sign2(crypto20, `AWS4${key}`, dateStamp);
+      const kRegion = await sign2(crypto20, kDate, region);
+      const kService = await sign2(crypto20, kRegion, serviceName);
+      const kSigning = await sign2(crypto20, kService, "aws4_request");
       return kSigning;
     }
     async function generateAuthenticationHeaderMap(options) {
@@ -43640,7 +43640,7 @@ var require_gdchclient = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.GdchClient = exports2.GDCH_SERVICE_ACCOUNT_TYPE = void 0;
-    var crypto19 = require("crypto");
+    var crypto20 = require("crypto");
     var fs14 = require("fs");
     var https2 = require("https");
     var oauth2client_1 = require_oauth2client();
@@ -43831,7 +43831,7 @@ var require_gdchclient = __commonJS({
         const encodedHeader = this.base64UrlEncode(JSON.stringify(header));
         const encodedPayload = this.base64UrlEncode(JSON.stringify(payload));
         const signingInput = `${encodedHeader}.${encodedPayload}`;
-        const signature = crypto19.sign("sha256", Buffer.from(signingInput), {
+        const signature = crypto20.sign("sha256", Buffer.from(signingInput), {
           key: this.privateKey,
           dsaEncoding: "ieee-p1363"
         });
@@ -44694,24 +44694,24 @@ var require_googleauth = __commonJS({
           const signed = await client.sign(data);
           return signed.signedBlob;
         }
-        const crypto19 = (0, crypto_1.createCrypto)();
+        const crypto20 = (0, crypto_1.createCrypto)();
         if (client instanceof jwtclient_1.JWT && client.key) {
-          const sign2 = await crypto19.sign(client.key, data);
+          const sign2 = await crypto20.sign(client.key, data);
           return sign2;
         }
         const creds = await this.getCredentials();
         if (!creds.client_email) {
           throw new Error("Cannot sign data without `client_email`.");
         }
-        return this.signBlob(crypto19, creds.client_email, data, endpoint);
+        return this.signBlob(crypto20, creds.client_email, data, endpoint);
       }
-      async signBlob(crypto19, emailOrUniqueId, data, endpoint) {
+      async signBlob(crypto20, emailOrUniqueId, data, endpoint) {
         const url = new URL(endpoint + `${emailOrUniqueId}:signBlob`);
         const res = await this.request({
           method: "POST",
           url: url.href,
           data: {
-            payload: crypto19.encodeBase64StringUtf8(data)
+            payload: crypto20.encodeBase64StringUtf8(data)
           },
           retry: true,
           retryConfig: {
@@ -49356,7 +49356,7 @@ var require_longbits = __commonJS({
       }
       return value.low || value.high ? new LongBits(value.low >>> 0, value.high >>> 0) : zero;
     };
-    LongBits.prototype.toNumber = function toNumber2(unsigned) {
+    LongBits.prototype.toNumber = function toNumber3(unsigned) {
       if (!unsigned && this.hi >>> 31) {
         var lo = ~this.lo + 1 >>> 0, hi = ~this.hi >>> 0;
         if (!lo)
@@ -50683,7 +50683,7 @@ var require_umd = __commonJS({
         LongPrototype2.toInt = function toInt2() {
           return this.unsigned ? this.low >>> 0 : this.low;
         };
-        LongPrototype2.toNumber = function toNumber2() {
+        LongPrototype2.toNumber = function toNumber3() {
           if (this.unsigned)
             return (this.high >>> 0) * TWO_PWR_32_DBL2 + (this.low >>> 0);
           return this.high * TWO_PWR_32_DBL2 + (this.low >>> 0);
@@ -77065,22 +77065,22 @@ var require_nacl_fast = __commonJS({
         randombytes = fn;
       };
       (function() {
-        var crypto19 = typeof self !== "undefined" ? self.crypto || self.msCrypto : null;
-        if (crypto19 && crypto19.getRandomValues) {
+        var crypto20 = typeof self !== "undefined" ? self.crypto || self.msCrypto : null;
+        if (crypto20 && crypto20.getRandomValues) {
           var QUOTA = 65536;
           nacl5.setPRNG(function(x3, n28) {
             var i19, v3 = new Uint8Array(n28);
             for (i19 = 0; i19 < n28; i19 += QUOTA) {
-              crypto19.getRandomValues(v3.subarray(i19, i19 + Math.min(n28 - i19, QUOTA)));
+              crypto20.getRandomValues(v3.subarray(i19, i19 + Math.min(n28 - i19, QUOTA)));
             }
             for (i19 = 0; i19 < n28; i19++) x3[i19] = v3[i19];
             cleanup(v3);
           });
         } else if (typeof require !== "undefined") {
-          crypto19 = require("crypto");
-          if (crypto19 && crypto19.randomBytes) {
+          crypto20 = require("crypto");
+          if (crypto20 && crypto20.randomBytes) {
             nacl5.setPRNG(function(x3, n28) {
-              var i19, v3 = crypto19.randomBytes(n28);
+              var i19, v3 = crypto20.randomBytes(n28);
               for (i19 = 0; i19 < n28; i19++) x3[i19] = v3[i19];
               cleanup(v3);
             });
@@ -83731,7 +83731,7 @@ var require_bn = __commonJS({
         }
         assert(false, "Base should be between 2 and 36");
       };
-      BN.prototype.toNumber = function toNumber2() {
+      BN.prototype.toNumber = function toNumber3() {
         var ret = this.words[0];
         if (this.length === 2) {
           ret += this.words[1] * 67108864;
@@ -94881,7 +94881,7 @@ var require_thread_stream = __commonJS({
 var require_transport = __commonJS({
   "node_modules/pino/lib/transport.js"(exports2, module2) {
     "use strict";
-    var { createRequire: createRequire2 } = require("module");
+    var { createRequire: createRequire3 } = require("module");
     var getCallers = require_caller();
     var { join, isAbsolute, sep } = require("node:path");
     var sleep2 = require_atomic_sleep();
@@ -94992,7 +94992,7 @@ var require_transport = __commonJS({
         for (const filePath of callers) {
           try {
             const context = filePath === "node:repl" ? process.cwd() + sep : filePath;
-            fixTarget2 = createRequire2(context).resolve(origin);
+            fixTarget2 = createRequire3(context).resolve(origin);
             break;
           } catch (err) {
             continue;
@@ -101288,7 +101288,7 @@ var require_longbits2 = __commonJS({
       }
       return value.low || value.high ? new LongBits(value.low >>> 0, value.high >>> 0) : zero;
     };
-    LongBits.prototype.toNumber = function toNumber2(unsigned) {
+    LongBits.prototype.toNumber = function toNumber3(unsigned) {
       if (!unsigned && this.hi >>> 31) {
         var lo = ~this.lo + 1 >>> 0, hi = ~this.hi >>> 0;
         if (!lo)
@@ -101829,7 +101829,7 @@ var require_umd2 = __commonJS({
         LongPrototype2.toInt = function toInt2() {
           return this.unsigned ? this.low >>> 0 : this.low;
         };
-        LongPrototype2.toNumber = function toNumber2() {
+        LongPrototype2.toNumber = function toNumber3() {
           if (this.unsigned)
             return (this.high >>> 0) * TWO_PWR_32_DBL2 + (this.low >>> 0);
           return this.high * TWO_PWR_32_DBL2 + (this.low >>> 0);
@@ -110219,7 +110219,7 @@ var require_umd3 = __commonJS({
         LongPrototype2.toInt = function toInt2() {
           return this.unsigned ? this.low >>> 0 : this.low;
         };
-        LongPrototype2.toNumber = function toNumber2() {
+        LongPrototype2.toNumber = function toNumber3() {
           if (this.unsigned)
             return (this.high >>> 0) * TWO_PWR_32_DBL2 + (this.low >>> 0);
           return this.high * TWO_PWR_32_DBL2 + (this.low >>> 0);
@@ -119833,7 +119833,7 @@ var import_cors = __toESM(require_lib3(), 1);
 var import_path10 = __toESM(require("path"), 1);
 var import_fs12 = __toESM(require("fs"), 1);
 var import_dns = __toESM(require("dns"), 1);
-var import_crypto17 = __toESM(require("crypto"), 1);
+var import_crypto18 = __toESM(require("crypto"), 1);
 var import_child_process2 = require("child_process");
 var import_vite = require("vite");
 
@@ -177280,7 +177280,46 @@ ${req.debtRequest?.publicAlias || "Account Holder"}`;
 
 // src/server/presageServerService.ts
 var import_module = require("module");
-var sdkInitError = null;
+
+// src/server/smartSpectraNativeLock.ts
+var nativeLifecycleTail = Promise.resolve();
+var activeOwnerId = null;
+var activeOwnerCleanup = null;
+async function withSmartSpectraNativeLock(fn) {
+  const previous = nativeLifecycleTail;
+  let release;
+  nativeLifecycleTail = new Promise((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+async function activateNativeSessionOwnerUnlocked(ownerId, cleanupFn) {
+  if (activeOwnerId && activeOwnerId !== ownerId && activeOwnerCleanup) {
+    const drain = activeOwnerCleanup;
+    activeOwnerId = null;
+    activeOwnerCleanup = null;
+    try {
+      await drain();
+    } catch (err) {
+      console.warn("[SmartSpectraNativeLock] Owner switch drain notice:", err);
+    }
+  }
+  activeOwnerId = ownerId;
+  activeOwnerCleanup = cleanupFn;
+}
+function clearNativeSessionOwnerUnlocked(ownerId) {
+  if (activeOwnerId === ownerId) {
+    activeOwnerId = null;
+    activeOwnerCleanup = null;
+  }
+}
+
+// src/server/presageServerService.ts
 var sdkLoadedModule = null;
 function getSmartSpectraModule() {
   if (sdkLoadedModule) return sdkLoadedModule;
@@ -177290,7 +177329,6 @@ function getSmartSpectraModule() {
     return sdkLoadedModule;
   } catch (err) {
     console.warn("[PresageServerService] Failed to load @smartspectra/node-sdk:", err?.message || err);
-    sdkInitError = err?.message || "SDK not available";
     return null;
   }
 }
@@ -177310,7 +177348,7 @@ var PresageServerService = class _PresageServerService {
   initializeSdk() {
     const mod2 = getSmartSpectraModule();
     if (!mod2) return;
-    const apiKey = process.env.PRESAGE_API_KEY || "";
+    const apiKey = (process.env.PRESAGE_API_KEY || "").trim();
     try {
       const {
         SmartSpectraSDK,
@@ -177318,17 +177356,19 @@ var PresageServerService = class _PresageServerService {
         cardioMetrics = [],
         faceMetrics = []
       } = mod2;
-      this.sdk = new SmartSpectraSDK({
+      const sdk = new SmartSpectraSDK({
         apiKey: apiKey || "unconfigured_key_dr_t_companion",
         requestedMetrics: [...breathingMetrics, ...cardioMetrics, ...faceMetrics]
       });
-      this.sdk.useCustomInput();
-      this.sdk.on("processingStatus", (status) => {
+      sdk.useCustomInput();
+      sdk.on("processingStatus", (_status) => {
       });
-      this.sdk.on("validationStatus", (code, timestampUs, hint) => {
+      sdk.on("validationStatus", (code, timestampUs, hint) => {
+        if (this.sdk !== sdk) return;
         this.lastValidationStatus = { code, hint, timestampUs };
       });
-      this.sdk.on("metrics", (buf, timestampUs) => {
+      sdk.on("metrics", (buf, _timestampUs) => {
+        if (this.sdk !== sdk) return;
         try {
           if (mod2.decodeMetrics) {
             const decoded = mod2.decodeMetrics(buf);
@@ -177340,17 +177380,17 @@ var PresageServerService = class _PresageServerService {
           console.warn("[PresageServerService] Metric decode warning:", decErr);
         }
       });
+      this.sdk = sdk;
       console.log("[PresageServerService] SmartSpectra Node SDK initialized successfully.");
     } catch (err) {
       console.warn("[PresageServerService] SDK init notice:", err?.message || err);
-      sdkInitError = err?.message || "Initialization failed";
     }
   }
   getStatus() {
     const hasKey = Boolean(process.env.PRESAGE_API_KEY && process.env.PRESAGE_API_KEY.trim().length > 0);
     const mod2 = getSmartSpectraModule();
     return {
-      status: this.sdk ? "OPERATIONAL" : "INITIALIZING",
+      status: this.sdk || mod2 ? "OPERATIONAL" : "INITIALIZING",
       sdkInstalled: Boolean(mod2),
       sdkVersion: "3.4.0",
       nativePlatform: `${process.platform}-${process.arch}`,
@@ -177361,52 +177401,78 @@ var PresageServerService = class _PresageServerService {
     };
   }
   async processFrame(frameBuffer, width, height, stride, timestampUs) {
-    if (!this.sdk) {
-      return { accepted: false, lastMetrics: null, validation: null };
+    return withSmartSpectraNativeLock(async () => {
+      const mod2 = getSmartSpectraModule();
+      if (!mod2) {
+        return { accepted: false, lastMetrics: null, validation: null };
+      }
+      await activateNativeSessionOwnerUnlocked("round1", () => this.destroySessionUnlocked());
+      if (this.sdk && (this.sdk.processingStatus === 4 || this.sdk.processingStatus === 5)) {
+        await this.destroySessionUnlocked();
+      }
+      if (!this.sdk) {
+        this.initializeSdk();
+      }
+      if (!this.sdk) {
+        return { accepted: false, lastMetrics: null, validation: null };
+      }
+      try {
+        const pixelFormat = mod2?.PixelFormat?.kRGB ?? 0;
+        if (!this.isProcessing) {
+          this.sdk.start();
+          this.isProcessing = true;
+        }
+        const accepted = this.sdk.sendFrame(
+          frameBuffer,
+          width,
+          height,
+          stride,
+          pixelFormat,
+          timestampUs
+        );
+        return {
+          accepted: Boolean(accepted),
+          lastMetrics: this.lastDecodedMetrics,
+          validation: this.lastValidationStatus
+        };
+      } catch (err) {
+        console.warn("[PresageServerService] Frame processing error:", err?.message || err);
+        if (err?.code === 1 || this.sdk?.processingStatus === 4 || this.sdk?.processingStatus === 5) {
+          await this.destroySessionUnlocked();
+        }
+        return {
+          accepted: false,
+          lastMetrics: null,
+          validation: { code: typeof err?.code === "number" ? err.code : -1, hint: err?.message || "Frame send failed" }
+        };
+      }
+    });
+  }
+  async destroySessionUnlocked() {
+    const activeSdk = this.sdk;
+    this.sdk = null;
+    this.isProcessing = false;
+    clearNativeSessionOwnerUnlocked("round1");
+    if (!activeSdk) return;
+    try {
+      if (typeof activeSdk.stopAsync === "function") {
+        await activeSdk.stopAsync();
+      } else if (typeof activeSdk.stop === "function") {
+        activeSdk.stop();
+      }
+    } catch (err) {
+      console.warn("[PresageServerService] Stop notice:", err);
     }
     try {
-      const mod2 = getSmartSpectraModule();
-      const pixelFormat = mod2?.PixelFormat?.kRGB ?? 0;
-      if (!this.isProcessing) {
-        this.sdk.start();
-        this.isProcessing = true;
+      if (typeof activeSdk.destroy === "function") {
+        await activeSdk.destroy();
       }
-      const accepted = this.sdk.sendFrame(
-        frameBuffer,
-        width,
-        height,
-        stride,
-        pixelFormat,
-        timestampUs
-      );
-      return {
-        accepted: Boolean(accepted),
-        lastMetrics: this.lastDecodedMetrics,
-        validation: this.lastValidationStatus
-      };
     } catch (err) {
-      console.warn("[PresageServerService] Frame processing error:", err?.message || err);
-      return {
-        accepted: false,
-        lastMetrics: null,
-        validation: { code: -1, hint: err?.message || "Frame send failed" }
-      };
+      console.warn("[PresageServerService] Destroy notice:", err);
     }
   }
   async stopSession() {
-    if (this.sdk && this.isProcessing) {
-      try {
-        if (typeof this.sdk.stopAsync === "function") {
-          await this.sdk.stopAsync();
-        } else if (typeof this.sdk.stop === "function") {
-          this.sdk.stop();
-        }
-      } catch (err) {
-        console.warn("[PresageServerService] Stop notice:", err);
-      } finally {
-        this.isProcessing = false;
-      }
-    }
+    return withSmartSpectraNativeLock(() => this.destroySessionUnlocked());
   }
   /**
    * Gemini 3.8 Flash Wellness Reflection Engine
@@ -177482,8 +177548,1054 @@ Output JSON format:
   }
 };
 
-// src/server/solarFilamentServerService.ts
+// src/server/vitalGardenServerService.ts
 var import_crypto8 = __toESM(require("crypto"), 1);
+var import_module2 = require("module");
+
+// src/types/vitalGarden.ts
+var VITALGARDEN_APP_VERSION = "2.0.0-r2";
+
+// src/server/vitalGardenServerService.ts
+var SUPPORTED_PLATFORMS = /* @__PURE__ */ new Set(["linux-x64", "linux-arm64", "darwin-arm64", "win32-x64"]);
+var PROCESSING_STATUS_LABELS = {
+  0: "Uninitialized",
+  1: "Idle",
+  2: "Starting",
+  3: "Running",
+  4: "Stopping",
+  5: "Error"
+};
+var VALIDATION_MESSAGES = {
+  0: { label: "OK", hint: "Framing and lighting look ready for measurement." },
+  1: { label: "No Face Found", hint: "Center your face within the camera view." },
+  2: { label: "Multiple Faces Found", hint: "Ensure only one person is visible in the frame." },
+  3: { label: "Face Not Centered", hint: "Move slightly toward the center of the frame." },
+  4: { label: "Face Size Out of Range", hint: "Adjust your distance from the camera." },
+  5: { label: "Too Dark", hint: "Increase ambient light so your face is evenly lit." },
+  6: { label: "Too Bright", hint: "Reduce harsh backlighting or glare." },
+  7: { label: "Chest Not Visible", hint: "Step back slightly so upper shoulders are visible for breathing detection." },
+  10: { label: "Camera Tuning", hint: "Allow a moment for camera exposure to settle." },
+  11: { label: "Frame Rate Too Low", hint: "Close heavy tabs or improve lighting to keep frame rate steady." },
+  12: { label: "Excessive Motion", hint: "Try resting comfortably still during signal acquisition." },
+  13: { label: "Face Too Close", hint: "Move slightly farther back from the camera." },
+  14: { label: "Face Too Far", hint: "Move slightly closer to the camera." },
+  15: { label: "Face Too High", hint: "Tilt camera slightly up or lower your seat." },
+  16: { label: "Face Too Low", hint: "Tilt camera slightly down or sit upright." },
+  17: { label: "Face Not Forward", hint: "Look gently toward the camera lens." }
+};
+var ERROR_CODE_LABELS = {
+  0: "kOk",
+  1: "kInvalidState",
+  2: "kAuthenticationFailed",
+  3: "kConfigurationFailed",
+  4: "kCreditExhausted",
+  5: "kNetworkError",
+  6: "kServerError",
+  7: "kInputUnavailable",
+  8: "kProcessingFailed",
+  9: "kFrameConversionFailed",
+  10: "kNonMonotonicTimestamp",
+  11: "kTimestampGap"
+};
+var EXPRESSION_LABELS = {
+  0: "Unspecified",
+  1: "Angry",
+  2: "Contempt",
+  3: "Disgust",
+  4: "Fear",
+  5: "Happy",
+  6: "Neutral",
+  7: "Sad",
+  8: "Surprise"
+};
+function sanitizeDiagnosticText(input, apiKeyToRedact = "") {
+  let msg = typeof input === "string" ? input : String(input || "");
+  if (apiKeyToRedact && apiKeyToRedact.length >= 6) {
+    msg = msg.split(apiKeyToRedact).join("[REDACTED]");
+  }
+  return msg.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]").slice(0, 320);
+}
+function toNumber2(v3) {
+  if (typeof v3 === "number" && Number.isFinite(v3)) return v3;
+  if (v3 && typeof v3 === "object" && "toNumber" in v3 && typeof v3.toNumber === "function") {
+    const n28 = v3.toNumber();
+    return Number.isFinite(n28) ? n28 : null;
+  }
+  return null;
+}
+function emptyReading(unit, status = "unavailable") {
+  return {
+    value: null,
+    unit,
+    confidence: null,
+    stable: null,
+    timestampUs: null,
+    status,
+    origin: "unavailable"
+  };
+}
+function emptyHrv(status = "unavailable") {
+  return {
+    rmssdMs: null,
+    sdnnMs: null,
+    meanNnMs: null,
+    confidence: null,
+    stable: null,
+    timestampUs: null,
+    status,
+    origin: "unavailable"
+  };
+}
+function emptyExpression(status = "unavailable") {
+  return {
+    dominantLabel: null,
+    confidence: null,
+    stable: null,
+    timestampUs: null,
+    status,
+    origin: "unavailable"
+  };
+}
+function createInitialSignals(state = "NOT_INITIALIZED", mode = "live") {
+  const baseStatus = state === "SIGNAL_ACQUIRING" || state === "SIGNAL_INITIALIZING" ? "acquiring" : "unavailable";
+  return {
+    state,
+    mode,
+    processingStatus: null,
+    processingStatusLabel: "Uninitialized",
+    validation: null,
+    pulseRate: emptyReading("BPM", baseStatus),
+    breathingRate: emptyReading("RPM", baseStatus),
+    breathingAmplitude: emptyReading("rel", baseStatus),
+    breathingPhaseValue: emptyReading("norm", baseStatus),
+    hrv: emptyHrv(baseStatus),
+    expression: emptyExpression(baseStatus),
+    signalTypesAvailable: [],
+    signalQualityStatus: state === "SIGNAL_ACQUIRING" || state === "SIGNAL_INITIALIZING" ? "acquiring" : "unavailable",
+    lastUpdatedIso: (/* @__PURE__ */ new Date()).toISOString(),
+    sdkError: null
+  };
+}
+function decodeMetricsToVitalGardenSignals(decoded, context) {
+  const defaultStatus = context.isAcquiring ? "acquiring" : "unavailable";
+  const availableTypes = [];
+  let pulseRate = emptyReading("BPM", defaultStatus);
+  const pulseArr = Array.isArray(decoded?.cardio?.pulseRate) ? decoded.cardio.pulseRate : [];
+  if (pulseArr.length > 0) {
+    const latest = pulseArr[pulseArr.length - 1];
+    const val = toNumber2(latest?.value);
+    const conf = toNumber2(latest?.confidence);
+    const stable = typeof latest?.stable === "boolean" ? latest.stable : null;
+    const ts = toNumber2(latest?.timestamp);
+    if (val !== null && val > 0) {
+      const status = stable === true || conf !== null && conf >= 40 ? "live_verified" : "low_quality";
+      pulseRate = {
+        value: Math.round(val * 10) / 10,
+        unit: "BPM",
+        confidence: conf !== null ? Math.round(conf * 10) / 10 : null,
+        stable,
+        timestampUs: ts,
+        status,
+        origin: "live_sdk"
+      };
+      availableTypes.push("pulseRate");
+    }
+  }
+  let hrv = emptyHrv(defaultStatus);
+  const hrvArr = Array.isArray(decoded?.cardio?.hrv) ? decoded.cardio.hrv : [];
+  if (hrvArr.length > 0) {
+    const latest = hrvArr[hrvArr.length - 1];
+    const rmssd = toNumber2(latest?.rmssd);
+    const sdnn = toNumber2(latest?.sdnn);
+    const meanNn = toNumber2(latest?.meanNn);
+    const conf = toNumber2(latest?.confidence);
+    const stable = typeof latest?.stable === "boolean" ? latest.stable : null;
+    const ts = toNumber2(latest?.timestamp);
+    if (rmssd !== null || sdnn !== null || meanNn !== null) {
+      const status = stable === true || conf !== null && conf >= 50 ? "live_verified" : "low_quality";
+      hrv = {
+        rmssdMs: rmssd !== null ? Math.round(rmssd * 10) / 10 : null,
+        sdnnMs: sdnn !== null ? Math.round(sdnn * 10) / 10 : null,
+        meanNnMs: meanNn !== null ? Math.round(meanNn * 10) / 10 : null,
+        confidence: conf !== null ? Math.round(conf * 10) / 10 : null,
+        stable,
+        timestampUs: ts,
+        status,
+        origin: "live_sdk"
+      };
+      availableTypes.push("hrv");
+    }
+  }
+  let breathingRate = emptyReading("RPM", defaultStatus);
+  const breathArr = Array.isArray(decoded?.breathing?.rate) ? decoded.breathing.rate : [];
+  if (breathArr.length > 0) {
+    const latest = breathArr[breathArr.length - 1];
+    const val = toNumber2(latest?.value);
+    const conf = toNumber2(latest?.confidence);
+    const stable = typeof latest?.stable === "boolean" ? latest.stable : null;
+    const ts = toNumber2(latest?.timestamp);
+    if (val !== null && val > 0) {
+      const status = stable === true || conf !== null && conf >= 45 ? "live_verified" : "low_quality";
+      breathingRate = {
+        value: Math.round(val * 10) / 10,
+        unit: "RPM",
+        confidence: conf !== null ? Math.round(conf * 10) / 10 : null,
+        stable,
+        timestampUs: ts,
+        status,
+        origin: "live_sdk"
+      };
+      availableTypes.push("breathingRate");
+    }
+  }
+  let breathingAmplitude = emptyReading("rel", defaultStatus);
+  const ampArr = Array.isArray(decoded?.breathing?.amplitude) ? decoded.breathing.amplitude : [];
+  if (ampArr.length > 0) {
+    const latest = ampArr[ampArr.length - 1];
+    const val = toNumber2(latest?.value);
+    const stable = typeof latest?.stable === "boolean" ? latest.stable : null;
+    const ts = toNumber2(latest?.timestamp);
+    if (val !== null) {
+      breathingAmplitude = {
+        value: Math.round(val * 1e3) / 1e3,
+        unit: "rel",
+        confidence: null,
+        // IMeasurement does not expose confidence score
+        stable,
+        timestampUs: ts,
+        status: stable === false ? "low_quality" : "live_verified",
+        origin: "live_sdk"
+      };
+      availableTypes.push("breathingAmplitude");
+    }
+  }
+  let breathingPhaseValue = emptyReading("norm", defaultStatus);
+  const traceArr = Array.isArray(decoded?.breathing?.upperTrace) ? decoded.breathing.upperTrace : [];
+  if (traceArr.length > 0) {
+    const latest = traceArr[traceArr.length - 1];
+    const val = toNumber2(latest?.value);
+    const stable = typeof latest?.stable === "boolean" ? latest.stable : null;
+    const ts = toNumber2(latest?.timestamp);
+    if (val !== null) {
+      breathingPhaseValue = {
+        value: Math.round(val * 1e3) / 1e3,
+        unit: "norm",
+        confidence: null,
+        stable,
+        timestampUs: ts,
+        status: stable === false ? "low_quality" : "live_verified",
+        origin: "live_sdk"
+      };
+    }
+  }
+  let expression = emptyExpression(defaultStatus);
+  const exprArr = Array.isArray(decoded?.face?.expression) ? decoded.face.expression : [];
+  if (exprArr.length > 0) {
+    const latest = exprArr[exprArr.length - 1];
+    const scores = Array.isArray(latest?.scores) ? latest.scores : [];
+    const stable = typeof latest?.stable === "boolean" ? latest.stable : null;
+    const ts = toNumber2(latest?.timestamp);
+    let topScore = null;
+    for (const entry of scores) {
+      const c21 = toNumber2(entry?.confidence);
+      const t45 = typeof entry?.type === "number" ? entry.type : 0;
+      if (c21 !== null && t45 !== 0 && (!topScore || c21 > topScore.confidence)) {
+        topScore = { type: t45, confidence: c21 };
+      }
+    }
+    if (topScore) {
+      expression = {
+        dominantLabel: EXPRESSION_LABELS[topScore.type] || "Neutral",
+        confidence: Math.round(topScore.confidence * 10) / 10,
+        stable,
+        timestampUs: ts,
+        status: stable === false ? "low_quality" : "live_verified",
+        origin: "live_sdk"
+      };
+      availableTypes.push("expression");
+    }
+  }
+  const hasVerifiedMetric = pulseRate.status === "live_verified" || breathingRate.status === "live_verified" || hrv.status === "live_verified" || breathingAmplitude.status === "live_verified" || expression.status === "live_verified";
+  const hasLowQualityMetric = pulseRate.status === "low_quality" || breathingRate.status === "low_quality" || hrv.status === "low_quality" || breathingAmplitude.status === "low_quality" || expression.status === "low_quality";
+  const validationDegraded = context.validation !== null && context.validation.code !== 0 && context.validation.code !== 10;
+  let derivedState;
+  let qualityStatus;
+  if (context.sdkError) {
+    derivedState = context.sdkError.code === 2 || context.sdkError.code === 4 ? "AUTHENTICATION_FAILED" : "ERROR";
+    qualityStatus = "unavailable";
+  } else if (hasVerifiedMetric && !validationDegraded) {
+    derivedState = "LIVE_RUNNING";
+    qualityStatus = "verified";
+  } else if (hasLowQualityMetric || hasVerifiedMetric && validationDegraded) {
+    derivedState = "SIGNAL_QUALITY_INSUFFICIENT";
+    qualityStatus = "low_quality";
+  } else if (context.isAcquiring) {
+    derivedState = validationDegraded ? "SIGNAL_QUALITY_INSUFFICIENT" : "SIGNAL_ACQUIRING";
+    qualityStatus = validationDegraded ? "low_quality" : "acquiring";
+  } else {
+    derivedState = "SIGNAL_UNAVAILABLE";
+    qualityStatus = "unavailable";
+  }
+  const procStatus = context.processingStatus;
+  return {
+    state: derivedState,
+    mode: "live",
+    processingStatus: procStatus,
+    processingStatusLabel: procStatus !== null ? PROCESSING_STATUS_LABELS[procStatus] || `Code ${procStatus}` : "Uninitialized",
+    validation: context.validation,
+    pulseRate,
+    breathingRate,
+    breathingAmplitude,
+    breathingPhaseValue,
+    hrv,
+    expression,
+    signalTypesAvailable: availableTypes,
+    signalQualityStatus: qualityStatus,
+    lastUpdatedIso: (/* @__PURE__ */ new Date()).toISOString(),
+    sdkError: context.sdkError
+  };
+}
+var cachedModule = null;
+var cachedLoadError = null;
+var cachedLoadErrorKind = null;
+function loadSmartSpectraModule() {
+  if (cachedModule) return cachedModule;
+  try {
+    const req = typeof require !== "undefined" ? require : (0, import_module2.createRequire)(process.cwd() + "/package.json");
+    cachedModule = req("@smartspectra/node-sdk");
+    cachedLoadError = null;
+    cachedLoadErrorKind = null;
+    return cachedModule;
+  } catch (err) {
+    const rawMsg = String(err?.message || "Unable to load @smartspectra/node-sdk");
+    const code = String(err?.code || "");
+    cachedLoadError = sanitizeDiagnosticText(rawMsg);
+    cachedLoadErrorKind = code === "MODULE_NOT_FOUND" || rawMsg.includes("Cannot find module") ? "SDK_NOT_INSTALLED" : "SDK_UNAVAILABLE";
+    return null;
+  }
+}
+function checkRuntimeCompatibility() {
+  const nativePlatform = `${process.platform}-${process.arch}`;
+  const nodeVersion = process.version;
+  const major = Number(nodeVersion.replace(/^v/, "").split(".")[0] || 0);
+  if (major < 20) {
+    return {
+      supported: false,
+      nativePlatform,
+      nodeVersion,
+      reason: `Node.js >= 20 is required by @smartspectra/node-sdk (detected ${nodeVersion}).`
+    };
+  }
+  if (!SUPPORTED_PLATFORMS.has(nativePlatform)) {
+    return {
+      supported: false,
+      nativePlatform,
+      nodeVersion,
+      reason: `Platform ${nativePlatform} is not supported by @smartspectra/node-sdk v3.4.0 native binaries.`
+    };
+  }
+  return { supported: true, nativePlatform, nodeVersion };
+}
+var SESSION_MAX_LIFETIME_MS = 15 * 6e4;
+var SESSION_IDLE_TIMEOUT_MS = 3 * 6e4;
+var STALE_METRICS_MAX_AGE_MS = 6e3;
+function timingSafeTokenMatch(expected, provided) {
+  if (!expected || !provided) return false;
+  const a25 = Buffer.from(expected, "utf8");
+  const b5 = Buffer.from(provided, "utf8");
+  if (a25.length !== b5.length) return false;
+  return import_crypto8.default.timingSafeEqual(a25, b5);
+}
+var VitalGardenServerService = class _VitalGardenServerService {
+  static instance = null;
+  sdk = null;
+  activeSessionId = null;
+  activeSessionToken = null;
+  activeOwnerScope = null;
+  sessionStartedAtMs = 0;
+  sessionLastActivityAtMs = 0;
+  lastMetricsReceivedAtMs = 0;
+  isStartingOrRunning = false;
+  lastSentTimestampUs = 0;
+  lastDecodedRaw = null;
+  lastValidation = null;
+  lastProcessingStatus = null;
+  lastSdkError = null;
+  authVerifiedInActiveSession = false;
+  telemetryEnabled = true;
+  revokedOwnerScopes = /* @__PURE__ */ new Set();
+  static getInstance() {
+    if (!_VitalGardenServerService.instance) {
+      _VitalGardenServerService.instance = new _VitalGardenServerService();
+    }
+    return _VitalGardenServerService.instance;
+  }
+  static resetForTests() {
+    _VitalGardenServerService.instance = null;
+  }
+  getConfiguredApiKey() {
+    return (process.env.PRESAGE_API_KEY || "").trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+  }
+  async enforceSessionExpiryIfNeededUnlocked() {
+    if (!this.sdk || !this.isStartingOrRunning) return false;
+    const now = Date.now();
+    const ageExceeded = this.sessionStartedAtMs > 0 && now - this.sessionStartedAtMs > SESSION_MAX_LIFETIME_MS;
+    const idleExceeded = this.sessionLastActivityAtMs > 0 && now - this.sessionLastActivityAtMs > SESSION_IDLE_TIMEOUT_MS;
+    if (ageExceeded || idleExceeded) {
+      await this.forceCleanupActiveSessionUnlocked();
+      return true;
+    }
+    return false;
+  }
+  getFreshDecodedMetrics(nowMs = Date.now()) {
+    if (!this.lastDecodedRaw) {
+      return { metrics: null, isStale: false };
+    }
+    if (this.lastMetricsReceivedAtMs > 0 && nowMs - this.lastMetricsReceivedAtMs > STALE_METRICS_MAX_AGE_MS) {
+      this.lastDecodedRaw = null;
+      this.lastMetricsReceivedAtMs = 0;
+      return { metrics: null, isStale: true };
+    }
+    return { metrics: this.lastDecodedRaw, isStale: false };
+  }
+  async revokeConsentForOwner(ownerScope) {
+    return withSmartSpectraNativeLock(async () => {
+      this.revokedOwnerScopes.add(ownerScope);
+      if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === ownerScope)) {
+        await this.forceCleanupActiveSessionUnlocked();
+        return { ok: true, stoppedActiveSession: true, state: "SESSION_STOPPED" };
+      }
+      return { ok: true, stoppedActiveSession: false, state: "CONSENT_REQUIRED" };
+    });
+  }
+  getReadinessStatus() {
+    if (this.sdk && this.isStartingOrRunning && (this.sessionStartedAtMs > 0 && Date.now() - this.sessionStartedAtMs > SESSION_MAX_LIFETIME_MS || this.sessionLastActivityAtMs > 0 && Date.now() - this.sessionLastActivityAtMs > SESSION_IDLE_TIMEOUT_MS)) {
+      void withSmartSpectraNativeLock(() => this.enforceSessionExpiryIfNeededUnlocked());
+    }
+    const runtime = checkRuntimeCompatibility();
+    const mod2 = runtime.supported ? loadSmartSpectraModule() : null;
+    const apiKey = this.getConfiguredApiKey();
+    const sdkInstalled = Boolean(mod2 && typeof mod2.SmartSpectraSDK === "function");
+    const hasApiKey = apiKey.length > 0;
+    const sdkReadyForLive = runtime.supported && sdkInstalled && hasApiKey;
+    const aiReflectionConfigured = Boolean((process.env.GEMINI_API_KEY || "").trim());
+    const fresh = this.getFreshDecodedMetrics();
+    let state = "LIVE_READY";
+    let diagnosticMessage = "SmartSpectra native runtime and PRESAGE_API_KEY are configured. Authentication with Presage servers is verified once a consented live session starts.";
+    if (!runtime.supported) {
+      state = "RUNTIME_UNSUPPORTED";
+      diagnosticMessage = runtime.reason || "Unsupported server OS/Node runtime.";
+    } else if (!sdkInstalled) {
+      state = cachedLoadErrorKind || "SDK_NOT_INSTALLED";
+      diagnosticMessage = cachedLoadError || "@smartspectra/node-sdk is not installed or failed to load native FFI library.";
+    } else if (!hasApiKey) {
+      state = "CREDENTIAL_NOT_CONFIGURED";
+      diagnosticMessage = "PRESAGE_API_KEY is not configured in server environment variables or secrets. Live SmartSpectra capture requires an authorized key; Camera-Free Mindfulness Studio remains available.";
+    } else if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
+      state = "AUTHENTICATION_FAILED";
+      diagnosticMessage = sanitizeDiagnosticText(this.lastSdkError.message, apiKey);
+    } else if (this.lastSdkError) {
+      state = "ERROR";
+      diagnosticMessage = sanitizeDiagnosticText(this.lastSdkError.message, apiKey);
+    } else if (this.isStartingOrRunning) {
+      state = fresh.metrics ? "LIVE_RUNNING" : "SIGNAL_ACQUIRING";
+      diagnosticMessage = fresh.metrics ? "Receiving live decoded SmartSpectra physiological packets." : "SmartSpectra custom-frame pipeline active; acquiring live signal.";
+    }
+    return {
+      appVersion: VITALGARDEN_APP_VERSION,
+      sdkInstalled,
+      sdkVersion: mod2?.SmartSpectraSDK?.version || "3.4.0",
+      nativePlatform: runtime.nativePlatform,
+      nodeVersion: runtime.nodeVersion,
+      runtimeSupported: runtime.supported,
+      hasApiKey,
+      credentialVarName: "PRESAGE_API_KEY",
+      authVerified: this.authVerifiedInActiveSession,
+      sdkReadyForLive,
+      state,
+      telemetryOptOutSupported: true,
+      activeSessionId: this.activeSessionId ? "active" : null,
+      requestedMetrics: [
+        "cardio.pulseRate",
+        "cardio.hrv",
+        "breathing.rate",
+        "breathing.amplitude",
+        "breathing.upperTrace",
+        "face.expression"
+      ],
+      aiReflectionConfigured,
+      diagnosticMessage
+    };
+  }
+  async startSession(options) {
+    if (options?.consentGranted !== true) {
+      return {
+        ok: false,
+        status: 403,
+        state: "CONSENT_REQUIRED",
+        diagnosticMessage: "Explicit camera consent is required before starting a live SmartSpectra session."
+      };
+    }
+    const runtime = checkRuntimeCompatibility();
+    if (!runtime.supported) {
+      return {
+        ok: false,
+        status: 503,
+        state: "RUNTIME_UNSUPPORTED",
+        diagnosticMessage: runtime.reason || "Unsupported server runtime."
+      };
+    }
+    const mod2 = loadSmartSpectraModule();
+    if (!mod2 || typeof mod2.SmartSpectraSDK !== "function") {
+      return {
+        ok: false,
+        status: 503,
+        state: cachedLoadErrorKind || "SDK_NOT_INSTALLED",
+        diagnosticMessage: cachedLoadError || "@smartspectra/node-sdk could not be loaded."
+      };
+    }
+    const apiKey = this.getConfiguredApiKey();
+    if (!apiKey) {
+      return {
+        ok: false,
+        status: 503,
+        state: "CREDENTIAL_NOT_CONFIGURED",
+        diagnosticMessage: "Server environment variable PRESAGE_API_KEY is unset. Refusing to start an unauthenticated live session."
+      };
+    }
+    return withSmartSpectraNativeLock(async () => {
+      await activateNativeSessionOwnerUnlocked(
+        "vitalgarden",
+        () => this.forceCleanupActiveSessionUnlocked()
+      );
+      if (PresageServerService.instance) {
+        try {
+          if (typeof PresageServerService.instance.destroySessionUnlocked === "function") {
+            await PresageServerService.instance.destroySessionUnlocked();
+          } else {
+            await PresageServerService.instance.stopSession();
+          }
+        } catch {
+        }
+      }
+      if (this.sdk) {
+        await this.forceCleanupActiveSessionUnlocked();
+      }
+      const telemetry = options?.telemetryEnabled !== false;
+      this.telemetryEnabled = telemetry;
+      this.lastDecodedRaw = null;
+      this.lastMetricsReceivedAtMs = 0;
+      this.lastValidation = null;
+      this.lastSdkError = null;
+      this.lastProcessingStatus = null;
+      this.lastSentTimestampUs = 0;
+      this.authVerifiedInActiveSession = false;
+      if (options?.ownerScope) {
+        this.revokedOwnerScopes.delete(options.ownerScope);
+      }
+      let candidateSdk = null;
+      try {
+        const {
+          SmartSpectraSDK,
+          SmartSpectraLogLevel,
+          MetricType,
+          FrameTransform,
+          decodeMetrics
+        } = mod2;
+        const requestedMetrics = [
+          MetricType.PULSE_RATE,
+          MetricType.HRV,
+          MetricType.BREATHING_RATE,
+          MetricType.BREATHING_AMPLITUDE,
+          MetricType.CHEST_BREATHING,
+          MetricType.EXPRESSIONS
+        ].filter((m9) => typeof m9 === "number");
+        const sdk = new SmartSpectraSDK({
+          apiKey,
+          requestedMetrics,
+          enableAccumulatedOutput: false,
+          enableTelemetry: telemetry,
+          logLevel: SmartSpectraLogLevel?.kWarning ?? 2
+        });
+        candidateSdk = sdk;
+        this.sdk = sdk;
+        sdk.on("processingStatus", (status) => {
+          if (this.sdk !== sdk) return;
+          this.lastProcessingStatus = status;
+        });
+        sdk.on("validationStatus", (code, timestampUs, hint) => {
+          if (this.sdk !== sdk) return;
+          const meta = VALIDATION_MESSAGES[code] || {
+            label: `Validation ${code}`,
+            hint: hint || "Adjust lighting and framing."
+          };
+          this.lastValidation = {
+            code,
+            label: meta.label,
+            hint: hint && hint.trim() ? sanitizeDiagnosticText(hint, apiKey) : meta.hint,
+            timestampUs: Number(timestampUs) || 0
+          };
+        });
+        sdk.on("metrics", (buf) => {
+          if (this.sdk !== sdk) return;
+          try {
+            if (typeof decodeMetrics === "function") {
+              const decoded = decodeMetrics(buf);
+              if (!Buffer.isBuffer(decoded)) {
+                this.lastDecodedRaw = decoded;
+                this.lastMetricsReceivedAtMs = Date.now();
+                if (!this.lastSdkError) {
+                  this.authVerifiedInActiveSession = true;
+                }
+              }
+            }
+          } catch (err) {
+            console.warn("[VitalGardenServerService] Metrics decode warning:", sanitizeDiagnosticText(err?.message));
+          }
+        });
+        sdk.on("error", (code, message, retryable) => {
+          if (this.sdk !== sdk) return;
+          const cleanMsg = sanitizeDiagnosticText(message || "SmartSpectra SDK reported an error.", apiKey);
+          if (code === 2 || code === 4) {
+            this.authVerifiedInActiveSession = false;
+          }
+          this.lastSdkError = {
+            code,
+            label: ERROR_CODE_LABELS[code] || `Error(${code})`,
+            message: cleanMsg,
+            retryable: Boolean(retryable)
+          };
+        });
+        sdk.useCustomInput(FrameTransform?.kNone ?? 0);
+        sdk.start();
+        const sessionId = `vg_live_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        const sessionToken = import_crypto8.default.randomBytes(24).toString("hex");
+        const nowMs = Date.now();
+        this.sdk = sdk;
+        this.activeSessionId = sessionId;
+        this.activeSessionToken = sessionToken;
+        this.activeOwnerScope = options?.ownerScope || "local";
+        this.sessionStartedAtMs = nowMs;
+        this.sessionLastActivityAtMs = nowMs;
+        this.isStartingOrRunning = true;
+        return {
+          ok: true,
+          status: 200,
+          sessionId,
+          sessionToken,
+          expiresAtIso: new Date(nowMs + SESSION_MAX_LIFETIME_MS).toISOString(),
+          state: "SIGNAL_ACQUIRING",
+          diagnosticMessage: "SmartSpectra session started. Acquiring live optical signal."
+        };
+      } catch (err) {
+        const code = typeof err?.code === "number" ? err.code : 3;
+        const sdkError = {
+          code,
+          label: ERROR_CODE_LABELS[code] || "kConfigurationFailed",
+          message: sanitizeDiagnosticText(err?.message || "SmartSpectra SDK initialization failed.", apiKey),
+          retryable: code === 1 ? true : Boolean(err?.retryable)
+        };
+        if (candidateSdk && !this.sdk) {
+          this.sdk = candidateSdk;
+        }
+        await this.forceCleanupActiveSessionUnlocked(sdkError);
+        const mappedState = code === 2 || code === 4 ? "AUTHENTICATION_FAILED" : code === 3 ? "SDK_UNAVAILABLE" : "ERROR";
+        return {
+          ok: false,
+          status: code === 2 || code === 4 ? 401 : code === 1 ? 409 : 503,
+          state: mappedState,
+          diagnosticMessage: sdkError.message,
+          sdkError
+        };
+      }
+    });
+  }
+  async processFrame(params) {
+    const apiKey = this.getConfiguredApiKey();
+    if (!apiKey) {
+      const errSignals = createInitialSignals("CREDENTIAL_NOT_CONFIGURED", "live");
+      errSignals.sdkError = {
+        code: 2,
+        label: "CREDENTIAL_NOT_CONFIGURED",
+        message: "Server PRESAGE_API_KEY is not configured.",
+        retryable: false
+      };
+      return {
+        accepted: false,
+        status: 503,
+        signals: errSignals,
+        errorMessage: errSignals.sdkError.message
+      };
+    }
+    return withSmartSpectraNativeLock(async () => {
+      if (await this.enforceSessionExpiryIfNeededUnlocked()) {
+        const expiredSignals = createInitialSignals("SESSION_STOPPED", "live");
+        expiredSignals.sdkError = {
+          code: 1,
+          label: "SESSION_EXPIRED",
+          message: "VitalGarden live session expired. Start a new consented session.",
+          retryable: false
+        };
+        return {
+          accepted: false,
+          status: 410,
+          signals: expiredSignals,
+          errorMessage: expiredSignals.sdkError.message
+        };
+      }
+      if (!this.sdk || !this.isStartingOrRunning || this.activeSessionId !== params.sessionId) {
+        const errSignals = createInitialSignals("ERROR", "live");
+        errSignals.sdkError = {
+          code: 1,
+          label: "kInvalidState",
+          message: "No active VitalGarden SmartSpectra session matches this frame request.",
+          retryable: true
+        };
+        return {
+          accepted: false,
+          status: 404,
+          signals: errSignals,
+          errorMessage: errSignals.sdkError.message
+        };
+      }
+      if (params.ownerScope && this.revokedOwnerScopes.has(params.ownerScope)) {
+        if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === params.ownerScope)) {
+          await this.forceCleanupActiveSessionUnlocked();
+        }
+        const consentSignals = createInitialSignals("CONSENT_REQUIRED", "live");
+        consentSignals.sdkError = {
+          code: 2,
+          label: "CONSENT_REQUIRED",
+          message: "Camera consent was withdrawn. Live SmartSpectra processing has stopped.",
+          retryable: false
+        };
+        return {
+          accepted: false,
+          status: 403,
+          signals: consentSignals,
+          errorMessage: consentSignals.sdkError.message
+        };
+      }
+      if (this.activeOwnerScope && params.ownerScope && params.ownerScope !== this.activeOwnerScope || !timingSafeTokenMatch(this.activeSessionToken, params.sessionToken)) {
+        const forbiddenSignals = createInitialSignals("ERROR", "live");
+        forbiddenSignals.sdkError = {
+          code: 2,
+          label: "SESSION_FORBIDDEN",
+          message: "Session authorization token or owner scope does not match the active session.",
+          retryable: false
+        };
+        return {
+          accepted: false,
+          status: 403,
+          signals: forbiddenSignals,
+          errorMessage: forbiddenSignals.sdkError.message
+        };
+      }
+      this.sessionLastActivityAtMs = Date.now();
+      if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
+        const authErr = this.lastSdkError;
+        const authSignals = decodeMetricsToVitalGardenSignals(null, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: authErr,
+          isAcquiring: false
+        });
+        await this.forceCleanupActiveSessionUnlocked(authErr);
+        return {
+          accepted: false,
+          status: 401,
+          signals: authSignals,
+          errorMessage: authErr.message
+        };
+      }
+      if (this.lastSdkError && this.lastSdkError.code !== 9 && this.lastSdkError.code !== 10 && this.lastSdkError.code !== 11) {
+        const fatalErr = this.lastSdkError;
+        const fatalSignals = decodeMetricsToVitalGardenSignals(null, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: fatalErr,
+          isAcquiring: false
+        });
+        await this.forceCleanupActiveSessionUnlocked(fatalErr);
+        return {
+          accepted: false,
+          status: fatalErr.code === 1 ? 409 : 503,
+          signals: fatalSignals,
+          errorMessage: fatalErr.message
+        };
+      }
+      const liveNativeStatus = typeof this.sdk.processingStatus === "number" ? this.sdk.processingStatus : this.lastProcessingStatus;
+      if (typeof liveNativeStatus === "number" && (liveNativeStatus === 0 || liveNativeStatus === 1 || liveNativeStatus === 4 || liveNativeStatus === 5)) {
+        const statusLabel = PROCESSING_STATUS_LABELS[liveNativeStatus] || `Code ${liveNativeStatus}`;
+        const stateErr = {
+          code: 1,
+          label: "kInvalidState",
+          message: `SmartSpectra session entered ${statusLabel} state and requires a fresh session start.`,
+          retryable: true
+        };
+        const errSignals = decodeMetricsToVitalGardenSignals(null, {
+          processingStatus: liveNativeStatus,
+          validation: this.lastValidation,
+          sdkError: stateErr,
+          isAcquiring: false
+        });
+        await this.forceCleanupActiveSessionUnlocked(stateErr);
+        return {
+          accepted: false,
+          status: 409,
+          signals: errSignals,
+          errorMessage: stateErr.message
+        };
+      }
+      if (!Number.isFinite(params.timestampUs) || params.timestampUs <= 0) {
+        const badTsSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: {
+            code: 10,
+            label: "kNonMonotonicTimestamp",
+            message: "Frame timestampUs must be a positive finite microsecond value.",
+            retryable: true
+          },
+          isAcquiring: true
+        });
+        return {
+          accepted: false,
+          signals: badTsSignals,
+          errorMessage: "Invalid frame timestampUs."
+        };
+      }
+      if (this.lastSentTimestampUs > 0 && params.timestampUs <= this.lastSentTimestampUs) {
+        const nonMonoSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: {
+            code: 10,
+            label: "kNonMonotonicTimestamp",
+            message: `Frame timestamp (${params.timestampUs}us) must strictly exceed previous timestamp (${this.lastSentTimestampUs}us).`,
+            retryable: true
+          },
+          isAcquiring: true
+        });
+        return {
+          accepted: false,
+          signals: nonMonoSignals,
+          errorMessage: nonMonoSignals.sdkError?.message
+        };
+      }
+      const expectedMinBytes = params.stride * params.height;
+      if (params.width <= 0 || params.height <= 0 || params.width > 1280 || params.height > 960 || params.stride < params.width * 3 || params.frameBuffer.length < expectedMinBytes) {
+        const invalidFrameSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: {
+            code: 9,
+            label: "kFrameConversionFailed",
+            message: "RGB buffer dimensions or stride are invalid or exceed 1280x960.",
+            retryable: true
+          },
+          isAcquiring: true
+        });
+        return {
+          accepted: false,
+          signals: invalidFrameSignals,
+          errorMessage: invalidFrameSignals.sdkError?.message
+        };
+      }
+      const mod2 = loadSmartSpectraModule();
+      const pixelFormat = mod2?.PixelFormat?.kRGB ?? 0;
+      try {
+        const accepted = this.sdk.sendFrame(
+          params.frameBuffer,
+          params.width,
+          params.height,
+          params.stride,
+          pixelFormat,
+          params.timestampUs
+        );
+        this.lastSentTimestampUs = params.timestampUs;
+        const fresh = this.getFreshDecodedMetrics();
+        const signals = decodeMetricsToVitalGardenSignals(fresh.metrics, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: this.lastSdkError,
+          isAcquiring: this.isStartingOrRunning && !fresh.isStale
+        });
+        if (fresh.isStale && signals.state === "SIGNAL_UNAVAILABLE") {
+          signals.validation = signals.validation || {
+            code: 11,
+            label: "Signal Stale",
+            hint: "No fresh SmartSpectra packet received within 6 seconds; acquiring updated live signal.",
+            timestampUs: params.timestampUs
+          };
+        }
+        return {
+          accepted: Boolean(accepted),
+          signals
+        };
+      } catch (err) {
+        const code = typeof err?.code === "number" ? err.code : 8;
+        const isFrameLevelOnly = code === 9 || code === 10 || code === 11;
+        const sdkError = {
+          code,
+          label: ERROR_CODE_LABELS[code] || "kProcessingFailed",
+          message: sanitizeDiagnosticText(err?.message || "Failed to submit frame to SmartSpectra pipeline.", apiKey),
+          retryable: code === 1 ? true : Boolean(err?.retryable)
+        };
+        const signals = decodeMetricsToVitalGardenSignals(
+          isFrameLevelOnly ? this.lastDecodedRaw : null,
+          {
+            processingStatus: this.lastProcessingStatus,
+            validation: this.lastValidation,
+            sdkError,
+            isAcquiring: isFrameLevelOnly
+          }
+        );
+        if (!isFrameLevelOnly) {
+          await this.forceCleanupActiveSessionUnlocked(sdkError);
+        } else {
+          this.lastSdkError = sdkError;
+        }
+        return {
+          accepted: false,
+          status: isFrameLevelOnly ? 400 : code === 2 || code === 4 ? 401 : code === 1 ? 409 : 503,
+          signals,
+          errorMessage: sdkError.message
+        };
+      }
+    });
+  }
+  async forceCleanupActiveSessionUnlocked(preservedSdkError = null) {
+    clearNativeSessionOwnerUnlocked("vitalgarden");
+    const activeSdk = this.sdk;
+    this.sdk = null;
+    this.activeSessionId = null;
+    this.activeSessionToken = null;
+    this.activeOwnerScope = null;
+    this.sessionStartedAtMs = 0;
+    this.sessionLastActivityAtMs = 0;
+    this.lastMetricsReceivedAtMs = 0;
+    this.isStartingOrRunning = false;
+    this.lastSentTimestampUs = 0;
+    this.lastDecodedRaw = null;
+    this.lastValidation = null;
+    this.lastSdkError = preservedSdkError;
+    this.lastProcessingStatus = null;
+    this.authVerifiedInActiveSession = false;
+    if (activeSdk) {
+      try {
+        if (typeof activeSdk.stopAsync === "function") {
+          await activeSdk.stopAsync();
+        } else if (typeof activeSdk.stop === "function") {
+          activeSdk.stop();
+        }
+      } catch (stopErr) {
+        console.warn("[VitalGardenServerService] stopAsync notice:", sanitizeDiagnosticText(stopErr?.message));
+      }
+      try {
+        if (typeof activeSdk.destroy === "function") {
+          await activeSdk.destroy();
+        }
+      } catch (destroyErr) {
+        console.warn("[VitalGardenServerService] destroy notice:", sanitizeDiagnosticText(destroyErr?.message));
+      }
+    }
+  }
+  async stopSession(sessionId, auth) {
+    return withSmartSpectraNativeLock(async () => {
+      if (auth?.consentWithdrawn === true && auth?.ownerScope) {
+        this.revokedOwnerScopes.add(auth.ownerScope);
+      }
+      if (!this.sdk && !this.activeSessionId) {
+        this.lastSdkError = null;
+        return { stopped: true, status: 200, state: "SESSION_STOPPED" };
+      }
+      if (sessionId && this.activeSessionId && sessionId !== this.activeSessionId) {
+        return { stopped: false, status: 404, state: "SESSION_STOPPED", error: "Session ID not active." };
+      }
+      if (this.activeOwnerScope && auth?.ownerScope && auth.ownerScope !== this.activeOwnerScope || !timingSafeTokenMatch(this.activeSessionToken, auth?.sessionToken)) {
+        return {
+          stopped: false,
+          status: 403,
+          state: "ERROR",
+          error: "Session stop rejected: invalid session token or owner scope."
+        };
+      }
+      await this.forceCleanupActiveSessionUnlocked();
+      return {
+        stopped: true,
+        status: 200,
+        state: "SESSION_STOPPED"
+      };
+    });
+  }
+  /**
+   * Strictly opt-in post-session botanical journaling prompt.
+   * Disabled by default; never runs unless aiReflectionOptIn === true.
+   * Uses summary participation context only — never receives raw frames or diagnostic claims.
+   */
+  async generateOptInReflection(params) {
+    if (params.aiReflectionOptIn !== true) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Opt-in AI reflection is disabled by user privacy settings."
+      };
+    }
+    const disclaimer = "AI-GENERATED REFLECTION NOTICE: VitalGarden is a non-diagnostic interactive wellbeing space. This reflection celebrates your session participation and does not evaluate health, heart rate, stress disorders, or medical conditions.";
+    if (!params.geminiClient) {
+      return {
+        ok: false,
+        status: 503,
+        error: "Optional Gemini reflection service is not configured on this server."
+      };
+    }
+    try {
+      const minutes = Math.max(1, Math.round(params.durationSeconds / 60));
+      const cleanNote = (params.userReflectionNote || "").slice(0, 240).trim();
+      const modeDesc = params.sessionMode === "live" ? "Live camera session" : params.sessionMode === "mindfulness" ? "Camera-free Mindfulness Studio session" : "Simulated demo walkthrough";
+      const prompt = [
+        "You are the gentle botanical journal companion inside VitalGarden.",
+        `Session mode: ${modeDesc}.`,
+        `Participation duration: ${minutes} minute(s) in zone "${params.zoneLabel}" tending "${params.seedLabel}".`,
+        cleanNote ? `User journal prompt: "${cleanNote}"` : "User did not add a custom note.",
+        "STRICT SAFETY RULES:",
+        "1. Celebrate mindful time spent in the garden only. NEVER comment on heart rate, HRV, breathing rate targets, disease, or mental health diagnoses.",
+        "2. Keep tone calm, grounded, and non-clinical (max 65 words).",
+        '3. Return JSON: { "reflection": "...", "gardenNote": "..." }'
+      ].join("\n");
+      const response = await params.geminiClient.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          systemInstruction: "Provide brief, gentle, non-diagnostic botanical reflections celebrating participation and calm observation."
+        }
+      });
+      const parsed = JSON.parse((response.text || "{}").trim());
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          reflection: typeof parsed.reflection === "string" && parsed.reflection.trim() ? parsed.reflection.trim() : `Thank you for spending time tending your ${params.seedLabel} in ${params.zoneLabel}.`,
+          gardenNote: typeof parsed.gardenNote === "string" && parsed.gardenNote.trim() ? parsed.gardenNote.trim() : "Every quiet pause adds steady growth to your sanctuary.",
+          disclaimer,
+          generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+          isAiGenerated: true
+        }
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 502,
+        error: sanitizeDiagnosticText(err?.message || "Optional reflection generation failed.")
+      };
+    }
+  }
+};
+
+// src/server/solarFilamentServerService.ts
+var import_crypto9 = __toESM(require("crypto"), 1);
 var import_fs5 = __toESM(require("fs"), 1);
 var import_path3 = __toESM(require("path"), 1);
 
@@ -178858,7 +179970,7 @@ var SolarFilamentServerService = class _SolarFilamentServerService {
     if (fileBuffer.length === 0) {
       throw new Error("Uploaded file is empty.");
     }
-    const hash2 = import_crypto8.default.createHash("sha256").update(fileBuffer).digest("hex");
+    const hash2 = import_crypto9.default.createHash("sha256").update(fileBuffer).digest("hex");
     const ext = import_path3.default.extname(payload.filename).toLowerCase();
     const allowed = [".fits", ".png", ".jpg", ".jpeg"];
     if (!allowed.includes(ext)) {
@@ -179601,7 +180713,7 @@ def flight_loop(telemetry):
 // src/server/buildArenaArtifactService.ts
 var import_fs6 = __toESM(require("fs"), 1);
 var import_path4 = __toESM(require("path"), 1);
-var import_crypto9 = __toESM(require("crypto"), 1);
+var import_crypto10 = __toESM(require("crypto"), 1);
 var BuildArenaArtifactService = class _BuildArenaArtifactService {
   static instance;
   constructor() {
@@ -179619,7 +180731,7 @@ var BuildArenaArtifactService = class _BuildArenaArtifactService {
     try {
       if (!import_fs6.default.existsSync(filePath)) return "";
       const buffer = import_fs6.default.readFileSync(filePath);
-      return import_crypto9.default.createHash("sha256").update(buffer).digest("hex");
+      return import_crypto10.default.createHash("sha256").update(buffer).digest("hex");
     } catch {
       return "";
     }
@@ -182196,6 +183308,38 @@ function resolveRuntimeEnvironment(env2 = process.env) {
 function isNonDevIsolatedEnvironment(envName) {
   return envName === "production" || envName === "staging" || envName === "public_judging";
 }
+var VALID_CMC_ALERT_STORE_MODES = /* @__PURE__ */ new Set([
+  "firestore",
+  "memory",
+  "file"
+]);
+function resolveCmcAlertStoreMode(env2 = process.env) {
+  const environment = resolveRuntimeEnvironment(env2);
+  const raw = normalizeConfigEnvValue("CMC_ALERT_STORE_MODE", env2.CMC_ALERT_STORE_MODE).toLowerCase();
+  if (!raw) {
+    if (isNonDevIsolatedEnvironment(environment)) {
+      throw new ProductionConfigurationError(
+        environment,
+        `[${environment}] Refusing startup: CMC_ALERT_STORE_MODE must be explicitly set to 'firestore' (missing configuration is rejected).`
+      );
+    }
+    return { environment, mode: "firestore", explicit: false };
+  }
+  if (!VALID_CMC_ALERT_STORE_MODES.has(raw)) {
+    throw new ProductionConfigurationError(
+      environment,
+      `[${environment}] Invalid CMC_ALERT_STORE_MODE value. Supported values: firestore, memory, file.`
+    );
+  }
+  const mode = raw;
+  if (isNonDevIsolatedEnvironment(environment) && mode !== "firestore") {
+    throw new ProductionConfigurationError(
+      environment,
+      `[${environment}] Refusing startup: CMC_ALERT_STORE_MODE='${mode}' is restricted to development/test; '${environment}' requires 'firestore'.`
+    );
+  }
+  return { environment, mode, explicit: true };
+}
 function validateGuestTokenSecretValue(secret, environment) {
   const trimmed = (secret || "").trim();
   if (!trimmed) return false;
@@ -182354,6 +183498,7 @@ function resolveServerFirebaseConfig(env2 = process.env, options) {
 }
 function redactEnvironmentDiagnostics(env2 = process.env, infraVerification) {
   const cfg = resolveServerFirebaseConfig(env2);
+  const alertStoreMode = resolveCmcAlertStoreMode(env2);
   const multiInstanceSafety = getMultiInstanceSafetyDiagnostics(env2, infraVerification);
   return {
     environment: cfg.environment,
@@ -182372,8 +183517,10 @@ function redactEnvironmentDiagnostics(env2 = process.env, infraVerification) {
       GEMINI_API_KEY: Boolean(env2.GEMINI_API_KEY),
       PRESAGE_API_KEY: Boolean(env2.PRESAGE_API_KEY),
       K_SERVICE: Boolean(env2.K_SERVICE),
-      K_REVISION: Boolean(env2.K_REVISION)
+      K_REVISION: Boolean(env2.K_REVISION),
+      CMC_ALERT_STORE_MODE: alertStoreMode.explicit
     },
+    cmcAlertStoreMode: alertStoreMode.mode,
     guestTokenSecretSource: cfg.guestTokenSecretSource,
     singleInstanceRecommended: cfg.singleInstanceRecommended,
     multiInstanceSafety
@@ -182487,7 +183634,7 @@ async function verifyStartupConfigurationAsync(env2 = process.env, customFetch) 
 }
 
 // src/server/populationHealthAuth.ts
-var import_crypto10 = __toESM(require("crypto"), 1);
+var import_crypto11 = __toESM(require("crypto"), 1);
 var GOOGLE_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 var ADMIN_EMAIL_ALLOWLIST = /* @__PURE__ */ new Set(["zenieverse@gmail.com"]);
 function getFirebaseProjectId() {
@@ -182500,7 +183647,7 @@ function getGuestHmacSecret() {
     return process.env.POPULATION_GUEST_TOKEN_SECRET.trim();
   }
   if (!devEphemeralGuestSecret) {
-    devEphemeralGuestSecret = import_crypto10.default.randomBytes(32).toString("hex");
+    devEphemeralGuestSecret = import_crypto11.default.randomBytes(32).toString("hex");
   }
   return devEphemeralGuestSecret;
 }
@@ -182579,7 +183726,7 @@ function base64UrlEncodeBuffer(buf) {
   const b5 = typeof buf === "string" ? Buffer.from(buf, "utf8") : buf;
   return b5.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
-async function verifyFirebaseIdToken(idToken) {
+async function verifyFirebaseIdToken2(idToken) {
   const parts = idToken.split(".");
   if (parts.length !== 3) {
     throw new HttpAuthError(401, "Malformed Firebase ID token.");
@@ -182626,7 +183773,7 @@ async function verifyFirebaseIdToken(idToken) {
   if (!certPem) {
     throw new HttpAuthError(401, "Signing key ID not recognized for Firebase project.");
   }
-  const verifier = import_crypto10.default.createVerify("RSA-SHA256");
+  const verifier = import_crypto11.default.createVerify("RSA-SHA256");
   verifier.update(`${headerB64}.${payloadB64}`);
   verifier.end();
   const signature = base64UrlDecodeToBuffer(sigB64);
@@ -182650,7 +183797,7 @@ function deriveServerRoleFromFirebaseClaims(claims) {
 function mintGuestDemoToken() {
   const nowSec = Math.floor(Date.now() / 1e3);
   const ttl = 6 * 3600;
-  const sessionId = `GS-${import_crypto10.default.randomBytes(12).toString("hex")}`;
+  const sessionId = `GS-${import_crypto11.default.randomBytes(12).toString("hex")}`;
   const payload = {
     typ: "pop_guest_demo",
     sid: sessionId,
@@ -182659,7 +183806,7 @@ function mintGuestDemoToken() {
   };
   const payloadB64 = base64UrlEncodeBuffer(JSON.stringify(payload));
   const sig = base64UrlEncodeBuffer(
-    import_crypto10.default.createHmac("sha256", getGuestHmacSecret()).update(payloadB64).digest()
+    import_crypto11.default.createHmac("sha256", getGuestHmacSecret()).update(payloadB64).digest()
   );
   return {
     token: `gdemo.${payloadB64}.${sig}`,
@@ -182674,11 +183821,11 @@ function verifyGuestDemoToken(token) {
   }
   const [, payloadB64, sigB64] = parts;
   const expectedSig = base64UrlEncodeBuffer(
-    import_crypto10.default.createHmac("sha256", getGuestHmacSecret()).update(payloadB64).digest()
+    import_crypto11.default.createHmac("sha256", getGuestHmacSecret()).update(payloadB64).digest()
   );
   const providedBuf = Buffer.from(sigB64, "utf8");
   const expectedBuf = Buffer.from(expectedSig, "utf8");
-  if (providedBuf.length !== expectedBuf.length || !import_crypto10.default.timingSafeEqual(providedBuf, expectedBuf)) {
+  if (providedBuf.length !== expectedBuf.length || !import_crypto11.default.timingSafeEqual(providedBuf, expectedBuf)) {
     throw new HttpAuthError(401, "Guest sandbox token signature mismatch.");
   }
   let payload;
@@ -182755,7 +183902,7 @@ async function authenticatePopulationHeaders(params) {
       guestSessionId: guestPayload.sid
     };
   }
-  const claims = await verifyFirebaseIdToken(token);
+  const claims = await verifyFirebaseIdToken2(token);
   const verifiedMax = deriveServerRoleFromFirebaseClaims(claims);
   if (requestedRole) {
     const requestedCanon = canonicalizeRole(requestedRole);
@@ -182797,7 +183944,7 @@ function verifyPrivilegedResetToken(providedToken, env2 = process.env) {
   }
   const a25 = Buffer.from(provided, "utf8");
   const b5 = Buffer.from(configured2, "utf8");
-  if (a25.length !== b5.length || !import_crypto10.default.timingSafeEqual(a25, b5)) {
+  if (a25.length !== b5.length || !import_crypto11.default.timingSafeEqual(a25, b5)) {
     return { ok: false, reason: "Invalid privileged reset token." };
   }
   return { ok: true };
@@ -185879,7 +187026,7 @@ async function resolveOptionalAuthenticatedUid(req) {
   if (!token) {
     throw new HttpAuthError(401, "Empty Bearer token.");
   }
-  const claims = await verifyFirebaseIdToken(token);
+  const claims = await verifyFirebaseIdToken2(token);
   return { uid: claims.sub, authMode: "verified_firebase" };
 }
 function sanitizeErrorText(raw) {
@@ -187265,7 +188412,7 @@ async function verifyCareBridgeAtlassianConnection(params) {
 }
 
 // src/server/carebridgeFollowupStore.ts
-var import_crypto11 = __toESM(require("crypto"), 1);
+var import_crypto12 = __toESM(require("crypto"), 1);
 var CAREBRIDGE_FOLLOWUP_POLICY_VERSION = "cb-jsm-followup-v1";
 var CAREBRIDGE_FOLLOWUP_CONSENT_DISCLOSURE = "When enabled, CareBridge queries Jira Service Management (https://zenieverse.atlassian.net, project CareBridge2 / CR2, Service Desk 2, Request Type 5) to read non-clinical request status and submit explicitly human-approved administrative follow-up updates. Sensitive patient identifiers (SSN, MRN, DOB, personal contacts), diagnoses, lab results, and clinical measurements are blocked before transmission and redacted from audit logs.";
 var CareBridgeFollowUpAuthError = class extends Error {
@@ -187286,7 +188433,7 @@ var CareBridgeFollowupStore = class {
   previews = /* @__PURE__ */ new Map();
   executedIdempotency = /* @__PURE__ */ new Map();
   newCorrelationId() {
-    return `cb-corr-${import_crypto11.default.randomBytes(6).toString("hex")}`;
+    return `cb-corr-${import_crypto12.default.randomBytes(6).toString("hex")}`;
   }
   redactAuditSummary(raw) {
     const tokenSafe = sanitizeCareBridgeErrorText(raw);
@@ -187294,7 +188441,7 @@ var CareBridgeFollowupStore = class {
   }
   appendAuditEvent(params) {
     const event = {
-      eventId: `cb-srv-${Date.now().toString(36)}-${import_crypto11.default.randomBytes(4).toString("hex")}`,
+      eventId: `cb-srv-${Date.now().toString(36)}-${import_crypto12.default.randomBytes(4).toString("hex")}`,
       userId: params.userId,
       timestamp: (/* @__PURE__ */ new Date()).toISOString(),
       requestKey: params.requestKey ? params.requestKey.trim().toUpperCase().slice(0, 24) : void 0,
@@ -187508,7 +188655,7 @@ var CareBridgeFollowupStore = class {
 var defaultCareBridgeFollowupStore = new CareBridgeFollowupStore();
 
 // src/server/carebridgeService.ts
-async function resolveOptionalUid(req, authVerifier = verifyFirebaseIdToken) {
+async function resolveOptionalUid(req, authVerifier = verifyFirebaseIdToken2) {
   const authHeader = (req.headers.authorization || "").trim();
   if (!authHeader.startsWith("Bearer ")) {
     return { uid: null, authMode: "unauthenticated" };
@@ -187523,7 +188670,7 @@ async function resolveOptionalUid(req, authVerifier = verifyFirebaseIdToken) {
   }
   return { uid: claims.sub, authMode: "verified_firebase" };
 }
-async function requireAuthenticatedUid(req, authVerifier = verifyFirebaseIdToken) {
+async function requireAuthenticatedUid(req, authVerifier = verifyFirebaseIdToken2) {
   const auth = await resolveOptionalUid(req, authVerifier);
   if (!auth.uid) {
     throw new HttpAuthError(
@@ -187575,7 +188722,7 @@ function isValidFollowUpActionType(val) {
   return val === "comment" || val === "transition" || val === "field_update" || val === "notification";
 }
 function registerCareBridgeRoutes(app2, getGemini2, options) {
-  const authVerifier = options?.authVerifier || verifyFirebaseIdToken;
+  const authVerifier = options?.authVerifier || verifyFirebaseIdToken2;
   const store2 = options?.store || defaultCareBridgeFollowupStore;
   const fetchImpl = options?.fetchImpl;
   app2.get("/api/carebridge/status", async (req, res) => {
@@ -188341,7 +189488,7 @@ function registerCareBridgeRoutes(app2, getGemini2, options) {
 }
 
 // even-g2-carecue/server.ts
-var import_crypto12 = __toESM(require("crypto"), 1);
+var import_crypto13 = __toESM(require("crypto"), 1);
 var import_fs9 = __toESM(require("fs"), 1);
 var import_path7 = __toESM(require("path"), 1);
 var import_express2 = __toESM(require_express2(), 1);
@@ -188686,13 +189833,13 @@ function normalizeReplyForHash(replyText) {
   return replyText.replace(/\r\n/g, "\n").trim();
 }
 function sha256Hex(value) {
-  return import_crypto12.default.createHash("sha256").update(value, "utf8").digest("hex");
+  return import_crypto13.default.createHash("sha256").update(value, "utf8").digest("hex");
 }
 function createCareCueRouter(getGemini2, options = {}) {
   const router = import_express2.default.Router();
   const inFlightMessageIds = /* @__PURE__ */ new Set();
   const pendingChallenges = /* @__PURE__ */ new Map();
-  const authVerifier = options.authVerifier ?? verifyFirebaseIdToken;
+  const authVerifier = options.authVerifier ?? verifyFirebaseIdToken2;
   const guestVerifier = options.guestVerifier ?? verifyGuestDemoToken;
   const guestMinter = options.guestMinter ?? mintGuestDemoToken;
   const rateLimiter = options.rateLimiter ?? checkRateLimit;
@@ -188710,7 +189857,7 @@ function createCareCueRouter(getGemini2, options = {}) {
       return envSecret;
     }
     if (!fallbackConfirmSecret) {
-      fallbackConfirmSecret = import_crypto12.default.randomBytes(32).toString("hex");
+      fallbackConfirmSecret = import_crypto13.default.randomBytes(32).toString("hex");
     }
     return fallbackConfirmSecret;
   }
@@ -188781,7 +189928,7 @@ function createCareCueRouter(getGemini2, options = {}) {
     pruneChallenges(currentMs);
     const iat = Math.floor(currentMs / 1e3);
     const exp = iat + challengeTtlSec;
-    const jti = import_crypto12.default.randomBytes(16).toString("hex");
+    const jti = import_crypto13.default.randomBytes(16).toString("hex");
     const normalized = normalizeReplyForHash(params.replyText);
     const payload = {
       typ: "carecue_confirm_v1",
@@ -188795,7 +189942,7 @@ function createCareCueRouter(getGemini2, options = {}) {
     };
     const payloadB64 = base64UrlEncode(JSON.stringify(payload));
     const sigB64 = base64UrlEncode(
-      import_crypto12.default.createHmac("sha256", resolveConfirmSecret()).update(payloadB64).digest()
+      import_crypto13.default.createHmac("sha256", resolveConfirmSecret()).update(payloadB64).digest()
     );
     pendingChallenges.set(jti, {
       expMs: exp * 1e3,
@@ -188827,11 +189974,11 @@ function createCareCueRouter(getGemini2, options = {}) {
     }
     const [, payloadB64, sigB64] = parts;
     const expectedSig = base64UrlEncode(
-      import_crypto12.default.createHmac("sha256", resolveConfirmSecret()).update(payloadB64).digest()
+      import_crypto13.default.createHmac("sha256", resolveConfirmSecret()).update(payloadB64).digest()
     );
     const providedBuf = Buffer.from(sigB64, "utf8");
     const expectedBuf = Buffer.from(expectedSig, "utf8");
-    if (providedBuf.length !== expectedBuf.length || !import_crypto12.default.timingSafeEqual(providedBuf, expectedBuf)) {
+    if (providedBuf.length !== expectedBuf.length || !import_crypto13.default.timingSafeEqual(providedBuf, expectedBuf)) {
       return {
         ok: false,
         status: 403,
@@ -189457,7 +190604,7 @@ function createCareCueRouter(getGemini2, options = {}) {
         });
       }
       const item = {
-        id: `sim-tg-${nowMs()}-${import_crypto12.default.randomBytes(3).toString("hex")}`,
+        id: `sim-tg-${nowMs()}-${import_crypto13.default.randomBytes(3).toString("hex")}`,
         telegramChatId: `sim-chat-${nowMs()}`,
         senderName,
         senderHandle: senderHandle || `@${senderName.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
@@ -189794,7 +190941,7 @@ function createCareCueRouter(getGemini2, options = {}) {
           });
         }
         const stagedLive = {
-          id: `tg-e2e-${nowMs()}-${import_crypto12.default.randomBytes(3).toString("hex")}`,
+          id: `tg-e2e-${nowMs()}-${import_crypto13.default.randomBytes(3).toString("hex")}`,
           telegramChatId: defaultChatId,
           senderName: "Project Sync (Designated Test Chat)",
           senderHandle: `@test_chat_${defaultChatId.slice(-4)}`,
@@ -189824,7 +190971,7 @@ function createCareCueRouter(getGemini2, options = {}) {
         });
       }
       const simItem = {
-        id: `sim-e2e-${nowMs()}-${import_crypto12.default.randomBytes(3).toString("hex")}`,
+        id: `sim-e2e-${nowMs()}-${import_crypto13.default.randomBytes(3).toString("hex")}`,
         telegramChatId: "sim-test-chat-0000",
         senderName: "Alex Morgan (Simulated)",
         senderHandle: "@alex_demo",
@@ -189881,7 +191028,7 @@ function registerCareCueRoutes(app2, getGemini2, options = {}) {
 }
 
 // reddit-games/zen-town-rise-and-shine/server/expressRouter.ts
-var import_crypto13 = __toESM(require("crypto"), 1);
+var import_crypto14 = __toESM(require("crypto"), 1);
 var import_express3 = __toESM(require_express2(), 1);
 
 // reddit-games/zen-town-rise-and-shine/engine/microbizBridge.ts
@@ -191424,7 +192571,7 @@ function getSessionSecret(overrideSecret) {
   const envSecret = process.env.ZEN_TOWN_SESSION_SECRET || process.env.POPULATION_GUEST_TOKEN_SECRET;
   if (envSecret && envSecret.trim().length >= 16) return envSecret.trim();
   if (!ephemeralSessionSecret) {
-    ephemeralSessionSecret = import_crypto13.default.randomBytes(32).toString("hex");
+    ephemeralSessionSecret = import_crypto14.default.randomBytes(32).toString("hex");
   }
   return ephemeralSessionSecret;
 }
@@ -191448,7 +192595,7 @@ function mintZenTownSessionToken(params, secretOverride, nowMs = Date.now()) {
   };
   const payload = base64UrlEncode2(JSON.stringify(claims));
   const sig = base64UrlEncode2(
-    import_crypto13.default.createHmac("sha256", getSessionSecret(secretOverride)).update(payload).digest()
+    import_crypto14.default.createHmac("sha256", getSessionSecret(secretOverride)).update(payload).digest()
   );
   return `zt1.${payload}.${sig}`;
 }
@@ -191458,11 +192605,11 @@ function verifyZenTownSessionToken(token, secretOverride, nowMs = Date.now()) {
   if (parts.length !== 3) return null;
   const [, payloadB64, sigB64] = parts;
   const expectedSig = base64UrlEncode2(
-    import_crypto13.default.createHmac("sha256", getSessionSecret(secretOverride)).update(payloadB64).digest()
+    import_crypto14.default.createHmac("sha256", getSessionSecret(secretOverride)).update(payloadB64).digest()
   );
   const a25 = Buffer.from(sigB64, "utf8");
   const b5 = Buffer.from(expectedSig, "utf8");
-  if (a25.length !== b5.length || !import_crypto13.default.timingSafeEqual(a25, b5)) return null;
+  if (a25.length !== b5.length || !import_crypto14.default.timingSafeEqual(a25, b5)) return null;
   try {
     const parsed = JSON.parse(base64UrlDecode2(payloadB64).toString("utf8"));
     if (parsed.typ !== "zt_player_v1") return null;
@@ -191618,7 +192765,7 @@ function registerZenTownRoutes(app2, getGemini2, options = {}) {
       return res.json({ token: token2, actor: existing });
     }
     const desiredName = sanitizeDisplayName(req.body?.username);
-    const idSuffix = import_crypto13.default.randomBytes(6).toString("hex");
+    const idSuffix = import_crypto14.default.randomBytes(6).toString("hex");
     const actor = {
       actorId: `zt_${idSuffix}`,
       username: desiredName === "SunnySteward" ? `Neighbor_${idSuffix.slice(0, 4)}` : desiredName,
@@ -191925,7 +193072,7 @@ function registerZenTownRoutes(app2, getGemini2, options = {}) {
 }
 
 // src/server/cmc/cmcClient.ts
-var import_crypto14 = __toESM(require("crypto"), 1);
+var import_crypto15 = __toESM(require("crypto"), 1);
 var SUPPORTED_CMC_CURRENCIES = [
   "USD",
   "EUR",
@@ -192197,7 +193344,7 @@ var CmcClient = class {
     const now = Date.now();
     const queryEntries = Object.entries(params.queryParams).filter(([, v3]) => v3 !== void 0 && v3 !== "").map(([k3, v3]) => [k3, String(v3)]);
     const querySummary = queryEntries.map(([k3, v3]) => `${k3}=${v3}`).join("&") || "none";
-    const requestId = `cmc-${import_crypto14.default.randomBytes(5).toString("hex")}`;
+    const requestId = `cmc-${import_crypto15.default.randomBytes(5).toString("hex")}`;
     const cached = !params.bypassCache ? this.cache.get(params.cacheKey) : void 0;
     if (cached && now - cached.fetchedAtMs < cached.ttlMs) {
       const ageSec = Math.max(0, Math.round((now - cached.fetchedAtMs) / 1e3));
@@ -192766,7 +193913,7 @@ var CmcClient = class {
 var defaultCmcClient = new CmcClient();
 
 // src/server/cmc/cmcAgentService.ts
-var import_crypto15 = __toESM(require("crypto"), 1);
+var import_crypto16 = __toESM(require("crypto"), 1);
 var CMC_GEMINI_MODEL = "gemini-4-hydrogen";
 var CMC_MARKET_DISCLAIMER = "Informational market intelligence only \u2014 not financial, investment, tax, or legal advice. Digital asset prices are volatile; AI interpretations are probabilistic explanations of observed CoinMarketCap data and do not guarantee future performance.";
 var NAME_TO_SYMBOL_MAP = {
@@ -193220,7 +194367,7 @@ ${JSON.stringify(groundedPayload)}`
   const completedGeminiStep = pipelineSteps.find((s30) => s30.stage === "Gemini Analysis" && s30.status === "completed");
   const resolvedModel = completedGeminiStep?.detail.includes("gemini-3.1-flash-lite") ? "gemini-3.1-flash-lite" : CMC_GEMINI_MODEL;
   return {
-    queryId: `cmc-q-${import_crypto15.default.randomBytes(4).toString("hex")}`,
+    queryId: `cmc-q-${import_crypto16.default.randomBytes(4).toString("hex")}`,
     query: cleanQuery,
     intent,
     currency,
@@ -193242,7 +194389,11 @@ ${JSON.stringify(groundedPayload)}`
 // src/server/cmc/cmcAlertStore.ts
 var import_fs11 = __toESM(require("fs"), 1);
 var import_path9 = __toESM(require("path"), 1);
-var import_crypto16 = __toESM(require("crypto"), 1);
+var import_crypto17 = __toESM(require("crypto"), 1);
+var CMC_ALERTS_COLLECTION = "cmc_market_alerts";
+var DEFAULT_DEV_WORKSPACE_UID = "dev-workspace";
+var MAX_ALERTS_PER_OWNER = 50;
+var METADATA_TOKEN_URL2 = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 var ALLOWED_ALERT_CONDITIONS = [
   "price_above",
   "price_below",
@@ -193250,104 +194401,233 @@ var ALLOWED_ALERT_CONDITIONS = [
   "pct_24h_below",
   "volatility_24h_abs"
 ];
-var CmcAlertStore = class {
-  filePath;
+function normalizeOwnerUid(ownerUid) {
+  const cleaned = typeof ownerUid === "string" ? ownerUid.trim() : "";
+  if (!cleaned) {
+    return DEFAULT_DEV_WORKSPACE_UID;
+  }
+  if (cleaned.length > 128 || /[\s/\\]/.test(cleaned)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Invalid owner identifier."
+    });
+  }
+  return cleaned;
+}
+function normalizeAlertId(id) {
+  const cleaned = typeof id === "string" ? id.trim() : "";
+  if (!cleaned || cleaned.length > 128 || !/^[a-zA-Z0-9_-]+$/.test(cleaned)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Invalid alert rule identifier."
+    });
+  }
+  return cleaned;
+}
+function normalizeIdempotencyKey(raw) {
+  if (typeof raw !== "string") return void 0;
+  const cleaned = raw.trim();
+  if (!cleaned) return void 0;
+  if (cleaned.length > 128 || !/^[a-zA-Z0-9._:-]+$/.test(cleaned)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Invalid Idempotency-Key format."
+    });
+  }
+  return cleaned;
+}
+function deterministicAlertIdFromKey(ownerUid, idempotencyKey) {
+  const digest2 = import_crypto17.default.createHash("sha256").update(`${ownerUid}:${idempotencyKey}`).digest("hex").slice(0, 24);
+  return `cmc-alert-idem-${digest2}`;
+}
+function validateAndBuildAlertRule(input, ownerUid) {
+  const [symbol] = validateSymbolList(input.symbol);
+  if (!symbol) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Alert symbol is required (e.g. BTC, ETH, SOL)."
+    });
+  }
+  if (!ALLOWED_ALERT_CONDITIONS.includes(input.condition)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: `Invalid alert condition "${input.condition}".`
+    });
+  }
+  const threshold = Number(input.threshold);
+  if (!Number.isFinite(threshold)) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Alert threshold must be a finite numeric value."
+    });
+  }
+  if ((input.condition === "price_above" || input.condition === "price_below") && threshold <= 0) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Price alert threshold must be greater than zero."
+    });
+  }
+  if (input.condition === "volatility_24h_abs" && threshold <= 0) {
+    throw new CmcClientError({
+      statusCode: 400,
+      code: "CMC_INVALID_INPUT",
+      message: "Absolute volatility percentage threshold must be greater than zero."
+    });
+  }
+  const currency = normalizeCurrency(input.currency || "USD");
+  const idempotencyKey = normalizeIdempotencyKey(input.idempotencyKey);
+  const noteCleaned = typeof input.note === "string" && input.note.trim() ? sanitizeCmcText(input.note.trim().slice(0, 140)) : void 0;
+  const id = input.explicitId ? normalizeAlertId(input.explicitId) : idempotencyKey ? deterministicAlertIdFromKey(ownerUid, idempotencyKey) : `cmc-alert-${import_crypto17.default.randomBytes(6).toString("hex")}`;
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const rule = {
+    id,
+    ownerUid,
+    ...idempotencyKey ? { idempotencyKey } : {},
+    symbol,
+    condition: input.condition,
+    threshold,
+    currency,
+    ...noteCleaned ? { note: noteCleaned } : {},
+    enabled: true,
+    createdAt: now,
+    updatedAt: now,
+    evaluationCount: 0
+  };
+  return { rule, idempotencyKey };
+}
+function evaluateSingleRuleAgainstQuote(rule, quoteAsset, curr, evaluatedAt) {
+  const price = quoteAsset.quote.price;
+  const pct24h = quoteAsset.quote.percentChange24h;
+  let hit = false;
+  let measuredValue = price;
+  let summary = "";
+  switch (rule.condition) {
+    case "price_above":
+      measuredValue = price;
+      hit = price >= rule.threshold;
+      summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} >= ${rule.threshold.toLocaleString()} ${curr}`;
+      break;
+    case "price_below":
+      measuredValue = price;
+      hit = price <= rule.threshold;
+      summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} <= ${rule.threshold.toLocaleString()} ${curr}`;
+      break;
+    case "pct_24h_above":
+      if (pct24h !== null) {
+        measuredValue = pct24h;
+        hit = pct24h >= rule.threshold;
+        summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% >= +${rule.threshold.toFixed(2)}%`;
+      }
+      break;
+    case "pct_24h_below":
+      if (pct24h !== null) {
+        measuredValue = pct24h;
+        hit = pct24h <= rule.threshold;
+        summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% <= ${rule.threshold.toFixed(2)}%`;
+      }
+      break;
+    case "volatility_24h_abs":
+      if (pct24h !== null) {
+        measuredValue = Math.abs(pct24h);
+        hit = Math.abs(pct24h) >= rule.threshold;
+        summary = `${rule.symbol} 24h absolute move |${pct24h.toFixed(2)}%| >= ${rule.threshold.toFixed(2)}%`;
+      }
+      break;
+  }
+  return {
+    ruleId: rule.id,
+    evaluatedAt,
+    measuredValue,
+    hit,
+    quotePrice: price,
+    quotePct24h: pct24h,
+    quoteTimestamp: quoteAsset.quote.lastUpdated,
+    summary
+  };
+}
+var CmcMemoryAlertRepository = class {
+  runtimeEnv;
+  configuredExplicitly;
   rules = [];
-  constructor(storagePath) {
-    this.filePath = storagePath || import_path9.default.join(process.cwd(), ".data", "cmc-intelligence-alerts.json");
-    this.loadFromDisk();
+  constructor(env2 = process.env, configuredExplicitly = false) {
+    const runtimeEnv = resolveRuntimeEnvironment(env2);
+    if (isNonDevIsolatedEnvironment(runtimeEnv)) {
+      throw new ProductionConfigurationError(
+        runtimeEnv,
+        `[${runtimeEnv}] CmcMemoryAlertRepository is forbidden outside development/test. Configure CMC_ALERT_STORE_MODE=firestore.`
+      );
+    }
+    this.runtimeEnv = runtimeEnv;
+    this.configuredExplicitly = configuredExplicitly;
   }
-  loadFromDisk() {
-    try {
-      if (import_fs11.default.existsSync(this.filePath)) {
-        const raw = JSON.parse(import_fs11.default.readFileSync(this.filePath, "utf8"));
-        if (Array.isArray(raw)) {
-          this.rules = raw;
-        }
-      }
-    } catch {
-      this.rules = [];
-    }
+  onMutate() {
   }
-  persistToDisk() {
-    try {
-      const dir = import_path9.default.dirname(this.filePath);
-      if (!import_fs11.default.existsSync(dir)) {
-        import_fs11.default.mkdirSync(dir, { recursive: true });
-      }
-      import_fs11.default.writeFileSync(this.filePath, JSON.stringify(this.rules, null, 2));
-    } catch {
-    }
-  }
-  listAlerts() {
-    return [...this.rules];
-  }
-  createAlert(input) {
-    const [symbol] = validateSymbolList(input.symbol);
-    if (!symbol) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Alert symbol is required (e.g. BTC, ETH, SOL)."
-      });
-    }
-    if (!ALLOWED_ALERT_CONDITIONS.includes(input.condition)) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: `Invalid alert condition "${input.condition}".`
-      });
-    }
-    const threshold = Number(input.threshold);
-    if (!Number.isFinite(threshold)) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Alert threshold must be a finite numeric value."
-      });
-    }
-    if ((input.condition === "price_above" || input.condition === "price_below") && threshold <= 0) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Price alert threshold must be greater than zero."
-      });
-    }
-    if (input.condition === "volatility_24h_abs" && threshold <= 0) {
-      throw new CmcClientError({
-        statusCode: 400,
-        code: "CMC_INVALID_INPUT",
-        message: "Absolute volatility percentage threshold must be greater than zero."
-      });
-    }
-    const currency = normalizeCurrency(input.currency || "USD");
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const rule = {
-      id: `cmc-alert-${import_crypto16.default.randomBytes(4).toString("hex")}`,
-      symbol,
-      condition: input.condition,
-      threshold,
-      currency,
-      note: typeof input.note === "string" ? input.note.trim().slice(0, 140) : void 0,
-      enabled: true,
-      createdAt: now,
-      updatedAt: now
+  getBackendInfo() {
+    return {
+      mode: "memory",
+      backend: "memory_dev_only",
+      durableAcrossRestarts: false,
+      multiInstanceSafe: false,
+      collection: null,
+      databaseConfigured: false,
+      configuredExplicitly: this.configuredExplicitly,
+      environment: this.runtimeEnv
     };
-    this.rules.unshift(rule);
-    if (this.rules.length > 50) {
-      this.rules.length = 50;
-    }
-    this.persistToDisk();
-    return rule;
   }
-  toggleAlert(id, enabled) {
-    const idx = this.rules.findIndex((r45) => r45.id === id);
+  async listAlerts(ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    return this.rules.filter((r45) => (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner).map((r45) => ({ ...r45 }));
+  }
+  async createAlertIdempotent(input, ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const { rule, idempotencyKey } = validateAndBuildAlertRule(input, owner);
+    if (idempotencyKey) {
+      const existing = this.rules.find(
+        (r45) => (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner && (r45.idempotencyKey === idempotencyKey || r45.id === rule.id)
+      );
+      if (existing) {
+        return { rule: { ...existing }, deduplicated: true };
+      }
+    }
+    const ownerCount = this.rules.filter(
+      (r45) => (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner
+    ).length;
+    if (ownerCount >= MAX_ALERTS_PER_OWNER) {
+      throw new CmcClientError({
+        statusCode: 400,
+        code: "CMC_INVALID_INPUT",
+        message: `Maximum of ${MAX_ALERTS_PER_OWNER} saved alerts reached for this account.`
+      });
+    }
+    this.rules.unshift(rule);
+    this.onMutate();
+    return { rule: { ...rule }, deduplicated: false };
+  }
+  async createAlert(input, ownerUid) {
+    const res = await this.createAlertIdempotent(input, ownerUid);
+    return res.rule;
+  }
+  async toggleAlert(id, enabled, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    const idx = this.rules.findIndex((r45) => r45.id === alertId);
     if (idx === -1) {
       throw new CmcClientError({
         statusCode: 404,
         code: "CMC_ASSET_NOT_FOUND",
-        message: `Alert rule "${id}" not found.`
+        message: `Alert rule "${alertId}" not found.`
       });
+    }
+    const existingOwner = this.rules[idx].ownerUid || DEFAULT_DEV_WORKSPACE_UID;
+    if (existingOwner !== owner) {
+      throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
     }
     const updated = {
       ...this.rules[idx],
@@ -193355,20 +194635,29 @@ var CmcAlertStore = class {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     this.rules[idx] = updated;
-    this.persistToDisk();
-    return updated;
+    this.onMutate();
+    return { ...updated };
   }
-  deleteAlert(id) {
-    const before = this.rules.length;
-    this.rules = this.rules.filter((r45) => r45.id !== id);
-    if (this.rules.length === before) {
+  async deleteAlert(id, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    const idx = this.rules.findIndex((r45) => r45.id === alertId);
+    if (idx === -1) {
       return false;
     }
-    this.persistToDisk();
+    const existingOwner = this.rules[idx].ownerUid || DEFAULT_DEV_WORKSPACE_UID;
+    if (existingOwner !== owner) {
+      throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+    }
+    this.rules.splice(idx, 1);
+    this.onMutate();
     return true;
   }
-  async evaluateActiveAlerts(client, currency = "USD") {
-    const active2 = this.rules.filter((r45) => r45.enabled);
+  async evaluateActiveAlerts(client, currency = "USD", ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const active2 = this.rules.filter(
+      (r45) => r45.enabled && (r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID) === owner
+    );
     const evaluatedAt = (/* @__PURE__ */ new Date()).toISOString();
     if (active2.length === 0) {
       return {
@@ -193404,60 +194693,28 @@ var CmcAlertStore = class {
           missingSet.add(rule.symbol);
           continue;
         }
-        const price = quoteAsset.quote.price;
-        const pct24h = quoteAsset.quote.percentChange24h;
-        let hit = false;
-        let measuredValue = price;
-        let summary = "";
-        switch (rule.condition) {
-          case "price_above":
-            measuredValue = price;
-            hit = price >= rule.threshold;
-            summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} >= ${rule.threshold.toLocaleString()} ${curr}`;
-            break;
-          case "price_below":
-            measuredValue = price;
-            hit = price <= rule.threshold;
-            summary = `${rule.symbol} spot price ${price.toLocaleString()} ${curr} <= ${rule.threshold.toLocaleString()} ${curr}`;
-            break;
-          case "pct_24h_above":
-            if (pct24h !== null) {
-              measuredValue = pct24h;
-              hit = pct24h >= rule.threshold;
-              summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% >= +${rule.threshold.toFixed(2)}%`;
-            }
-            break;
-          case "pct_24h_below":
-            if (pct24h !== null) {
-              measuredValue = pct24h;
-              hit = pct24h <= rule.threshold;
-              summary = `${rule.symbol} 24h change ${pct24h.toFixed(2)}% <= ${rule.threshold.toFixed(2)}%`;
-            }
-            break;
-          case "volatility_24h_abs":
-            if (pct24h !== null) {
-              measuredValue = Math.abs(pct24h);
-              hit = Math.abs(pct24h) >= rule.threshold;
-              summary = `${rule.symbol} 24h absolute move |${pct24h.toFixed(2)}%| >= ${rule.threshold.toFixed(2)}%`;
-            }
-            break;
-        }
+        const computed = evaluateSingleRuleAgainstQuote(rule, quoteAsset, curr, evaluatedAt);
         rule.lastEvaluatedAt = evaluatedAt;
-        rule.lastMeasuredValue = measuredValue;
-        if (hit) {
+        rule.lastMeasuredValue = computed.measuredValue;
+        rule.evaluationCount = (rule.evaluationCount || 0) + 1;
+        rule.updatedAt = evaluatedAt;
+        if (computed.summary) {
+          rule.lastEvaluationSummary = computed.summary.slice(0, 300);
+        }
+        if (computed.hit) {
           rule.lastTriggeredAt = evaluatedAt;
           triggered.push({
             rule: { ...rule },
-            measuredValue,
-            quotePrice: price,
-            quotePct24h: pct24h,
-            quoteTimestamp: quoteAsset.quote.lastUpdated,
-            summary
+            measuredValue: computed.measuredValue,
+            quotePrice: computed.quotePrice,
+            quotePct24h: computed.quotePct24h,
+            quoteTimestamp: computed.quoteTimestamp,
+            summary: computed.summary
           });
         }
       }
     }
-    this.persistToDisk();
+    this.onMutate();
     return {
       evaluatedAt,
       currency,
@@ -193467,7 +194724,514 @@ var CmcAlertStore = class {
     };
   }
 };
-var defaultCmcAlertStore = new CmcAlertStore();
+var CmcAlertStore = class extends CmcMemoryAlertRepository {
+  filePath;
+  constructor(storagePath, env2 = process.env, configuredExplicitly = false) {
+    super(env2, configuredExplicitly);
+    this.filePath = storagePath || import_path9.default.join(process.cwd(), ".data", "cmc-intelligence-alerts.json");
+    this.loadFromDisk();
+  }
+  getBackendInfo() {
+    return {
+      mode: "file",
+      backend: "file_dev_only",
+      durableAcrossRestarts: false,
+      multiInstanceSafe: false,
+      collection: null,
+      databaseConfigured: false,
+      configuredExplicitly: this.configuredExplicitly,
+      environment: this.runtimeEnv
+    };
+  }
+  loadFromDisk() {
+    try {
+      if (import_fs11.default.existsSync(this.filePath)) {
+        const raw = JSON.parse(import_fs11.default.readFileSync(this.filePath, "utf8"));
+        if (Array.isArray(raw)) {
+          this.rules = raw.map((r45) => ({
+            ...r45,
+            ownerUid: r45.ownerUid || DEFAULT_DEV_WORKSPACE_UID
+          }));
+        }
+      }
+    } catch {
+      this.rules = [];
+    }
+  }
+  onMutate() {
+    try {
+      const dir = import_path9.default.dirname(this.filePath);
+      if (!import_fs11.default.existsSync(dir)) {
+        import_fs11.default.mkdirSync(dir, { recursive: true });
+      }
+      import_fs11.default.writeFileSync(this.filePath, JSON.stringify(this.rules, null, 2));
+    } catch {
+    }
+  }
+};
+async function fetchMetadataAccessToken2() {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1800);
+    const res = await fetch(METADATA_TOKEN_URL2, {
+      headers: { "Metadata-Flavor": "Google" },
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.access_token || null;
+  } catch {
+    return null;
+  }
+}
+var CmcFirestoreAlertRepository = class {
+  runtimeEnv;
+  configuredExplicitly;
+  projectId;
+  databaseId;
+  apiOrigin;
+  collectionName;
+  requestTimeoutMs;
+  tokenProvider;
+  constructor(options) {
+    const resolved = resolveServerFirebaseConfig(options?.env || process.env, {
+      projectId: options?.projectId,
+      databaseId: options?.databaseId,
+      skipStrictEnvValidation: Boolean(options?.firestoreApiOrigin)
+    });
+    this.runtimeEnv = resolved.environment;
+    this.configuredExplicitly = Boolean(options?.configuredExplicitly);
+    this.projectId = options?.projectId || resolved.projectId;
+    this.databaseId = options?.databaseId || resolved.databaseId;
+    this.apiOrigin = (options?.firestoreApiOrigin || "https://firestore.googleapis.com").replace(
+      /\/+$/,
+      ""
+    );
+    this.collectionName = options?.collectionName || CMC_ALERTS_COLLECTION;
+    this.requestTimeoutMs = Math.max(250, Math.min(2e4, options?.requestTimeoutMs || 5e3));
+    this.tokenProvider = options?.accessTokenProvider || fetchMetadataAccessToken2;
+  }
+  getBackendInfo() {
+    return {
+      mode: "firestore",
+      backend: "firestore",
+      durableAcrossRestarts: true,
+      multiInstanceSafe: true,
+      collection: CMC_ALERTS_COLLECTION,
+      databaseConfigured: Boolean(this.projectId && this.databaseId),
+      configuredExplicitly: this.configuredExplicitly,
+      environment: this.runtimeEnv
+    };
+  }
+  get documentsRoot() {
+    return `${this.apiOrigin}/v1/projects/${encodeURIComponent(
+      this.projectId
+    )}/databases/${encodeURIComponent(this.databaseId)}/documents`;
+  }
+  async requestFirestore(url, init, retryOnTransient5xx = true) {
+    const token = await this.tokenProvider();
+    if (!token) {
+      throw new CmcClientError({
+        statusCode: 503,
+        code: "CMC_UPSTREAM_ERROR",
+        message: "Alert persistence unavailable: Firestore access token unavailable.",
+        guidance: "Verify Cloud Run ADC / service account IAM role roles/datastore.user on the configured Firestore database."
+      });
+    }
+    const attempts = retryOnTransient5xx ? 2 : 1;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), this.requestTimeoutMs);
+      try {
+        const res = await fetch(url, {
+          ...init,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            ...init.headers || {}
+          },
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if ((res.status === 503 || res.status === 429) && attempt + 1 < attempts) {
+          await new Promise((r45) => setTimeout(r45, 120 * (attempt + 1)));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        clearTimeout(timer);
+        lastError = err;
+        if (attempt + 1 < attempts) {
+          await new Promise((r45) => setTimeout(r45, 100));
+          continue;
+        }
+      }
+    }
+    const detail = lastError instanceof Error && lastError.name === "AbortError" ? "Firestore alert persistence request timed out." : sanitizeCmcText(
+      lastError instanceof Error ? lastError.message : "Firestore alert persistence request failed."
+    );
+    throw new CmcClientError({
+      statusCode: 503,
+      code: "CMC_UPSTREAM_ERROR",
+      message: detail
+    });
+  }
+  async assertOkOrMapFailure(res, operation) {
+    if (res.ok) return;
+    const rawText = await res.text().catch(() => "");
+    const cleanText = sanitizeCmcText(rawText).slice(0, 200);
+    if (res.status === 403) {
+      throw new CmcClientError({
+        statusCode: 503,
+        code: "CMC_UPSTREAM_ERROR",
+        message: `Firestore ${operation} denied by IAM or security rules (HTTP 403).`
+      });
+    }
+    throw new CmcClientError({
+      statusCode: 503,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Firestore ${operation} failed (HTTP ${res.status})${cleanText ? `: ${cleanText}` : ""}.`
+    });
+  }
+  async getRawDocument(alertId) {
+    const res = await this.requestFirestore(
+      `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(alertId)}`,
+      { method: "GET" }
+    );
+    if (res.status === 404) {
+      return null;
+    }
+    await this.assertOkOrMapFailure(res, `get ${alertId}`);
+    const doc = await res.json();
+    return {
+      rule: decodeFirestoreDocument(doc),
+      updateTime: doc.updateTime
+    };
+  }
+  async listAlerts(ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const res = await this.requestFirestore(`${this.documentsRoot}:runQuery`, {
+      method: "POST",
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: this.collectionName }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "ownerUid" },
+              op: "EQUAL",
+              value: { stringValue: owner }
+            }
+          },
+          limit: 100
+        }
+      })
+    });
+    await this.assertOkOrMapFailure(res, "listAlerts");
+    const rows = await res.json();
+    const rules = (Array.isArray(rows) ? rows : []).filter((row) => Boolean(row?.document?.fields)).map((row) => decodeFirestoreDocument(row.document));
+    rules.sort((a25, b5) => String(b5.createdAt || "").localeCompare(String(a25.createdAt || "")));
+    return rules;
+  }
+  async createAlertIdempotent(input, ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const { rule, idempotencyKey } = validateAndBuildAlertRule(input, owner);
+    if (idempotencyKey || input.explicitId) {
+      const existing = await this.getRawDocument(rule.id);
+      if (existing) {
+        if ((existing.rule.ownerUid || "") !== owner) {
+          throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+        }
+        return { rule: existing.rule, deduplicated: true };
+      }
+    }
+    const currentOwnerRules = await this.listAlerts(owner);
+    if (currentOwnerRules.length >= MAX_ALERTS_PER_OWNER) {
+      throw new CmcClientError({
+        statusCode: 400,
+        code: "CMC_INVALID_INPUT",
+        message: `Maximum of ${MAX_ALERTS_PER_OWNER} saved alerts reached for this account.`
+      });
+    }
+    const qs = new URLSearchParams({ documentId: rule.id });
+    const res = await this.requestFirestore(
+      `${this.documentsRoot}/${this.collectionName}?${qs.toString()}`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          fields: encodeFirestoreFields(rule)
+        })
+      }
+    );
+    if (res.status === 409) {
+      const existing = await this.getRawDocument(rule.id);
+      if (!existing) {
+        throw new CmcClientError({
+          statusCode: 503,
+          code: "CMC_UPSTREAM_ERROR",
+          message: "Firestore reported duplicate document ID during alert create, but read returned empty."
+        });
+      }
+      if ((existing.rule.ownerUid || "") !== owner) {
+        throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+      }
+      return { rule: existing.rule, deduplicated: true };
+    }
+    await this.assertOkOrMapFailure(res, `create ${rule.id}`);
+    const createdDoc = await res.json();
+    return {
+      rule: decodeFirestoreDocument(createdDoc),
+      deduplicated: false
+    };
+  }
+  async createAlert(input, ownerUid) {
+    const res = await this.createAlertIdempotent(input, ownerUid);
+    return res.rule;
+  }
+  async toggleAlert(id, enabled, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    const nextEnabled = Boolean(enabled);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await this.getRawDocument(alertId);
+      if (!current) {
+        throw new CmcClientError({
+          statusCode: 404,
+          code: "CMC_ASSET_NOT_FOUND",
+          message: `Alert rule "${alertId}" not found.`
+        });
+      }
+      if ((current.rule.ownerUid || "") !== owner) {
+        throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const qs = new URLSearchParams();
+      qs.append("updateMask.fieldPaths", "enabled");
+      qs.append("updateMask.fieldPaths", "updatedAt");
+      if (current.updateTime) {
+        qs.set("currentDocument.updateTime", current.updateTime);
+      }
+      const res = await this.requestFirestore(
+        `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(alertId)}?${qs.toString()}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            fields: encodeFirestoreFields({
+              enabled: nextEnabled,
+              updatedAt: now
+            })
+          })
+        }
+      );
+      if (res.status === 409 || res.status === 412) {
+        await new Promise((r45) => setTimeout(r45, 40 * (attempt + 1)));
+        continue;
+      }
+      if (res.status === 404) {
+        throw new CmcClientError({
+          statusCode: 404,
+          code: "CMC_ASSET_NOT_FOUND",
+          message: `Alert rule "${alertId}" not found.`
+        });
+      }
+      await this.assertOkOrMapFailure(res, `toggle ${alertId}`);
+      const updatedDoc = await res.json();
+      return decodeFirestoreDocument(updatedDoc);
+    }
+    throw new CmcClientError({
+      statusCode: 409,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Concurrent modification conflict updating alert "${alertId}". Retry request.`
+    });
+  }
+  async deleteAlert(id, ownerUid) {
+    const alertId = normalizeAlertId(id);
+    const owner = normalizeOwnerUid(ownerUid);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await this.getRawDocument(alertId);
+      if (!current) {
+        return false;
+      }
+      if ((current.rule.ownerUid || "") !== owner) {
+        throw new HttpAuthError(403, "Forbidden: alert rule belongs to another user.");
+      }
+      const qs = new URLSearchParams();
+      if (current.updateTime) {
+        qs.set("currentDocument.updateTime", current.updateTime);
+      }
+      const querySuffix = qs.toString() ? `?${qs.toString()}` : "";
+      const res = await this.requestFirestore(
+        `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(alertId)}${querySuffix}`,
+        { method: "DELETE" }
+      );
+      if (res.status === 404) {
+        return false;
+      }
+      if (res.status === 409 || res.status === 412) {
+        await new Promise((r45) => setTimeout(r45, 40 * (attempt + 1)));
+        continue;
+      }
+      await this.assertOkOrMapFailure(res, `delete ${alertId}`);
+      return true;
+    }
+    throw new CmcClientError({
+      statusCode: 409,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Concurrent modification conflict deleting alert "${alertId}". Retry request.`
+    });
+  }
+  async persistEvaluationResult(computed, ownerUid) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const latest = await this.getRawDocument(computed.ruleId);
+      if (!latest) {
+        return null;
+      }
+      if ((latest.rule.ownerUid || "") !== ownerUid) {
+        throw new HttpAuthError(403, "Forbidden: alert rule ownership mismatch.");
+      }
+      const nextCount = (latest.rule.evaluationCount || 0) + 1;
+      const patchFields = {
+        lastEvaluatedAt: computed.evaluatedAt,
+        lastMeasuredValue: computed.measuredValue,
+        evaluationCount: nextCount,
+        updatedAt: computed.evaluatedAt
+      };
+      if (computed.summary) {
+        patchFields.lastEvaluationSummary = computed.summary.slice(0, 300);
+      }
+      if (computed.hit) {
+        patchFields.lastTriggeredAt = computed.evaluatedAt;
+      }
+      const qs = new URLSearchParams();
+      for (const fieldPath of Object.keys(patchFields)) {
+        qs.append("updateMask.fieldPaths", fieldPath);
+      }
+      if (latest.updateTime) {
+        qs.set("currentDocument.updateTime", latest.updateTime);
+      }
+      const res = await this.requestFirestore(
+        `${this.documentsRoot}/${this.collectionName}/${encodeURIComponent(computed.ruleId)}?${qs.toString()}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            fields: encodeFirestoreFields(patchFields)
+          })
+        }
+      );
+      if (res.status === 409 || res.status === 412) {
+        await new Promise((r45) => setTimeout(r45, 40 * (attempt + 1)));
+        continue;
+      }
+      if (res.status === 404) {
+        return null;
+      }
+      await this.assertOkOrMapFailure(res, `evaluate update ${computed.ruleId}`);
+      const updatedDoc = await res.json();
+      return decodeFirestoreDocument(updatedDoc);
+    }
+    throw new CmcClientError({
+      statusCode: 503,
+      code: "CMC_UPSTREAM_ERROR",
+      message: `Unable to persist evaluation state for alert "${computed.ruleId}" after concurrent write retries.`
+    });
+  }
+  async evaluateActiveAlerts(client, currency = "USD", ownerUid) {
+    const owner = normalizeOwnerUid(ownerUid);
+    const allOwnerRules = await this.listAlerts(owner);
+    const active2 = allOwnerRules.filter((r45) => r45.enabled);
+    const evaluatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    if (active2.length === 0) {
+      return {
+        evaluatedAt,
+        currency,
+        triggered: [],
+        checkedCount: 0,
+        missingSymbols: []
+      };
+    }
+    const byCurrency = /* @__PURE__ */ new Map();
+    for (const rule of active2) {
+      const targetCurrency = rule.currency || currency;
+      const bucket = byCurrency.get(targetCurrency) || [];
+      bucket.push(rule);
+      byCurrency.set(targetCurrency, bucket);
+    }
+    const triggered = [];
+    const missingSet = /* @__PURE__ */ new Set();
+    for (const [curr, rulesForCurrency] of byCurrency.entries()) {
+      const symbols = Array.from(new Set(rulesForCurrency.map((r45) => r45.symbol)));
+      const { assets, missingIdentifiers } = await client.getQuotesLatest({
+        symbol: symbols,
+        convert: curr
+      });
+      missingIdentifiers.forEach((m9) => missingSet.add(m9));
+      const assetBySymbol = new Map(
+        assets.map((a25) => [a25.symbol, a25])
+      );
+      for (const rule of rulesForCurrency) {
+        const quoteAsset = assetBySymbol.get(rule.symbol);
+        if (!quoteAsset) {
+          missingSet.add(rule.symbol);
+          continue;
+        }
+        const computed = evaluateSingleRuleAgainstQuote(rule, quoteAsset, curr, evaluatedAt);
+        const persistedRule = await this.persistEvaluationResult(computed, owner);
+        if (computed.hit && persistedRule) {
+          triggered.push({
+            rule: persistedRule,
+            measuredValue: computed.measuredValue,
+            quotePrice: computed.quotePrice,
+            quotePct24h: computed.quotePct24h,
+            quoteTimestamp: computed.quoteTimestamp,
+            summary: computed.summary
+          });
+        }
+      }
+    }
+    return {
+      evaluatedAt,
+      currency,
+      triggered,
+      checkedCount: active2.length,
+      missingSymbols: Array.from(missingSet)
+    };
+  }
+};
+function createCmcAlertRepository(env2 = process.env, options) {
+  const resolved = resolveCmcAlertStoreMode(env2);
+  if (resolved.mode === "memory") {
+    return new CmcMemoryAlertRepository(env2, resolved.explicit);
+  }
+  if (resolved.mode === "file") {
+    return new CmcAlertStore(void 0, env2, resolved.explicit);
+  }
+  return new CmcFirestoreAlertRepository({
+    ...options,
+    env: env2,
+    configuredExplicitly: resolved.explicit
+  });
+}
+var cachedDefaultRepository = null;
+function getDefaultCmcAlertRepository() {
+  if (!cachedDefaultRepository) {
+    cachedDefaultRepository = createCmcAlertRepository(process.env);
+  }
+  return cachedDefaultRepository;
+}
+function initializeCmcAlertRepository(env2 = process.env, options) {
+  cachedDefaultRepository = createCmcAlertRepository(env2, options);
+  return cachedDefaultRepository;
+}
+var defaultCmcAlertStore = {
+  getBackendInfo: () => getDefaultCmcAlertRepository().getBackendInfo(),
+  listAlerts: (ownerUid) => getDefaultCmcAlertRepository().listAlerts(ownerUid),
+  createAlert: (input, ownerUid) => getDefaultCmcAlertRepository().createAlert(input, ownerUid),
+  createAlertIdempotent: (input, ownerUid) => getDefaultCmcAlertRepository().createAlertIdempotent(input, ownerUid),
+  toggleAlert: (id, enabled, ownerUid) => getDefaultCmcAlertRepository().toggleAlert(id, enabled, ownerUid),
+  deleteAlert: (id, ownerUid) => getDefaultCmcAlertRepository().deleteAlert(id, ownerUid),
+  evaluateActiveAlerts: (client, currency, ownerUid) => getDefaultCmcAlertRepository().evaluateActiveAlerts(client, currency, ownerUid)
+};
 
 // src/server/cmc/cmcMcpServer.ts
 var CMC_MCP_SUPPORTED_VERSIONS = ["2025-11-25", "2024-11-05"];
@@ -193631,8 +195395,19 @@ async function resolveOptionalAuthenticatedUid2(req) {
   if (!token) {
     throw new HttpAuthError(401, "Empty Bearer token.");
   }
-  const claims = await verifyFirebaseIdToken(token);
+  const claims = await verifyFirebaseIdToken2(token);
   return { uid: claims.sub, authMode: "verified_firebase" };
+}
+async function resolveCmcActor(req) {
+  const auth = await resolveOptionalAuthenticatedUid2(req);
+  const envName = resolveRuntimeEnvironment();
+  if (!auth.uid && isNonDevIsolatedEnvironment(envName)) {
+    throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
+  }
+  return {
+    ownerUid: auth.uid || DEFAULT_DEV_WORKSPACE_UID,
+    isAuthenticated: Boolean(auth.uid)
+  };
 }
 function sendCmcError(res, err) {
   if (err instanceof HttpAuthError) {
@@ -193640,6 +195415,13 @@ function sendCmcError(res, err) {
       error: sanitizeCmcText(err.message),
       code: err.code,
       statusCode: err.statusCode
+    });
+  }
+  if (err instanceof ProductionConfigurationError) {
+    return res.status(503).json({
+      error: sanitizeCmcText(err.message),
+      code: "CMC_UPSTREAM_ERROR",
+      statusCode: 503
     });
   }
   if (err instanceof CmcClientError) {
@@ -193674,6 +195456,7 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
       checkRateLimit(`cmc-status:${req.ip || "local"}`, 90, 6e4);
       await resolveOptionalAuthenticatedUid2(req);
       const diag = cmcClient.getDiagnostics();
+      const alertPersistence = alertStore.getBackendInfo();
       const payload = {
         module: "cmc-intelligence",
         track: "AI Agents and Automation",
@@ -193685,6 +195468,7 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
         supportedCurrencies: [...SUPPORTED_CMC_CURRENCIES],
         cacheEntries: diag.cacheEntries,
         rateLimit: diag.rateLimit,
+        ...alertPersistence ? { alertPersistence } : {},
         mcpEndpoint: "/api/cmc/mcp",
         mcpToolCount: CMC_MCP_TOOLS.length,
         checkedAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -193800,11 +195584,8 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.post("/api/cmc/agent/query", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
-      }
-      checkRateLimit(`cmc-agent:${auth.uid || req.ip || "local"}`, 20, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-agent:${actor.ownerUid}:${req.ip || "local"}`, 20, 6e4);
       const body = req.body || {};
       const query = sanitizeText(body.query, 800);
       const convert = typeof body.convert === "string" ? body.convert : "USD";
@@ -193823,42 +195604,49 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.get("/api/cmc/alerts", async (req, res) => {
     try {
-      await resolveOptionalAuthenticatedUid2(req);
-      checkRateLimit(`cmc-alerts-read:${req.ip || "local"}`, 60, 6e4);
-      return res.json({ alerts: alertStore.listAlerts() });
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-read:${actor.ownerUid}:${req.ip || "local"}`, 60, 6e4);
+      const alerts = await alertStore.listAlerts(actor.ownerUid);
+      return res.json({ alerts });
     } catch (err) {
       return sendCmcError(res, err);
     }
   });
   app2.post("/api/cmc/alerts", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
-      }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || "local"}`, 30, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
       const body = req.body || {};
-      const created = alertStore.createAlert({
-        symbol: String(body.symbol || ""),
-        condition: body.condition,
-        threshold: Number(body.threshold),
-        currency: typeof body.currency === "string" ? body.currency : "USD",
-        note: typeof body.note === "string" ? body.note : void 0
-      });
-      return res.status(201).json({ alert: created });
+      const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey : req.header("idempotency-key") || void 0;
+      const { rule, deduplicated } = await alertStore.createAlertIdempotent(
+        {
+          symbol: String(body.symbol || ""),
+          condition: body.condition,
+          threshold: Number(body.threshold),
+          currency: typeof body.currency === "string" ? body.currency : "USD",
+          note: typeof body.note === "string" ? body.note : void 0,
+          idempotencyKey
+        },
+        actor.ownerUid
+      );
+      return res.status(deduplicated ? 200 : 201).json({ alert: rule, deduplicated });
     } catch (err) {
       return sendCmcError(res, err);
     }
   });
   app2.patch("/api/cmc/alerts/:id", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
+      if (typeof req.body?.enabled !== "boolean") {
+        throw new CmcClientError({
+          statusCode: 400,
+          code: "CMC_INVALID_INPUT",
+          message: 'Request body must specify boolean "enabled".'
+        });
       }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || "local"}`, 30, 6e4);
       const id = String(req.params.id || "");
-      const updated = alertStore.toggleAlert(id, Boolean(req.body?.enabled));
+      const updated = await alertStore.toggleAlert(id, req.body.enabled, actor.ownerUid);
       return res.json({ alert: updated });
     } catch (err) {
       return sendCmcError(res, err);
@@ -193866,13 +195654,10 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.delete("/api/cmc/alerts/:id", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      if (!auth.uid && process.env.DRT_RUNTIME_ENV === "production") {
-        throw new HttpAuthError(401, "Verified Dr. T authentication required in production.");
-      }
-      checkRateLimit(`cmc-alerts-write:${auth.uid || req.ip || "local"}`, 30, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts-write:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
       const id = String(req.params.id || "");
-      const deleted = alertStore.deleteAlert(id);
+      const deleted = await alertStore.deleteAlert(id, actor.ownerUid);
       if (!deleted) {
         return res.status(404).json({ error: "Alert rule not found.", code: "CMC_ASSET_NOT_FOUND" });
       }
@@ -193883,13 +195668,14 @@ function registerCmcRoutes(app2, getGemini2, options = {}) {
   });
   app2.post("/api/cmc/alerts/evaluate", async (req, res) => {
     try {
-      const auth = await resolveOptionalAuthenticatedUid2(req);
-      checkRateLimit(`cmc-alerts:${auth.uid || req.ip || "local"}`, 30, 6e4);
+      const actor = await resolveCmcActor(req);
+      checkRateLimit(`cmc-alerts:${actor.ownerUid}:${req.ip || "local"}`, 30, 6e4);
       const currency = normalizeCurrency(
         typeof req.body?.currency === "string" ? req.body.currency : "USD"
       );
-      const evaluation = await alertStore.evaluateActiveAlerts(cmcClient, currency);
-      return res.json({ evaluation, alerts: alertStore.listAlerts() });
+      const evaluation = await alertStore.evaluateActiveAlerts(cmcClient, currency, actor.ownerUid);
+      const alerts = await alertStore.listAlerts(actor.ownerUid);
+      return res.json({ evaluation, alerts });
     } catch (err) {
       return sendCmcError(res, err);
     }
@@ -195710,7 +197496,7 @@ app.post("/api/readit/fetch-url", async (req, res) => {
         securityGate: "SIZE_LIMIT"
       });
     }
-    const hash2 = import_crypto17.default.createHash("sha256").update(Buffer.from(arrayBuffer)).digest("hex");
+    const hash2 = import_crypto18.default.createHash("sha256").update(Buffer.from(arrayBuffer)).digest("hex");
     let filename = "remote_document.pdf";
     const disposition = response.headers.get("content-disposition");
     if (disposition && disposition.includes("filename=")) {
@@ -198700,6 +200486,248 @@ app.post("/api/presage/wellness-insights", async (req, res) => {
     });
   }
 });
+async function resolveVitalGardenActor(req) {
+  const authHeader = String(req.headers.authorization || "").trim();
+  if (authHeader) {
+    const match2 = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!match2 || !match2[1]) {
+      throw new HttpAuthError(401, "Malformed Authorization Bearer header.");
+    }
+    const claims = await verifyFirebaseIdToken(match2[1].trim());
+    return {
+      ownerScope: `uid:${claims.sub}`,
+      isAuthenticated: true
+    };
+  }
+  return {
+    ownerScope: `guest:${getClientIpKey(req)}`,
+    isAuthenticated: false
+  };
+}
+function enforceVitalGardenMaxBytes(req, maxBytes) {
+  const contentLength = Number(req.headers["content-length"] || 0);
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    const err = new Error(`Payload exceeds ${maxBytes} byte limit.`);
+    err.statusCode = 413;
+    throw err;
+  }
+}
+app.get("/api/vitalgarden/status", (req, res) => {
+  try {
+    checkRateLimit(`vg-status:${getClientIpKey(req)}`, 120, 6e4);
+    const service = VitalGardenServerService.getInstance();
+    return res.json(service.getReadinessStatus());
+  } catch (err) {
+    if (err?.name === "RateLimitError" || err?.statusCode === 429) {
+      return res.status(429).json({ error: err.message });
+    }
+    console.error("[API /api/vitalgarden/status] Error:", err?.message || err);
+    return res.status(500).json({ error: "Error checking VitalGarden SmartSpectra readiness." });
+  }
+});
+app.post("/api/vitalgarden/session/start", async (req, res) => {
+  try {
+    enforceVitalGardenMaxBytes(req, 16384);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-start:${actor.ownerScope}`, 30, 6e4);
+    const consentGranted = req.body?.consentGranted === true;
+    const consentVersion = typeof req.body?.consentVersion === "string" ? req.body.consentVersion.trim().slice(0, 64) : "";
+    if (!consentGranted || !consentVersion) {
+      return res.status(403).json({
+        ok: false,
+        state: "CONSENT_REQUIRED",
+        diagnosticMessage: "Explicit camera consent is required before starting live SmartSpectra capture."
+      });
+    }
+    const telemetryEnabled = req.body?.telemetryEnabled !== false;
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.startSession({
+      telemetryEnabled,
+      consentGranted: true,
+      consentVersion,
+      ownerScope: actor.ownerScope
+    });
+    return res.status(result.status || (result.ok ? 200 : 503)).json(result);
+  } catch (err) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ ok: false, state: "ERROR", diagnosticMessage: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ ok: false, state: "ERROR", diagnosticMessage: err.message });
+    }
+    if (err?.name === "RateLimitError" || err?.statusCode === 429) {
+      return res.status(429).json({ ok: false, state: "ERROR", diagnosticMessage: err.message });
+    }
+    console.error("[API /api/vitalgarden/session/start] Error:", err?.message || err);
+    return res.status(500).json({
+      ok: false,
+      state: "ERROR",
+      diagnosticMessage: "Failed to start VitalGarden SmartSpectra session."
+    });
+  }
+});
+app.post("/api/vitalgarden/session/frame", async (req, res) => {
+  try {
+    enforceVitalGardenMaxBytes(req, 5e6);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-frame:${actor.ownerScope}`, 600, 6e4);
+    const { sessionId, sessionToken: bodyToken, frameBase64, width, height, stride, timestampUs } = req.body || {};
+    const headerToken = typeof req.headers["x-vitalgarden-session-token"] === "string" ? req.headers["x-vitalgarden-session-token"].trim() : void 0;
+    const sessionToken = headerToken || (typeof bodyToken === "string" ? bodyToken.trim() : void 0);
+    if (!sessionId || typeof sessionId !== "string" || sessionId.length > 96) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: "Invalid or missing sessionId."
+      });
+    }
+    if (!sessionToken || sessionToken.length > 128) {
+      return res.status(403).json({
+        accepted: false,
+        errorMessage: "Missing VitalGarden session capability token."
+      });
+    }
+    if (typeof frameBase64 !== "string" || frameBase64.length === 0 || frameBase64.length > 4e6) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: "Invalid or oversized frame payload."
+      });
+    }
+    const w5 = Number(width);
+    const h12 = Number(height);
+    if (!Number.isInteger(w5) || !Number.isInteger(h12) || w5 <= 0 || h12 <= 0 || w5 > 1280 || h12 > 960) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: "Invalid frame dimensions (must be integers <= 1280x960)."
+      });
+    }
+    const s30 = Number(stride || w5 * 3);
+    const ts = Number(timestampUs);
+    if (!Number.isInteger(s30) || s30 < w5 * 3 || !Number.isFinite(ts) || ts <= 0) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: "Invalid frame stride or timestampUs."
+      });
+    }
+    const frameBuffer = Buffer.from(frameBase64, "base64");
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.processFrame({
+      sessionId,
+      sessionToken,
+      ownerScope: actor.ownerScope,
+      frameBuffer,
+      width: w5,
+      height: h12,
+      stride: s30,
+      timestampUs: ts
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ accepted: false, errorMessage: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ accepted: false, errorMessage: err.message });
+    }
+    if (err?.name === "RateLimitError" || err?.statusCode === 429) {
+      return res.status(429).json({ accepted: false, errorMessage: err.message });
+    }
+    console.error("[API /api/vitalgarden/session/frame] Error:", err?.message || err);
+    return res.status(500).json({
+      accepted: false,
+      errorMessage: "VitalGarden frame processing error."
+    });
+  }
+});
+app.post("/api/vitalgarden/session/stop", async (req, res) => {
+  try {
+    enforceVitalGardenMaxBytes(req, 8192);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-stop:${actor.ownerScope}`, 60, 6e4);
+    const sessionId = typeof req.body?.sessionId === "string" ? req.body.sessionId.slice(0, 96) : void 0;
+    const headerToken = typeof req.headers["x-vitalgarden-session-token"] === "string" ? req.headers["x-vitalgarden-session-token"].trim() : void 0;
+    const bodyToken = typeof req.body?.sessionToken === "string" ? req.body.sessionToken.trim() : void 0;
+    const sessionToken = headerToken || bodyToken;
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.stopSession(sessionId, {
+      sessionToken,
+      ownerScope: actor.ownerScope,
+      consentWithdrawn: req.body?.consentWithdrawn === true
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ stopped: false, state: "ERROR", error: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ stopped: false, state: "ERROR", error: err.message });
+    }
+    if (err?.name === "RateLimitError" || err?.statusCode === 429) {
+      return res.status(429).json({ stopped: false, state: "ERROR", error: err.message });
+    }
+    console.error("[API /api/vitalgarden/session/stop] Error:", err?.message || err);
+    return res.status(500).json({ stopped: false, state: "ERROR", error: "Unable to stop VitalGarden session cleanly." });
+  }
+});
+app.post("/api/vitalgarden/consent/revoke", async (req, res) => {
+  try {
+    enforceVitalGardenMaxBytes(req, 8192);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-revoke:${actor.ownerScope}`, 30, 6e4);
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.revokeConsentForOwner(actor.ownerScope);
+    return res.json(result);
+  } catch (err) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ ok: false, error: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ ok: false, error: err.message });
+    }
+    if (err?.name === "RateLimitError" || err?.statusCode === 429) {
+      return res.status(429).json({ ok: false, error: err.message });
+    }
+    console.error("[API /api/vitalgarden/consent/revoke] Error:", err?.message || err);
+    return res.status(500).json({ ok: false, error: "Unable to revoke VitalGarden consent cleanly." });
+  }
+});
+app.post("/api/vitalgarden/reflection", async (req, res) => {
+  try {
+    enforceVitalGardenMaxBytes(req, 16384);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-reflect:${actor.ownerScope}`, 20, 6e4);
+    const body = req.body || {};
+    const requestedMode = body.sessionMode === "demo" ? "demo" : body.sessionMode === "mindfulness" ? "mindfulness" : "live";
+    if (requestedMode === "demo") {
+      return res.status(403).json({ error: "Demo sessions do not generate persisted AI reflections." });
+    }
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.generateOptInReflection({
+      aiReflectionOptIn: body.aiReflectionOptIn === true,
+      sessionMode: requestedMode,
+      durationSeconds: Math.max(0, Math.min(86400, Number(body.durationSeconds || 0))),
+      seedLabel: String(body.seedLabel || "Silver Sage Sapling").slice(0, 80),
+      zoneLabel: String(body.zoneLabel || "Dewdrop Clearing").slice(0, 80),
+      userReflectionNote: typeof body.userReflectionNote === "string" ? body.userReflectionNote.slice(0, 240) : void 0,
+      geminiClient: getGemini()
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.json(result.data);
+  } catch (err) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ error: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ error: err.message });
+    }
+    if (err?.name === "RateLimitError" || err?.statusCode === 429) {
+      return res.status(429).json({ error: err.message });
+    }
+    console.error("[API /api/vitalgarden/reflection] Error:", err?.message || err);
+    return res.status(500).json({ error: "Reflection error." });
+  }
+});
 registerChatQuestRoutes(app);
 app.get("/api/solarfilament/overview", (_req, res) => {
   try {
@@ -199400,7 +201428,7 @@ function resolveVerifiedCareCueDemoPatch() {
       else if (line.startsWith("-")) deletions += 1;
     }
   }
-  const sha2562 = import_crypto17.default.createHash("sha256").update(buffer).digest("hex");
+  const sha2562 = import_crypto18.default.createHash("sha256").update(buffer).digest("hex");
   const verifiedPatch = buffer.length > 0 && text.startsWith("diff --git ") && changedPaths.length > 0 && changedPaths.every((p5) => p5.startsWith("even-g2-carecue/")) && !changedPaths.includes("even-g2-carecue/BUILD_VERIFICATION_HANDOFF.md");
   return {
     buffer,
@@ -199469,7 +201497,7 @@ function resolveZenTownGameplaySourcePackage() {
   if (!isValidZipHeader) {
     return null;
   }
-  const sha2562 = import_crypto17.default.createHash("sha256").update(buffer).digest("hex");
+  const sha2562 = import_crypto18.default.createHash("sha256").update(buffer).digest("hex");
   return {
     buffer,
     metadata: {
@@ -199520,9 +201548,12 @@ app.get("/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip.json", (_req, res) => {
 });
 async function setupApp() {
   let startupDiagnostics;
+  let cmcAlertInfo;
   try {
     startupDiagnostics = await verifyStartupConfigurationAsync(process.env);
     verifiedStartupDiagnostics = startupDiagnostics;
+    const cmcRepo = initializeCmcAlertRepository(process.env);
+    cmcAlertInfo = cmcRepo.getBackendInfo();
   } catch (err) {
     const msg = err instanceof ProductionConfigurationError ? err.message : err instanceof Error ? err.message : "Invalid runtime configuration";
     console.error(`[Dr. T Startup BLOCKED] ${msg}`);
@@ -199530,7 +201561,7 @@ async function setupApp() {
     return;
   }
   console.log(
-    `\u{1F510} Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
+    `\u{1F510} Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} alertStore=${cmcAlertInfo.mode} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
   );
   const persistencePromise = PopulationHealthService.getInstance().initializeDurablePersistence().catch(() => void 0);
   const distPath = import_path10.default.join(process.cwd(), "dist");
