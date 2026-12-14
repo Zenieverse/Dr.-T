@@ -11,9 +11,8 @@ import {
   PresageVitalsData, 
   SubjectiveCheckIn 
 } from '../components/presagesense/types';
+import { withSmartSpectraNativeLock } from './smartSpectraNativeLock';
 
-let smartSpectraInstance: any = null;
-let sdkInitError: string | null = null;
 let sdkLoadedModule: any = null;
 
 // Safe dynamic loader for @smartspectra/node-sdk supporting both CJS bundle and ESM
@@ -27,7 +26,6 @@ function getSmartSpectraModule() {
     return sdkLoadedModule;
   } catch (err: any) {
     console.warn('[PresageServerService] Failed to load @smartspectra/node-sdk:', err?.message || err);
-    sdkInitError = err?.message || 'SDK not available';
     return null;
   }
 }
@@ -51,7 +49,7 @@ export class PresageServerService {
     const mod = getSmartSpectraModule();
     if (!mod) return;
 
-    const apiKey = process.env.PRESAGE_API_KEY || '';
+    const apiKey = (process.env.PRESAGE_API_KEY || '').trim();
     try {
       const { 
         SmartSpectraSDK, 
@@ -61,24 +59,26 @@ export class PresageServerService {
       } = mod;
 
       // Instantiate with requested metrics
-      this.sdk = new SmartSpectraSDK({
+      const sdk = new SmartSpectraSDK({
         apiKey: apiKey || 'unconfigured_key_dr_t_companion',
         requestedMetrics: [...breathingMetrics, ...cardioMetrics, ...faceMetrics]
       });
 
       // Configure custom input for web frame streaming
-      this.sdk.useCustomInput();
+      sdk.useCustomInput();
 
       // Register lifecycle and metric callbacks
-      this.sdk.on('processingStatus', (status: any) => {
-        // Status transitions: 1 (Starting), 2 (Running), 5 (Idle)
+      sdk.on('processingStatus', (_status: any) => {
+        // Status transitions tracked by SDK
       });
 
-      this.sdk.on('validationStatus', (code: number, timestampUs: number, hint: string) => {
+      sdk.on('validationStatus', (code: number, timestampUs: number, hint: string) => {
+        if (this.sdk !== sdk) return;
         this.lastValidationStatus = { code, hint, timestampUs };
       });
 
-      this.sdk.on('metrics', (buf: Buffer, timestampUs: number) => {
+      sdk.on('metrics', (buf: Buffer, _timestampUs: number) => {
+        if (this.sdk !== sdk) return;
         try {
           if (mod.decodeMetrics) {
             const decoded = mod.decodeMetrics(buf);
@@ -91,10 +91,10 @@ export class PresageServerService {
         }
       });
 
+      this.sdk = sdk;
       console.log('[PresageServerService] SmartSpectra Node SDK initialized successfully.');
     } catch (err: any) {
       console.warn('[PresageServerService] SDK init notice:', err?.message || err);
-      sdkInitError = err?.message || 'Initialization failed';
     }
   }
 
@@ -103,7 +103,7 @@ export class PresageServerService {
     const mod = getSmartSpectraModule();
 
     return {
-      status: this.sdk ? 'OPERATIONAL' : 'INITIALIZING',
+      status: this.sdk || mod ? 'OPERATIONAL' : 'INITIALIZING',
       sdkInstalled: Boolean(mod),
       sdkVersion: '3.4.0',
       nativePlatform: `${process.platform}-${process.arch}`,
@@ -127,57 +127,84 @@ export class PresageServerService {
     lastMetrics: any;
     validation: { code: number; hint: string } | null;
   }> {
-    if (!this.sdk) {
-      return { accepted: false, lastMetrics: null, validation: null };
-    }
-
-    try {
+    return withSmartSpectraNativeLock(async () => {
       const mod = getSmartSpectraModule();
-      const pixelFormat = mod?.PixelFormat?.kRGB ?? 0;
-      
-      if (!this.isProcessing) {
-        this.sdk.start();
-        this.isProcessing = true;
+      if (!mod) {
+        return { accepted: false, lastMetrics: null, validation: null };
       }
 
-      const accepted = this.sdk.sendFrame(
-        frameBuffer, 
-        width, 
-        height, 
-        stride, 
-        pixelFormat, 
-        timestampUs
-      );
+      if (this.sdk && (this.sdk.processingStatus === 4 || this.sdk.processingStatus === 5)) {
+        await this.destroySessionUnlocked();
+      }
 
-      return {
-        accepted: Boolean(accepted),
-        lastMetrics: this.lastDecodedMetrics,
-        validation: this.lastValidationStatus
-      };
-    } catch (err: any) {
-      console.warn('[PresageServerService] Frame processing error:', err?.message || err);
-      return {
-        accepted: false,
-        lastMetrics: null,
-        validation: { code: -1, hint: err?.message || 'Frame send failed' }
-      };
+      if (!this.sdk) {
+        this.initializeSdk();
+      }
+      if (!this.sdk) {
+        return { accepted: false, lastMetrics: null, validation: null };
+      }
+
+      try {
+        const pixelFormat = mod?.PixelFormat?.kRGB ?? 0;
+
+        if (!this.isProcessing) {
+          this.sdk.start();
+          this.isProcessing = true;
+        }
+
+        const accepted = this.sdk.sendFrame(
+          frameBuffer, 
+          width, 
+          height, 
+          stride, 
+          pixelFormat, 
+          timestampUs
+        );
+
+        return {
+          accepted: Boolean(accepted),
+          lastMetrics: this.lastDecodedMetrics,
+          validation: this.lastValidationStatus
+        };
+      } catch (err: any) {
+        console.warn('[PresageServerService] Frame processing error:', err?.message || err);
+        if (err?.code === 1 || this.sdk?.processingStatus === 4 || this.sdk?.processingStatus === 5) {
+          await this.destroySessionUnlocked();
+        }
+        return {
+          accepted: false,
+          lastMetrics: null,
+          validation: { code: typeof err?.code === 'number' ? err.code : -1, hint: err?.message || 'Frame send failed' }
+        };
+      }
+    });
+  }
+
+  public async destroySessionUnlocked(): Promise<void> {
+    const activeSdk = this.sdk;
+    this.sdk = null;
+    this.isProcessing = false;
+    if (!activeSdk) return;
+    try {
+      if (typeof activeSdk.stopAsync === 'function') {
+        await activeSdk.stopAsync();
+      } else if (typeof activeSdk.stop === 'function') {
+        activeSdk.stop();
+      }
+    } catch (err) {
+      console.warn('[PresageServerService] Stop notice:', err);
+    }
+    try {
+      if (typeof activeSdk.destroy === 'function') {
+        await activeSdk.destroy();
+      }
+    } catch (err) {
+      console.warn('[PresageServerService] Destroy notice:', err);
     }
   }
 
   public async stopSession(): Promise<void> {
-    if (this.sdk && this.isProcessing) {
-      try {
-        if (typeof this.sdk.stopAsync === 'function') {
-          await this.sdk.stopAsync();
-        } else if (typeof this.sdk.stop === 'function') {
-          this.sdk.stop();
-        }
-      } catch (err) {
-        console.warn('[PresageServerService] Stop notice:', err);
-      } finally {
-        this.isProcessing = false;
-      }
-    }
+    return withSmartSpectraNativeLock(() => this.destroySessionUnlocked());
   }
 
   /**

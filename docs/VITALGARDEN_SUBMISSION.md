@@ -31,10 +31,27 @@ Dr. T participated in Round One with **Presage Sense** (`PresageSenseModule`) an
 
 ---
 
+## *Links, Repository & Deployment*
+
+- **Repository:** `https://github.com/Zenieverse/Dr.-T`
+- **Verified Main Baseline:** `0e268b2520d1eec4828f3056d7e50f3aa93ca65c`
+- **Release Branch:** `feat/presage-vitalgarden-round2` *(Pending push via AI Studio GitHub Sync / local git client)*
+- **Development URL:** `https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=vitalgarden`
+- **Shared Preview URL:** `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=vitalgarden` *(Publish after physical-camera acceptance)*
+
+---
+
 ## *Demo Video & Screenshots*
 
-- **Demo Video (2–3 minutes):** `[PENDING EXTERNAL HARDWARE RECORDING — INSERT UNLISTED/PUBLIC DEMO URL]` *(Follow [`docs/VITALGARDEN_DEMO_SCRIPT.md`](./VITALGARDEN_DEMO_SCRIPT.md))*
-- **Live Screenshots:** `[PENDING CAPTURE — SEE CHECKLIST IN VITALGARDEN_DEMO_SCRIPT.md]`
+- **Demo Video (2–3 minutes):** `[PENDING PHYSICAL WEBCAM RECORDING — INSERT UNLISTED/PUBLIC DEMO URL]` *(Follow [`docs/VITALGARDEN_DEMO_SCRIPT.md`](./VITALGARDEN_DEMO_SCRIPT.md))*
+- **Genuine Live Screenshots (Pending Capture on Authenticated Webcam Browser):**
+  1. `01-home.png` — Sanctuary Home & live SDK readiness
+  2. `02-consent.png` — Explicit Consent Gate (`vg-consent-2026-r2-v2`) & retention selector
+  3. `03-live-camera.png` — Live camera capture (`SIGNAL_ACQUIRING`) & controls
+  4. `04-live-measurements.png` — Genuine decoded `LIVE_RUNNING` SmartSpectra metrics
+  5. `05-mindfulness-studio.png` — Camera-Free Mindfulness Studio (1m / 3m / 5m)
+  6. `06-privacy-and-consent-withdrawal.png` — Privacy Settings & live consent revocation
+- **Genuine Live Sensing Evidence:** `[PENDING PHYSICAL HUMAN-CAMERA ACCEPTANCE ON DEVELOPMENT URL — authVerified: true & LIVE_RUNNING TELEMETRY NOT YET CAPTURED]`
 
 ---
 

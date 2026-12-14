@@ -31,7 +31,7 @@
 Capture and attach these 6 clean screenshots from a real live session before publishing:
 1. `01-home.png` — Sanctuary Home showing live SDK status & Live Camera / Mindfulness entry buttons.
 2. `02-consent.png` — Explicit Consent Gate (`vg-consent-2026-r2-v2`) with disclosures & retention selector.
-3. `03-active-camera.png` — Active live camera session (`SIGNAL_ACQUIRING` / pause & stop controls).
-4. `04-live-metrics.png` — Live Camera Garden with `LIVE_RUNNING` genuine decoded signal cards & timestamps from a real human webcam session.
+3. `03-live-camera.png` — Active live camera session (`SIGNAL_ACQUIRING` / pause & stop controls).
+4. `04-live-measurements.png` — Live Camera Garden with `LIVE_RUNNING` genuine decoded signal cards & timestamps from a real human webcam session.
 5. `05-mindfulness-studio.png` — Camera-Free Mindfulness Studio 4–6 pacer & 1m/3m/5m programs.
 6. `06-privacy-and-consent-withdrawal.png` — Privacy Settings & inline **Withdraw Consent & Revoke Camera** confirmation.

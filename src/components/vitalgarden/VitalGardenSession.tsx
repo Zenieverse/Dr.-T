@@ -42,6 +42,7 @@ interface VitalGardenSessionProps {
   a11y: VitalGardenAccessibilitySettings;
   onChangeA11y: (next: VitalGardenAccessibilitySettings) => void;
   onConsentChange: (next: VitalGardenConsentRecord) => void;
+  onReadinessChange?: (next: VitalGardenSdkReadiness) => void;
   onSessionSaved: () => Promise<void>;
   onEnterMindfulness?: () => void;
   onOpenHelp?: () => void;
@@ -54,12 +55,14 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   a11y,
   onChangeA11y,
   onConsentChange,
+  onReadinessChange,
   onSessionSaved,
   onEnterMindfulness,
   onOpenHelp,
 }) => {
   const mode = 'live' as const;
   const [isActive, setIsActive] = useState<boolean>(false);
+  const [isStarting, setIsStarting] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [cameraActive, setCameraActive] = useState<boolean>(false);
   const [signals, setSignals] = useState<VitalGardenLiveSignals>(() =>
@@ -101,12 +104,16 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const activeElapsedMsRef = useRef<number>(0);
   const resumePerfMsRef = useRef<number>(0);
   const isPausedRef = useRef<boolean>(false);
+  const isStartingRef = useRef<boolean>(false);
   const frameInFlightRef = useRef<boolean>(false);
+  const sessionGenerationRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
   const lastTimestampUsRef = useRef<number>(0);
   const availableTypesSetRef = useRef<Set<string>>(new Set());
   const lastQualityRef = useRef<VitalGardenLiveSignals['signalQualityStatus']>('unavailable');
 
   const cleanupHardwareAndSdk = useCallback(async (consentWithdrawn = false) => {
+    sessionGenerationRef.current += 1;
     if (frameIntervalRef.current !== null) {
       window.clearInterval(frameIntervalRef.current);
       frameIntervalRef.current = null;
@@ -119,7 +126,9 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
     VitalGardenClientService.stopMediaStream(streamRef.current, videoRef.current);
     streamRef.current = null;
     frameInFlightRef.current = false;
-    setCameraActive(false);
+    if (mountedRef.current) {
+      setCameraActive(false);
+    }
 
     const activeId = sdkSessionIdRef.current;
     const activeToken = sdkSessionTokenRef.current;
@@ -132,7 +141,9 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
 
   // Guarantee immediate camera & SDK shutdown on unmount
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       void cleanupHardwareAndSdk();
     };
   }, [cleanupHardwareAndSdk]);
@@ -211,178 +222,262 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   }, [cleanupHardwareAndSdk, onConsentChange]);
 
   const startLiveSession = useCallback(async () => {
-    await cleanupHardwareAndSdk();
-    setCompletedSummary(null);
-    setReflectionResult(null);
-    setReflectionError(null);
-
-    // Step 1: Strictly verify explicit camera consent BEFORE touching getUserMedia
-    if (!consent.cameraConsentGranted) {
-      setIsActive(false);
-      setSignals(createUnavailableLiveSignals('CONSENT_REQUIRED'));
+    if (isStartingRef.current) {
       return;
     }
-
-    // Step 2: Check honest server SDK readiness (never fake live with missing key)
-    const liveStatus = await VitalGardenClientService.getSdkReadiness();
-    if (!liveStatus.sdkReadyForLive) {
-      setIsActive(false);
-      const unavail = createUnavailableLiveSignals(liveStatus.state);
-      unavail.sdkError = {
-        code: liveStatus.state === 'CREDENTIAL_NOT_CONFIGURED' || liveStatus.state === 'AUTHENTICATION_FAILED' ? 2 : 3,
-        label: liveStatus.state,
-        message: liveStatus.diagnosticMessage,
-        retryable: liveStatus.state !== 'RUNTIME_UNSUPPORTED' && liveStatus.state !== 'SDK_NOT_INSTALLED',
-      };
-      setSignals(unavail);
-      return;
+    isStartingRef.current = true;
+    if (mountedRef.current) {
+      setIsStarting(true);
     }
 
-    setSignals(createUnavailableLiveSignals('SIGNAL_INITIALIZING'));
+    try {
+      // Recovery Steps 1-3: Stop active frame loop, release prior camera stream, stop & invalidate previous SDK session, clear stale metrics/state
+      await cleanupHardwareAndSdk();
+      if (!mountedRef.current) return;
 
-    // Step 3: Acquire camera MediaStream
-    const camResult = await VitalGardenClientService.requestCameraStream();
-    if (!camResult.ok) {
+      const runGeneration = ++sessionGenerationRef.current;
+      isPausedRef.current = false;
+      activeElapsedMsRef.current = 0;
+      resumePerfMsRef.current = 0;
+      lastTimestampUsRef.current = 0;
+      availableTypesSetRef.current = new Set();
+      lastQualityRef.current = 'unavailable';
+
+      setIsPaused(false);
       setIsActive(false);
-      const camErr = createUnavailableLiveSignals(camResult.state);
-      camErr.sdkError = {
-        code: 7,
-        label: camResult.state,
-        message: camResult.reason,
-        retryable: true,
-      };
-      setSignals(camErr);
-      return;
-    }
+      setElapsedSeconds(0);
+      setCompletedSummary(null);
+      setReflectionResult(null);
+      setReflectionError(null);
 
-    streamRef.current = camResult.stream;
-    setCameraActive(true);
-    camResult.stream.getVideoTracks().forEach((track) => {
-      track.addEventListener('ended', () => {
-        void cleanupHardwareAndSdk();
-        isPausedRef.current = false;
-        setIsPaused(false);
-        setIsActive(false);
-        const lostCam = createUnavailableLiveSignals('CAMERA_UNAVAILABLE');
-        lostCam.sdkError = {
+      // Recovery Step 4a: Strictly verify explicit camera consent BEFORE touching getUserMedia
+      if (!consent.cameraConsentGranted) {
+        setSignals(createUnavailableLiveSignals('CONSENT_REQUIRED'));
+        return;
+      }
+
+      // Recovery Step 4b: Check honest server SDK readiness (never fake live with missing key)
+      const liveStatus = await VitalGardenClientService.getSdkReadiness();
+      if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) {
+        return;
+      }
+      onReadinessChange?.(liveStatus);
+      if (!liveStatus.sdkReadyForLive) {
+        const unavail = createUnavailableLiveSignals(liveStatus.state);
+        unavail.sdkError = {
+          code: liveStatus.state === 'CREDENTIAL_NOT_CONFIGURED' || liveStatus.state === 'AUTHENTICATION_FAILED' ? 2 : 3,
+          label: liveStatus.state,
+          message: liveStatus.diagnosticMessage,
+          retryable: liveStatus.state !== 'RUNTIME_UNSUPPORTED' && liveStatus.state !== 'SDK_NOT_INSTALLED',
+        };
+        setSignals(unavail);
+        return;
+      }
+
+      setSignals(createUnavailableLiveSignals('SIGNAL_INITIALIZING'));
+
+      // Recovery Step 4c: Acquire fresh camera MediaStream
+      const camResult = await VitalGardenClientService.requestCameraStream();
+      if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) {
+        if (camResult.ok) {
+          VitalGardenClientService.stopMediaStream(camResult.stream, null);
+        }
+        return;
+      }
+      if (!camResult.ok) {
+        const camErr = createUnavailableLiveSignals(camResult.state);
+        camErr.sdkError = {
           code: 7,
-          label: 'CAMERA_UNAVAILABLE',
-          message: 'Camera stream ended or device was disconnected mid-session.',
+          label: camResult.state,
+          message: camResult.reason,
           retryable: true,
         };
-        setSignals(lostCam);
-      });
-    });
-    if (videoRef.current) {
-      videoRef.current.srcObject = camResult.stream;
-      try {
-        await videoRef.current.play();
-      } catch {
-        // autoplay handled cleanly
+        setSignals(camErr);
+        return;
       }
-    }
 
-    // Step 4: Initialize server SmartSpectra session
-    const sdkStart = await VitalGardenClientService.startLiveSdkSession({
-      telemetryEnabled: consent.telemetryEnabled,
-      consentGranted: consent.cameraConsentGranted,
-      consentVersion: consent.consentVersion || VITALGARDEN_CONSENT_VERSION,
-    });
-    if (!sdkStart.ok || !sdkStart.sessionId) {
-      await cleanupHardwareAndSdk();
-      setIsActive(false);
-      const sdkErr = createUnavailableLiveSignals(sdkStart.state);
-      sdkErr.sdkError = {
-        code: sdkStart.state === 'AUTHENTICATION_FAILED' || sdkStart.state === 'CREDENTIAL_NOT_CONFIGURED' ? 2 : 3,
-        label: sdkStart.state,
-        message: sdkStart.diagnosticMessage,
-        retryable: true,
-      };
-      setSignals(sdkErr);
-      return;
-    }
-
-    sdkSessionIdRef.current = sdkStart.sessionId;
-    sdkSessionTokenRef.current = sdkStart.sessionToken || null;
-    startedAtIsoRef.current = new Date().toISOString();
-    activeElapsedMsRef.current = 0;
-    resumePerfMsRef.current = performance.now();
-    isPausedRef.current = false;
-    setIsPaused(false);
-    lastTimestampUsRef.current = Math.round(performance.now() * 1000);
-    availableTypesSetRef.current = new Set();
-    lastQualityRef.current = 'acquiring';
-    setElapsedSeconds(0);
-    setIsActive(true);
-    setSignals(createUnavailableLiveSignals('SIGNAL_ACQUIRING'));
-
-    // Elapsed clock
-    clockIntervalRef.current = window.setInterval(() => {
-      if (isPausedRef.current) return;
-      const elapsed = Math.max(
-        0,
-        (activeElapsedMsRef.current + (performance.now() - resumePerfMsRef.current)) / 1000
-      );
-      setElapsedSeconds(Math.floor(elapsed));
-    }, 1000);
-
-    // RGB sampling & server dispatch loop (3 FPS, zero raw frame storage, serialized in-flight)
-    frameIntervalRef.current = window.setInterval(async () => {
-      if (isPausedRef.current || frameInFlightRef.current) return;
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      const sessionId = sdkSessionIdRef.current;
-      if (!video || !canvas || !sessionId) return;
-
-      frameInFlightRef.current = true;
-      try {
-        const packed = VitalGardenClientService.extractRgbBase64FromVideo(video, canvas, 320, 240);
-        if (!packed) return;
-
-        const nextTs = Math.max(
-          lastTimestampUsRef.current + 33333,
-          Math.round(performance.now() * 1000)
-        );
-        lastTimestampUsRef.current = nextTs;
-
-        const resp = await VitalGardenClientService.sendLiveFrame({
-          sessionId,
-          sessionToken: sdkSessionTokenRef.current,
-          frameBase64: packed.frameBase64,
-          width: packed.width,
-          height: packed.height,
-          stride: packed.stride,
-          timestampUs: nextTs,
-        });
-
-        if (resp?.signals && !isPausedRef.current) {
-          const st = resp.signals.state;
-          const lbl = resp.signals.sdkError?.label || '';
-          if (
-            st === 'AUTHENTICATION_FAILED' ||
-            st === 'CREDENTIAL_NOT_CONFIGURED' ||
-            st === 'SDK_UNAVAILABLE' ||
-            st === 'RUNTIME_UNSUPPORTED' ||
-            st === 'SDK_NOT_INSTALLED' ||
-            st === 'SESSION_STOPPED' ||
-            lbl === 'SESSION_EXPIRED' ||
-            lbl === 'SESSION_FORBIDDEN'
-          ) {
-            await cleanupHardwareAndSdk();
-            setIsActive(false);
+      streamRef.current = camResult.stream;
+      setCameraActive(true);
+      camResult.stream.getVideoTracks().forEach((track) => {
+        track.addEventListener('ended', () => {
+          if (streamRef.current !== camResult.stream) return;
+          void cleanupHardwareAndSdk();
+          isPausedRef.current = false;
+          if (mountedRef.current) {
             setIsPaused(false);
-            setSignals(resp.signals);
+            setIsActive(false);
+            const lostCam = createUnavailableLiveSignals('CAMERA_UNAVAILABLE');
+            lostCam.sdkError = {
+              code: 7,
+              label: 'CAMERA_UNAVAILABLE',
+              message: 'Camera stream ended or device was disconnected mid-session.',
+              retryable: true,
+            };
+            setSignals(lostCam);
+          }
+        });
+      });
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = camResult.stream;
+        try {
+          await videoRef.current.play();
+        } catch {
+          // autoplay handled cleanly
+        }
+      }
+      if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) {
+        VitalGardenClientService.stopMediaStream(camResult.stream, videoRef.current);
+        return;
+      }
+
+      // Recovery Step 5: Create fresh SmartSpectra backend session with fresh sessionId + sessionToken
+      const sdkStart = await VitalGardenClientService.startLiveSdkSession({
+        telemetryEnabled: consent.telemetryEnabled,
+        consentGranted: consent.cameraConsentGranted,
+        consentVersion: consent.consentVersion || VITALGARDEN_CONSENT_VERSION,
+      });
+      if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) {
+        VitalGardenClientService.stopMediaStream(camResult.stream, videoRef.current);
+        if (sdkStart.ok && sdkStart.sessionId) {
+          void VitalGardenClientService.stopLiveSdkSession(sdkStart.sessionId, sdkStart.sessionToken);
+        }
+        return;
+      }
+      if (!sdkStart.ok || !sdkStart.sessionId) {
+        await cleanupHardwareAndSdk();
+        const refreshed = await VitalGardenClientService.getSdkReadiness();
+        if (mountedRef.current) {
+          onReadinessChange?.(refreshed);
+          setIsActive(false);
+          const sdkErr = createUnavailableLiveSignals(sdkStart.state);
+          sdkErr.sdkError = {
+            code:
+              sdkStart.state === 'AUTHENTICATION_FAILED' || sdkStart.state === 'CREDENTIAL_NOT_CONFIGURED'
+                ? 2
+                : sdkStart.state === 'ERROR'
+                  ? 1
+                  : 3,
+            label: sdkStart.state,
+            message: sdkStart.diagnosticMessage,
+            retryable: true,
+          };
+          setSignals(sdkErr);
+        }
+        return;
+      }
+
+      // Recovery Step 6: Only start capture & clock loops AFTER valid session creation
+      sdkSessionIdRef.current = sdkStart.sessionId;
+      sdkSessionTokenRef.current = sdkStart.sessionToken || null;
+      startedAtIsoRef.current = new Date().toISOString();
+      activeElapsedMsRef.current = 0;
+      resumePerfMsRef.current = performance.now();
+      isPausedRef.current = false;
+      setIsPaused(false);
+      lastTimestampUsRef.current = Math.round(performance.now() * 1000);
+      availableTypesSetRef.current = new Set();
+      lastQualityRef.current = 'acquiring';
+      setElapsedSeconds(0);
+      setIsActive(true);
+      setSignals(createUnavailableLiveSignals('SIGNAL_ACQUIRING'));
+
+      const postStartReadiness = await VitalGardenClientService.getSdkReadiness();
+      if (runGeneration === sessionGenerationRef.current && mountedRef.current) {
+        onReadinessChange?.(postStartReadiness);
+      }
+
+      // Elapsed clock
+      clockIntervalRef.current = window.setInterval(() => {
+        if (isPausedRef.current) return;
+        const elapsed = Math.max(
+          0,
+          (activeElapsedMsRef.current + (performance.now() - resumePerfMsRef.current)) / 1000
+        );
+        setElapsedSeconds(Math.floor(elapsed));
+      }, 1000);
+
+      // RGB sampling & server dispatch loop (3 FPS, zero raw frame storage, serialized in-flight)
+      frameIntervalRef.current = window.setInterval(async () => {
+        if (isPausedRef.current || frameInFlightRef.current) return;
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        const sessionId = sdkSessionIdRef.current;
+        if (!video || !canvas || !sessionId) return;
+
+        const dispatchGeneration = runGeneration;
+        frameInFlightRef.current = true;
+        try {
+          const packed = VitalGardenClientService.extractRgbBase64FromVideo(video, canvas, 320, 240);
+          if (!packed) return;
+
+          const nextTs = Math.max(
+            lastTimestampUsRef.current + 33333,
+            Math.round(performance.now() * 1000)
+          );
+          lastTimestampUsRef.current = nextTs;
+
+          const resp = await VitalGardenClientService.sendLiveFrame({
+            sessionId,
+            sessionToken: sdkSessionTokenRef.current,
+            frameBase64: packed.frameBase64,
+            width: packed.width,
+            height: packed.height,
+            stride: packed.stride,
+            timestampUs: nextTs,
+          });
+
+          if (
+            dispatchGeneration !== sessionGenerationRef.current ||
+            sdkSessionIdRef.current !== sessionId ||
+            !mountedRef.current ||
+            isPausedRef.current
+          ) {
             return;
           }
-          resp.signals.signalTypesAvailable.forEach((t) => availableTypesSetRef.current.add(t));
-          lastQualityRef.current = resp.signals.signalQualityStatus;
-          setSignals(resp.signals);
+
+          if (resp?.signals) {
+            const st = resp.signals.state;
+            const lbl = resp.signals.sdkError?.label || '';
+            if (
+              st === 'AUTHENTICATION_FAILED' ||
+              st === 'CREDENTIAL_NOT_CONFIGURED' ||
+              st === 'SDK_UNAVAILABLE' ||
+              st === 'RUNTIME_UNSUPPORTED' ||
+              st === 'SDK_NOT_INSTALLED' ||
+              st === 'SESSION_STOPPED' ||
+              st === 'ERROR' ||
+              lbl === 'SESSION_EXPIRED' ||
+              lbl === 'SESSION_FORBIDDEN' ||
+              lbl === 'kInvalidState'
+            ) {
+              await cleanupHardwareAndSdk();
+              const latestReadiness = await VitalGardenClientService.getSdkReadiness();
+              if (mountedRef.current) {
+                onReadinessChange?.(latestReadiness);
+                setIsActive(false);
+                setIsPaused(false);
+                setSignals(resp.signals);
+              }
+              return;
+            }
+            resp.signals.signalTypesAvailable.forEach((t) => availableTypesSetRef.current.add(t));
+            lastQualityRef.current = resp.signals.signalQualityStatus;
+            setSignals(resp.signals);
+          }
+        } finally {
+          if (dispatchGeneration === sessionGenerationRef.current) {
+            frameInFlightRef.current = false;
+          }
         }
-      } finally {
-        frameInFlightRef.current = false;
+      }, 333);
+    } finally {
+      isStartingRef.current = false;
+      if (mountedRef.current) {
+        setIsStarting(false);
       }
-    }, 333);
-  }, [cleanupHardwareAndSdk, consent.cameraConsentGranted, consent.consentVersion, consent.telemetryEnabled]);
+    }
+  }, [cleanupHardwareAndSdk, consent.cameraConsentGranted, consent.consentVersion, consent.telemetryEnabled, onReadinessChange]);
 
   const handleSaveCompletedSession = async () => {
     if (!completedSummary || completedSummary.saved) return;
@@ -484,16 +579,33 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
                   Presage SmartSpectra rejected the configured credential or credits are exhausted. Verify your active Presage account key in server secrets.
                 </p>
               )}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[10px] font-mono text-amber-100/85">
+                <div className="rounded-lg bg-black/30 border border-amber-400/20 px-2.5 py-1.5">
+                  SDK: {readiness?.sdkInstalled ? `v${readiness.sdkVersion}` : 'Missing'}
+                </div>
+                <div className="rounded-lg bg-black/30 border border-amber-400/20 px-2.5 py-1.5">
+                  Error: {signals.sdkError?.label || signals.state}
+                </div>
+                <div className="rounded-lg bg-black/30 border border-amber-400/20 px-2.5 py-1.5">
+                  Camera: {cameraActive ? 'Active' : 'Released'}
+                </div>
+                <div className="rounded-lg bg-black/30 border border-amber-400/20 px-2.5 py-1.5 truncate">
+                  {signals.sdkError?.code === 1
+                    ? 'Hint: Retry cleanly'
+                    : `Updated: ${new Date(signals.lastUpdatedIso).toLocaleTimeString()}`}
+                </div>
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
+              disabled={isStarting}
               onClick={() => void startLiveSession()}
-              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 text-xs font-bold transition cursor-pointer"
             >
               <CameraOff className="w-4 h-4" />
-              <span>Retry Live Camera Check</span>
+              <span>{isStarting ? 'Retrying Live Check...' : 'Retry Live Camera Check'}</span>
             </button>
             {onEnterMindfulness && (
               <button
@@ -543,6 +655,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       <VitalGardenControls
         mode={mode}
         isActive={isActive}
+        isStarting={isStarting}
         isPaused={isPaused}
         cameraConsentGranted={consent.cameraConsentGranted}
         sdkReadyForLive={Boolean(readiness?.sdkReadyForLive)}

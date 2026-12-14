@@ -191,6 +191,7 @@ export const VitalGardenApp: React.FC = () => {
               setA11y(next);
             }}
             onConsentChange={setConsent}
+            onReadinessChange={setReadiness}
             onSessionSaved={refreshAll}
             onEnterMindfulness={() => setSubView('mindfulness')}
             onOpenHelp={() => setSubView('help')}

@@ -27,6 +27,7 @@ import type {
 interface VitalGardenControlsProps {
   mode: VitalGardenSessionMode;
   isActive: boolean;
+  isStarting?: boolean;
   isPaused?: boolean;
   cameraConsentGranted: boolean;
   sdkReadyForLive: boolean;
@@ -49,6 +50,7 @@ interface VitalGardenControlsProps {
 export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
   mode,
   isActive,
+  isStarting = false,
   isPaused = false,
   cameraConsentGranted,
   sdkReadyForLive,
@@ -75,16 +77,19 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
           {!isActive ? (
             <button
               type="button"
+              disabled={isStarting}
               onClick={onStartLive}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 font-bold text-sm transition cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               <span>
-                {cameraConsentGranted
-                  ? sdkReadyForLive
-                    ? 'Start Live Camera Session'
-                    : 'Check Live SDK Readiness'
-                  : 'Review Consent & Start Live'}
+                {isStarting
+                  ? 'Initializing Live Camera...'
+                  : cameraConsentGranted
+                    ? sdkReadyForLive
+                      ? 'Start Live Camera Session'
+                      : 'Check Live SDK Readiness'
+                    : 'Review Consent & Start Live'}
               </span>
             </button>
           ) : (

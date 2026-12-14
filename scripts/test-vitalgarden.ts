@@ -716,6 +716,9 @@ async function runVitalGardenTests() {
   assert(!controlsSrc.includes('onStartDemo') && !controlsSrc.includes('Start Demo Simulation'), 'Controls UI must not expose demo simulator CTAs');
   assert(!consentSrc.includes('onEnterDemoMode') && !consentSrc.includes('Explore Demo Mode'), 'Consent UI must not expose demo simulator CTAs');
   assert(!sessionUiSrc.includes('startDemoSession') && !sessionUiSrc.includes('buildDemoSimulationSignals'), 'Session UI must not invoke simulator');
+  assert(sessionUiSrc.includes('frameInFlightRef'), 'VitalGardenSession must serialize in-flight frame uploads');
+  assert(sessionUiSrc.includes('sessionGenerationRef') && sessionUiSrc.includes('sdkSessionIdRef.current !== sessionId'), 'VitalGardenSession must ignore stale async responses after stop/pause/withdrawal');
+  assert(sessionUiSrc.includes("st === 'ERROR'") && sessionUiSrc.includes('isStartingRef'), 'VitalGardenSession must halt capture on ERROR/kInvalidState and guard Retry single-flight');
   assert(sessionUiSrc.includes('visibilitychange'), 'VitalGardenSession must pause on tab backgrounding');
   assert(sessionUiSrc.includes('revokeConsentOnServer'), 'VitalGardenSession must enforce server consent withdrawal');
   assert(!sceneSrc.includes("signals.state === 'LIVE_READY'"), 'VitalGardenScene must never treat LIVE_READY as LIVE_RUNNING');
@@ -733,6 +736,172 @@ async function runVitalGardenTests() {
   assert(serverImplSrc.includes('/api/vitalgarden/consent/revoke'), 'Server must expose /api/vitalgarden/consent/revoke');
   assert(helpSrc.includes('Known Limitations'), 'VitalGardenHelp must document known limitations');
   pass('Production UI simulator exclusion, visibility pause, server consent revocation, rate limiting, and Help UX verified');
+
+  // =========================================================================
+  // CATEGORY E — SmartSpectra kInvalidState Repair & Lifecycle Serialization
+  // =========================================================================
+  console.log('\n--- Category E: SmartSpectra Invalid-State Recovery & Concurrency ---');
+
+  const prevKeyCatE = process.env.PRESAGE_API_KEY;
+  process.env.PRESAGE_API_KEY = 'vg_invalid_state_regression_key';
+  VitalGardenServerService.resetForTests();
+  const recoverySvc = VitalGardenServerService.getInstance() as any;
+  const testBuf = Buffer.alloc(320 * 240 * 3, 128);
+
+  // 1. Frame before session readiness must fail deterministically with 404 kInvalidState
+  const beforeStart = await recoverySvc.processFrame({
+    sessionId: 'vg_nonexistent_before_start',
+    sessionToken: 'tok_none',
+    ownerScope: 'uid:owner_e',
+    frameBuffer: testBuf,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 100_000,
+  });
+  assert.strictEqual(beforeStart.accepted, false);
+  assert.strictEqual(beforeStart.status, 404);
+  assert.strictEqual(beforeStart.signals.sdkError?.label, 'kInvalidState');
+
+  // 2. When sendFrame throws kInvalidState ("SmartSpectra is not in a valid state for this operation."),
+  //    server must immediately tear down native SDK handle (stopAsync + destroy) & invalidate active session
+  let invalidStateStopCalled = false;
+  let invalidStateDestroyCalled = false;
+  recoverySvc.sdk = {
+    processingStatus: 3,
+    sendFrame: () => {
+      const err: any = new Error('SmartSpectra is not in a valid state for this operation.');
+      err.code = 1;
+      err.retryable = false;
+      throw err;
+    },
+    stopAsync: async () => {
+      invalidStateStopCalled = true;
+    },
+    destroy: async () => {
+      invalidStateDestroyCalled = true;
+    },
+  };
+  recoverySvc.activeSessionId = 'vg_live_invalid_state_1';
+  recoverySvc.activeSessionToken = 'vg_tok_invalid_1';
+  recoverySvc.activeOwnerScope = 'uid:owner_e';
+  recoverySvc.sessionStartedAtMs = Date.now();
+  recoverySvc.sessionLastActivityAtMs = Date.now();
+  recoverySvc.isStartingOrRunning = true;
+
+  const invalidStateFrame = await recoverySvc.processFrame({
+    sessionId: 'vg_live_invalid_state_1',
+    sessionToken: 'vg_tok_invalid_1',
+    ownerScope: 'uid:owner_e',
+    frameBuffer: testBuf,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 200_000,
+  });
+  assert.strictEqual(invalidStateFrame.accepted, false);
+  assert.strictEqual(invalidStateFrame.status, 409);
+  assert.strictEqual(invalidStateFrame.signals.state, 'ERROR');
+  assert.strictEqual(invalidStateFrame.signals.sdkError?.code, 1);
+  assert.strictEqual(invalidStateStopCalled, true, 'kInvalidState must trigger native stopAsync cleanup');
+  assert.strictEqual(invalidStateDestroyCalled, true, 'kInvalidState must trigger native destroy cleanup');
+  assert.strictEqual(recoverySvc.sdk, null, 'Broken native SDK reference must be cleared');
+
+  // Stale follow-up frame on torn-down session must be rejected cleanly with 404
+  const staleAfterInvalid = await recoverySvc.processFrame({
+    sessionId: 'vg_live_invalid_state_1',
+    sessionToken: 'vg_tok_invalid_1',
+    ownerScope: 'uid:owner_e',
+    frameBuffer: testBuf,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 300_000,
+  });
+  assert.strictEqual(staleAfterInvalid.accepted, false);
+  assert.strictEqual(staleAfterInvalid.status, 404);
+
+  // 3. When native processingStatus transitioned to Stopping (4) or Error (5), processFrame must refuse sendFrame & tear down cleanly
+  let statusStoppingDestroy = false;
+  recoverySvc.sdk = {
+    processingStatus: 4, // kStopping
+    sendFrame: () => {
+      throw new Error('sendFrame must not be called when native processingStatus is kStopping');
+    },
+    stopAsync: async () => undefined,
+    destroy: async () => {
+      statusStoppingDestroy = true;
+    },
+  };
+  recoverySvc.activeSessionId = 'vg_live_stopping_guard';
+  recoverySvc.activeSessionToken = 'vg_tok_stopping_guard';
+  recoverySvc.activeOwnerScope = 'uid:owner_e';
+  recoverySvc.sessionStartedAtMs = Date.now();
+  recoverySvc.sessionLastActivityAtMs = Date.now();
+  recoverySvc.isStartingOrRunning = true;
+  recoverySvc.lastSdkError = null;
+
+  const stoppingRes = await recoverySvc.processFrame({
+    sessionId: 'vg_live_stopping_guard',
+    sessionToken: 'vg_tok_stopping_guard',
+    ownerScope: 'uid:owner_e',
+    frameBuffer: testBuf,
+    width: 320,
+    height: 240,
+    stride: 320 * 3,
+    timestampUs: 400_000,
+  });
+  assert.strictEqual(stoppingRes.accepted, false);
+  assert.strictEqual(stoppingRes.status, 409);
+  assert.strictEqual(stoppingRes.signals.sdkError?.label, 'kInvalidState');
+  assert.strictEqual(statusStoppingDestroy, true);
+
+  // 4. Retry / concurrent startSession calls serialize cleanly via native lock and issue distinct fresh session IDs/tokens
+  const [c1, c2] = await Promise.all([
+    recoverySvc.startSession({
+      telemetryEnabled: false,
+      consentGranted: true,
+      consentVersion: VITALGARDEN_CONSENT_VERSION,
+      ownerScope: 'uid:owner_e',
+    }),
+    recoverySvc.startSession({
+      telemetryEnabled: false,
+      consentGranted: true,
+      consentVersion: VITALGARDEN_CONSENT_VERSION,
+      ownerScope: 'uid:owner_e',
+    }),
+  ]);
+  assert.strictEqual(c1.ok, true, 'First serialized startSession must succeed');
+  assert.strictEqual(c2.ok, true, 'Retry/second serialized startSession must succeed after tearing down first');
+  assert.notStrictEqual(c1.sessionId, c2.sessionId, 'Retry must recreate fresh sessionId');
+  assert.notStrictEqual(c1.sessionToken, c2.sessionToken, 'Retry must recreate fresh sessionToken');
+
+  // Stop active session c2 cleanly
+  const c2Stop = await recoverySvc.stopSession(c2.sessionId, {
+    sessionToken: c2.sessionToken,
+    ownerScope: 'uid:owner_e',
+  });
+  assert.strictEqual(c2Stop.stopped, true);
+  assert.strictEqual(c2Stop.state, 'SESSION_STOPPED');
+
+  // 5. Consent withdrawal clears active session cleanly and subsequent startSession recovers when consent re-granted
+  const postStopStart = await recoverySvc.startSession({
+    telemetryEnabled: false,
+    consentGranted: true,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    ownerScope: 'uid:owner_e',
+  });
+  assert.strictEqual(postStopStart.ok, true);
+  await recoverySvc.revokeConsentForOwner('uid:owner_e');
+  assert.strictEqual(recoverySvc.sdk, null, 'Consent revocation must release active native SDK');
+
+  if (prevKeyCatE !== undefined) {
+    process.env.PRESAGE_API_KEY = prevKeyCatE;
+  } else {
+    delete process.env.PRESAGE_API_KEY;
+  }
+  VitalGardenServerService.resetForTests();
+  pass('SmartSpectra kInvalidState teardown, Stopping/Error guard, serialized Retry, and consent cleanup verified');
 
   console.log(`\n🎉 ALL VITALGARDEN TESTS PASSED (${passedChecks} test groups verified)! 🎉\n`);
 }

@@ -15,6 +15,7 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import type { GoogleGenAI } from '@google/genai';
 import { PresageServerService } from './presageServerService';
+import { withSmartSpectraNativeLock } from './smartSpectraNativeLock';
 import {
   VITALGARDEN_APP_VERSION,
   type ExpressionSignalReading,
@@ -497,7 +498,7 @@ export class VitalGardenServerService {
       .trim();
   }
 
-  private async enforceSessionExpiryIfNeeded(): Promise<boolean> {
+  private async enforceSessionExpiryIfNeededUnlocked(): Promise<boolean> {
     if (!this.sdk || !this.isStartingOrRunning) return false;
     const now = Date.now();
     const ageExceeded =
@@ -505,7 +506,7 @@ export class VitalGardenServerService {
     const idleExceeded =
       this.sessionLastActivityAtMs > 0 && now - this.sessionLastActivityAtMs > SESSION_IDLE_TIMEOUT_MS;
     if (ageExceeded || idleExceeded) {
-      await this.forceCleanupActiveSession();
+      await this.forceCleanupActiveSessionUnlocked();
       return true;
     }
     return false;
@@ -531,12 +532,14 @@ export class VitalGardenServerService {
     stoppedActiveSession: boolean;
     state: VitalGardenSignalState;
   }> {
-    this.revokedOwnerScopes.add(ownerScope);
-    if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === ownerScope)) {
-      await this.forceCleanupActiveSession();
-      return { ok: true, stoppedActiveSession: true, state: 'SESSION_STOPPED' };
-    }
-    return { ok: true, stoppedActiveSession: false, state: 'CONSENT_REQUIRED' };
+    return withSmartSpectraNativeLock(async () => {
+      this.revokedOwnerScopes.add(ownerScope);
+      if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === ownerScope)) {
+        await this.forceCleanupActiveSessionUnlocked();
+        return { ok: true, stoppedActiveSession: true, state: 'SESSION_STOPPED' };
+      }
+      return { ok: true, stoppedActiveSession: false, state: 'CONSENT_REQUIRED' };
+    });
   }
 
   public getReadinessStatus(): VitalGardenSdkReadiness {
@@ -548,7 +551,7 @@ export class VitalGardenServerService {
         (this.sessionLastActivityAtMs > 0 &&
           Date.now() - this.sessionLastActivityAtMs > SESSION_IDLE_TIMEOUT_MS))
     ) {
-      void this.forceCleanupActiveSession();
+      void withSmartSpectraNativeLock(() => this.enforceSessionExpiryIfNeededUnlocked());
     }
 
     const runtime = checkRuntimeCompatibility();
@@ -674,160 +677,169 @@ export class VitalGardenServerService {
       };
     }
 
-    // Native SDK state is process-global: ensure any prior VitalGarden or Round One session is stopped first
-    if ((PresageServerService as any).instance) {
-      try {
-        await (PresageServerService as any).instance.stopSession();
-      } catch {
-        // ignore best-effort Round One drain
-      }
-    }
-    if (this.sdk) {
-      await this.forceCleanupActiveSession();
-    }
-
-    const telemetry = options?.telemetryEnabled !== false;
-    this.telemetryEnabled = telemetry;
-    this.lastDecodedRaw = null;
-    this.lastMetricsReceivedAtMs = 0;
-    this.lastValidation = null;
-    this.lastSdkError = null;
-    this.lastProcessingStatus = null;
-    this.lastSentTimestampUs = 0;
-    this.authVerifiedInActiveSession = false;
-    if (options?.ownerScope) {
-      this.revokedOwnerScopes.delete(options.ownerScope);
-    }
-
-    try {
-      const {
-        SmartSpectraSDK,
-        SmartSpectraLogLevel,
-        MetricType,
-        FrameTransform,
-        decodeMetrics,
-      } = mod;
-
-      const requestedMetrics = [
-        MetricType.PULSE_RATE,
-        MetricType.HRV,
-        MetricType.BREATHING_RATE,
-        MetricType.BREATHING_AMPLITUDE,
-        MetricType.CHEST_BREATHING,
-        MetricType.EXPRESSIONS,
-      ].filter((m) => typeof m === 'number');
-
-      const sdk = new SmartSpectraSDK({
-        apiKey,
-        requestedMetrics,
-        enableAccumulatedOutput: false,
-        enableTelemetry: telemetry,
-        logLevel: SmartSpectraLogLevel?.kWarning ?? 2,
-      });
-
-      sdk.on('processingStatus', (status: number) => {
-        this.lastProcessingStatus = status;
-      });
-
-      sdk.on('validationStatus', (code: number, timestampUs: number, hint: string) => {
-        const meta = VALIDATION_MESSAGES[code] || {
-          label: `Validation ${code}`,
-          hint: hint || 'Adjust lighting and framing.',
-        };
-        this.lastValidation = {
-          code,
-          label: meta.label,
-          hint: hint && hint.trim() ? sanitizeDiagnosticText(hint, apiKey) : meta.hint,
-          timestampUs: Number(timestampUs) || 0,
-        };
-      });
-
-      sdk.on('metrics', (buf: Buffer) => {
+    return withSmartSpectraNativeLock(async () => {
+      // Native SDK state is process-global: ensure any prior Round One or VitalGarden session is stopped and destroyed first
+      if ((PresageServerService as any).instance) {
         try {
-          if (typeof decodeMetrics === 'function') {
-            const decoded = decodeMetrics(buf);
-            if (!Buffer.isBuffer(decoded)) {
-              this.lastDecodedRaw = decoded;
-              this.lastMetricsReceivedAtMs = Date.now();
-              if (!this.lastSdkError) {
-                this.authVerifiedInActiveSession = true;
+          if (typeof (PresageServerService as any).instance.destroySessionUnlocked === 'function') {
+            await (PresageServerService as any).instance.destroySessionUnlocked();
+          } else {
+            await (PresageServerService as any).instance.stopSession();
+          }
+        } catch {
+          // ignore best-effort Round One drain
+        }
+      }
+      if (this.sdk) {
+        await this.forceCleanupActiveSessionUnlocked();
+      }
+
+      const telemetry = options?.telemetryEnabled !== false;
+      this.telemetryEnabled = telemetry;
+      this.lastDecodedRaw = null;
+      this.lastMetricsReceivedAtMs = 0;
+      this.lastValidation = null;
+      this.lastSdkError = null;
+      this.lastProcessingStatus = null;
+      this.lastSentTimestampUs = 0;
+      this.authVerifiedInActiveSession = false;
+      if (options?.ownerScope) {
+        this.revokedOwnerScopes.delete(options.ownerScope);
+      }
+
+      let candidateSdk: any = null;
+      try {
+        const {
+          SmartSpectraSDK,
+          SmartSpectraLogLevel,
+          MetricType,
+          FrameTransform,
+          decodeMetrics,
+        } = mod;
+
+        const requestedMetrics = [
+          MetricType.PULSE_RATE,
+          MetricType.HRV,
+          MetricType.BREATHING_RATE,
+          MetricType.BREATHING_AMPLITUDE,
+          MetricType.CHEST_BREATHING,
+          MetricType.EXPRESSIONS,
+        ].filter((m) => typeof m === 'number');
+
+        const sdk = new SmartSpectraSDK({
+          apiKey,
+          requestedMetrics,
+          enableAccumulatedOutput: false,
+          enableTelemetry: telemetry,
+          logLevel: SmartSpectraLogLevel?.kWarning ?? 2,
+        });
+        candidateSdk = sdk;
+        this.sdk = sdk;
+
+        sdk.on('processingStatus', (status: number) => {
+          if (this.sdk !== sdk) return;
+          this.lastProcessingStatus = status;
+        });
+
+        sdk.on('validationStatus', (code: number, timestampUs: number, hint: string) => {
+          if (this.sdk !== sdk) return;
+          const meta = VALIDATION_MESSAGES[code] || {
+            label: `Validation ${code}`,
+            hint: hint || 'Adjust lighting and framing.',
+          };
+          this.lastValidation = {
+            code,
+            label: meta.label,
+            hint: hint && hint.trim() ? sanitizeDiagnosticText(hint, apiKey) : meta.hint,
+            timestampUs: Number(timestampUs) || 0,
+          };
+        });
+
+        sdk.on('metrics', (buf: Buffer) => {
+          if (this.sdk !== sdk) return;
+          try {
+            if (typeof decodeMetrics === 'function') {
+              const decoded = decodeMetrics(buf);
+              if (!Buffer.isBuffer(decoded)) {
+                this.lastDecodedRaw = decoded;
+                this.lastMetricsReceivedAtMs = Date.now();
+                if (!this.lastSdkError) {
+                  this.authVerifiedInActiveSession = true;
+                }
               }
             }
+          } catch (err: any) {
+            console.warn('[VitalGardenServerService] Metrics decode warning:', sanitizeDiagnosticText(err?.message));
           }
-        } catch (err: any) {
-          console.warn('[VitalGardenServerService] Metrics decode warning:', sanitizeDiagnosticText(err?.message));
-        }
-      });
+        });
 
-      sdk.on('error', (code: number, message: string, retryable: boolean) => {
-        const cleanMsg = sanitizeDiagnosticText(message || 'SmartSpectra SDK reported an error.', apiKey);
-        if (code === 2 || code === 4) {
-          this.authVerifiedInActiveSession = false;
-        }
-        this.lastSdkError = {
-          code,
-          label: ERROR_CODE_LABELS[code] || `Error(${code})`,
-          message: cleanMsg,
-          retryable: Boolean(retryable),
+        sdk.on('error', (code: number, message: string, retryable: boolean) => {
+          if (this.sdk !== sdk) return;
+          const cleanMsg = sanitizeDiagnosticText(message || 'SmartSpectra SDK reported an error.', apiKey);
+          if (code === 2 || code === 4) {
+            this.authVerifiedInActiveSession = false;
+          }
+          this.lastSdkError = {
+            code,
+            label: ERROR_CODE_LABELS[code] || `Error(${code})`,
+            message: cleanMsg,
+            retryable: Boolean(retryable),
+          };
+        });
+
+        sdk.useCustomInput(FrameTransform?.kNone ?? 0);
+        sdk.start();
+
+        const sessionId = `vg_live_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        const sessionToken = crypto.randomBytes(24).toString('hex');
+        const nowMs = Date.now();
+        this.sdk = sdk;
+        this.activeSessionId = sessionId;
+        this.activeSessionToken = sessionToken;
+        this.activeOwnerScope = options?.ownerScope || 'local';
+        this.sessionStartedAtMs = nowMs;
+        this.sessionLastActivityAtMs = nowMs;
+        this.isStartingOrRunning = true;
+
+        return {
+          ok: true,
+          status: 200,
+          sessionId,
+          sessionToken,
+          expiresAtIso: new Date(nowMs + SESSION_MAX_LIFETIME_MS).toISOString(),
+          state: 'SIGNAL_ACQUIRING',
+          diagnosticMessage: 'SmartSpectra session started. Acquiring live optical signal.',
         };
-      });
+      } catch (err: any) {
+        const code = typeof err?.code === 'number' ? err.code : 3;
+        const sdkError = {
+          code,
+          label: ERROR_CODE_LABELS[code] || 'kConfigurationFailed',
+          message: sanitizeDiagnosticText(err?.message || 'SmartSpectra SDK initialization failed.', apiKey),
+          retryable: code === 1 ? true : Boolean(err?.retryable),
+        };
 
-      sdk.useCustomInput(FrameTransform?.kNone ?? 0);
-      sdk.start();
+        if (candidateSdk && !this.sdk) {
+          this.sdk = candidateSdk;
+        }
+        await this.forceCleanupActiveSessionUnlocked(sdkError);
 
-      const sessionId = `vg_live_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-      const sessionToken = crypto.randomBytes(24).toString('hex');
-      const nowMs = Date.now();
-      this.sdk = sdk;
-      this.activeSessionId = sessionId;
-      this.activeSessionToken = sessionToken;
-      this.activeOwnerScope = options?.ownerScope || 'local';
-      this.sessionStartedAtMs = nowMs;
-      this.sessionLastActivityAtMs = nowMs;
-      this.isStartingOrRunning = true;
+        const mappedState: VitalGardenSignalState =
+          code === 2 || code === 4
+            ? 'AUTHENTICATION_FAILED'
+            : code === 3
+              ? 'SDK_UNAVAILABLE'
+              : 'ERROR';
 
-      return {
-        ok: true,
-        status: 200,
-        sessionId,
-        sessionToken,
-        expiresAtIso: new Date(nowMs + SESSION_MAX_LIFETIME_MS).toISOString(),
-        state: 'SIGNAL_ACQUIRING',
-        diagnosticMessage: 'SmartSpectra session started. Acquiring live optical signal.',
-      };
-    } catch (err: any) {
-      const code = typeof err?.code === 'number' ? err.code : 3;
-      const sdkError = {
-        code,
-        label: ERROR_CODE_LABELS[code] || 'kConfigurationFailed',
-        message: sanitizeDiagnosticText(err?.message || 'SmartSpectra SDK initialization failed.', apiKey),
-        retryable: Boolean(err?.retryable),
-      };
-      this.lastSdkError = sdkError;
-      this.sdk = null;
-      this.activeSessionId = null;
-      this.activeSessionToken = null;
-      this.activeOwnerScope = null;
-      this.sessionStartedAtMs = 0;
-      this.sessionLastActivityAtMs = 0;
-      this.isStartingOrRunning = false;
-      this.authVerifiedInActiveSession = false;
-
-      const mappedState: VitalGardenSignalState =
-        code === 2 || code === 4
-          ? 'AUTHENTICATION_FAILED'
-          : code === 3
-            ? 'SDK_UNAVAILABLE'
-            : 'ERROR';
-
-      return {
-        ok: false,
-        status: code === 2 || code === 4 ? 401 : 503,
-        state: mappedState,
-        diagnosticMessage: sdkError.message,
-        sdkError,
-      };
-    }
+        return {
+          ok: false,
+          status: code === 2 || code === 4 ? 401 : code === 1 ? 409 : 503,
+          state: mappedState,
+          diagnosticMessage: sdkError.message,
+          sdkError,
+        };
+      }
+    });
   }
 
   public async processFrame(params: {
@@ -862,218 +874,289 @@ export class VitalGardenServerService {
       };
     }
 
-    if (await this.enforceSessionExpiryIfNeeded()) {
-      const expiredSignals = createInitialSignals('SESSION_STOPPED', 'live');
-      expiredSignals.sdkError = {
-        code: 1,
-        label: 'SESSION_EXPIRED',
-        message: 'VitalGarden live session expired. Start a new consented session.',
-        retryable: false,
-      };
-      return {
-        accepted: false,
-        status: 410,
-        signals: expiredSignals,
-        errorMessage: expiredSignals.sdkError.message,
-      };
-    }
-
-    if (!this.sdk || !this.isStartingOrRunning || this.activeSessionId !== params.sessionId) {
-      const errSignals = createInitialSignals('ERROR', 'live');
-      errSignals.sdkError = {
-        code: 1,
-        label: 'kInvalidState',
-        message: 'No active VitalGarden SmartSpectra session matches this frame request.',
-        retryable: false,
-      };
-      return {
-        accepted: false,
-        status: 404,
-        signals: errSignals,
-        errorMessage: errSignals.sdkError.message,
-      };
-    }
-
-    if (params.ownerScope && this.revokedOwnerScopes.has(params.ownerScope)) {
-      if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === params.ownerScope)) {
-        await this.forceCleanupActiveSession();
-      }
-      const consentSignals = createInitialSignals('CONSENT_REQUIRED', 'live');
-      consentSignals.sdkError = {
-        code: 2,
-        label: 'CONSENT_REQUIRED',
-        message: 'Camera consent was withdrawn. Live SmartSpectra processing has stopped.',
-        retryable: false,
-      };
-      return {
-        accepted: false,
-        status: 403,
-        signals: consentSignals,
-        errorMessage: consentSignals.sdkError.message,
-      };
-    }
-
-    if (
-      (this.activeOwnerScope && params.ownerScope && params.ownerScope !== this.activeOwnerScope) ||
-      !timingSafeTokenMatch(this.activeSessionToken, params.sessionToken)
-    ) {
-      const forbiddenSignals = createInitialSignals('ERROR', 'live');
-      forbiddenSignals.sdkError = {
-        code: 2,
-        label: 'SESSION_FORBIDDEN',
-        message: 'Session authorization token or owner scope does not match the active session.',
-        retryable: false,
-      };
-      return {
-        accepted: false,
-        status: 403,
-        signals: forbiddenSignals,
-        errorMessage: forbiddenSignals.sdkError.message,
-      };
-    }
-
-    this.sessionLastActivityAtMs = Date.now();
-
-    // Surface async authentication failure cleanly if Presage server rejected credentials
-    if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
-      const authSignals = decodeMetricsToVitalGardenSignals(null, {
-        processingStatus: this.lastProcessingStatus,
-        validation: this.lastValidation,
-        sdkError: this.lastSdkError,
-        isAcquiring: false,
-      });
-      return {
-        accepted: false,
-        status: 401,
-        signals: authSignals,
-        errorMessage: this.lastSdkError.message,
-      };
-    }
-
-    if (!Number.isFinite(params.timestampUs) || params.timestampUs <= 0) {
-      const badTsSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
-        processingStatus: this.lastProcessingStatus,
-        validation: this.lastValidation,
-        sdkError: {
-          code: 10,
-          label: 'kNonMonotonicTimestamp',
-          message: 'Frame timestampUs must be a positive finite microsecond value.',
-          retryable: true,
-        },
-        isAcquiring: true,
-      });
-      return {
-        accepted: false,
-        signals: badTsSignals,
-        errorMessage: 'Invalid frame timestampUs.',
-      };
-    }
-
-    if (this.lastSentTimestampUs > 0 && params.timestampUs <= this.lastSentTimestampUs) {
-      const nonMonoSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
-        processingStatus: this.lastProcessingStatus,
-        validation: this.lastValidation,
-        sdkError: {
-          code: 10,
-          label: 'kNonMonotonicTimestamp',
-          message: `Frame timestamp (${params.timestampUs}us) must strictly exceed previous timestamp (${this.lastSentTimestampUs}us).`,
-          retryable: true,
-        },
-        isAcquiring: true,
-      });
-      return {
-        accepted: false,
-        signals: nonMonoSignals,
-        errorMessage: nonMonoSignals.sdkError?.message,
-      };
-    }
-
-    const expectedMinBytes = params.stride * params.height;
-    if (
-      params.width <= 0 ||
-      params.height <= 0 ||
-      params.width > 1280 ||
-      params.height > 960 ||
-      params.stride < params.width * 3 ||
-      params.frameBuffer.length < expectedMinBytes
-    ) {
-      const invalidFrameSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
-        processingStatus: this.lastProcessingStatus,
-        validation: this.lastValidation,
-        sdkError: {
-          code: 9,
-          label: 'kFrameConversionFailed',
-          message: 'RGB buffer dimensions or stride are invalid or exceed 1280x960.',
-          retryable: true,
-        },
-        isAcquiring: true,
-      });
-      return {
-        accepted: false,
-        signals: invalidFrameSignals,
-        errorMessage: invalidFrameSignals.sdkError?.message,
-      };
-    }
-
-    const mod = loadSmartSpectraModule();
-    const pixelFormat = mod?.PixelFormat?.kRGB ?? 0;
-
-    try {
-      const accepted = this.sdk.sendFrame(
-        params.frameBuffer,
-        params.width,
-        params.height,
-        params.stride,
-        pixelFormat,
-        params.timestampUs
-      );
-      this.lastSentTimestampUs = params.timestampUs;
-
-      const fresh = this.getFreshDecodedMetrics();
-      const signals = decodeMetricsToVitalGardenSignals(fresh.metrics, {
-        processingStatus: this.lastProcessingStatus,
-        validation: this.lastValidation,
-        sdkError: this.lastSdkError,
-        isAcquiring: this.isStartingOrRunning && !fresh.isStale,
-      });
-
-      if (fresh.isStale && signals.state === 'SIGNAL_UNAVAILABLE') {
-        signals.validation = signals.validation || {
-          code: 11,
-          label: 'Signal Stale',
-          hint: 'No fresh SmartSpectra packet received within 6 seconds; acquiring updated live signal.',
-          timestampUs: params.timestampUs,
+    return withSmartSpectraNativeLock(async () => {
+      if (await this.enforceSessionExpiryIfNeededUnlocked()) {
+        const expiredSignals = createInitialSignals('SESSION_STOPPED', 'live');
+        expiredSignals.sdkError = {
+          code: 1,
+          label: 'SESSION_EXPIRED',
+          message: 'VitalGarden live session expired. Start a new consented session.',
+          retryable: false,
+        };
+        return {
+          accepted: false,
+          status: 410,
+          signals: expiredSignals,
+          errorMessage: expiredSignals.sdkError.message,
         };
       }
 
-      return {
-        accepted: Boolean(accepted),
-        signals,
-      };
-    } catch (err: any) {
-      const code = typeof err?.code === 'number' ? err.code : 8;
-      const sdkError = {
-        code,
-        label: ERROR_CODE_LABELS[code] || 'kProcessingFailed',
-        message: sanitizeDiagnosticText(err?.message || 'Failed to submit frame to SmartSpectra pipeline.', apiKey),
-        retryable: Boolean(err?.retryable),
-      };
-      this.lastSdkError = sdkError;
-      const signals = decodeMetricsToVitalGardenSignals(null, {
-        processingStatus: this.lastProcessingStatus,
-        validation: this.lastValidation,
-        sdkError,
-        isAcquiring: false,
-      });
-      return {
-        accepted: false,
-        signals,
-        errorMessage: sdkError.message,
-      };
-    }
+      if (!this.sdk || !this.isStartingOrRunning || this.activeSessionId !== params.sessionId) {
+        const errSignals = createInitialSignals('ERROR', 'live');
+        errSignals.sdkError = {
+          code: 1,
+          label: 'kInvalidState',
+          message: 'No active VitalGarden SmartSpectra session matches this frame request.',
+          retryable: true,
+        };
+        return {
+          accepted: false,
+          status: 404,
+          signals: errSignals,
+          errorMessage: errSignals.sdkError.message,
+        };
+      }
+
+      if (params.ownerScope && this.revokedOwnerScopes.has(params.ownerScope)) {
+        if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === params.ownerScope)) {
+          await this.forceCleanupActiveSessionUnlocked();
+        }
+        const consentSignals = createInitialSignals('CONSENT_REQUIRED', 'live');
+        consentSignals.sdkError = {
+          code: 2,
+          label: 'CONSENT_REQUIRED',
+          message: 'Camera consent was withdrawn. Live SmartSpectra processing has stopped.',
+          retryable: false,
+        };
+        return {
+          accepted: false,
+          status: 403,
+          signals: consentSignals,
+          errorMessage: consentSignals.sdkError.message,
+        };
+      }
+
+      if (
+        (this.activeOwnerScope && params.ownerScope && params.ownerScope !== this.activeOwnerScope) ||
+        !timingSafeTokenMatch(this.activeSessionToken, params.sessionToken)
+      ) {
+        const forbiddenSignals = createInitialSignals('ERROR', 'live');
+        forbiddenSignals.sdkError = {
+          code: 2,
+          label: 'SESSION_FORBIDDEN',
+          message: 'Session authorization token or owner scope does not match the active session.',
+          retryable: false,
+        };
+        return {
+          accepted: false,
+          status: 403,
+          signals: forbiddenSignals,
+          errorMessage: forbiddenSignals.sdkError.message,
+        };
+      }
+
+      this.sessionLastActivityAtMs = Date.now();
+
+      // Surface async authentication failure cleanly if Presage server rejected credentials
+      if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
+        const authErr = this.lastSdkError;
+        const authSignals = decodeMetricsToVitalGardenSignals(null, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: authErr,
+          isAcquiring: false,
+        });
+        await this.forceCleanupActiveSessionUnlocked(authErr);
+        return {
+          accepted: false,
+          status: 401,
+          signals: authSignals,
+          errorMessage: authErr.message,
+        };
+      }
+
+      // Surface async fatal SDK errors cleanly and tear down the poisoned native handle
+      if (
+        this.lastSdkError &&
+        this.lastSdkError.code !== 9 &&
+        this.lastSdkError.code !== 10 &&
+        this.lastSdkError.code !== 11
+      ) {
+        const fatalErr = this.lastSdkError;
+        const fatalSignals = decodeMetricsToVitalGardenSignals(null, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: fatalErr,
+          isAcquiring: false,
+        });
+        await this.forceCleanupActiveSessionUnlocked(fatalErr);
+        return {
+          accepted: false,
+          status: fatalErr.code === 1 ? 409 : 503,
+          signals: fatalSignals,
+          errorMessage: fatalErr.message,
+        };
+      }
+
+      // Guard against pushing frames into a native SDK session that already entered Uninitialized/Idle/Stopping/Error
+      const liveNativeStatus =
+        typeof this.sdk.processingStatus === 'number'
+          ? this.sdk.processingStatus
+          : this.lastProcessingStatus;
+      if (
+        typeof liveNativeStatus === 'number' &&
+        (liveNativeStatus === 0 || liveNativeStatus === 1 || liveNativeStatus === 4 || liveNativeStatus === 5)
+      ) {
+        const statusLabel = PROCESSING_STATUS_LABELS[liveNativeStatus] || `Code ${liveNativeStatus}`;
+        const stateErr = {
+          code: 1,
+          label: 'kInvalidState',
+          message: `SmartSpectra session entered ${statusLabel} state and requires a fresh session start.`,
+          retryable: true,
+        };
+        const errSignals = decodeMetricsToVitalGardenSignals(null, {
+          processingStatus: liveNativeStatus,
+          validation: this.lastValidation,
+          sdkError: stateErr,
+          isAcquiring: false,
+        });
+        await this.forceCleanupActiveSessionUnlocked(stateErr);
+        return {
+          accepted: false,
+          status: 409,
+          signals: errSignals,
+          errorMessage: stateErr.message,
+        };
+      }
+
+      if (!Number.isFinite(params.timestampUs) || params.timestampUs <= 0) {
+        const badTsSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: {
+            code: 10,
+            label: 'kNonMonotonicTimestamp',
+            message: 'Frame timestampUs must be a positive finite microsecond value.',
+            retryable: true,
+          },
+          isAcquiring: true,
+        });
+        return {
+          accepted: false,
+          signals: badTsSignals,
+          errorMessage: 'Invalid frame timestampUs.',
+        };
+      }
+
+      if (this.lastSentTimestampUs > 0 && params.timestampUs <= this.lastSentTimestampUs) {
+        const nonMonoSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: {
+            code: 10,
+            label: 'kNonMonotonicTimestamp',
+            message: `Frame timestamp (${params.timestampUs}us) must strictly exceed previous timestamp (${this.lastSentTimestampUs}us).`,
+            retryable: true,
+          },
+          isAcquiring: true,
+        });
+        return {
+          accepted: false,
+          signals: nonMonoSignals,
+          errorMessage: nonMonoSignals.sdkError?.message,
+        };
+      }
+
+      const expectedMinBytes = params.stride * params.height;
+      if (
+        params.width <= 0 ||
+        params.height <= 0 ||
+        params.width > 1280 ||
+        params.height > 960 ||
+        params.stride < params.width * 3 ||
+        params.frameBuffer.length < expectedMinBytes
+      ) {
+        const invalidFrameSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: {
+            code: 9,
+            label: 'kFrameConversionFailed',
+            message: 'RGB buffer dimensions or stride are invalid or exceed 1280x960.',
+            retryable: true,
+          },
+          isAcquiring: true,
+        });
+        return {
+          accepted: false,
+          signals: invalidFrameSignals,
+          errorMessage: invalidFrameSignals.sdkError?.message,
+        };
+      }
+
+      const mod = loadSmartSpectraModule();
+      const pixelFormat = mod?.PixelFormat?.kRGB ?? 0;
+
+      try {
+        const accepted = this.sdk.sendFrame(
+          params.frameBuffer,
+          params.width,
+          params.height,
+          params.stride,
+          pixelFormat,
+          params.timestampUs
+        );
+        this.lastSentTimestampUs = params.timestampUs;
+
+        const fresh = this.getFreshDecodedMetrics();
+        const signals = decodeMetricsToVitalGardenSignals(fresh.metrics, {
+          processingStatus: this.lastProcessingStatus,
+          validation: this.lastValidation,
+          sdkError: this.lastSdkError,
+          isAcquiring: this.isStartingOrRunning && !fresh.isStale,
+        });
+
+        if (fresh.isStale && signals.state === 'SIGNAL_UNAVAILABLE') {
+          signals.validation = signals.validation || {
+            code: 11,
+            label: 'Signal Stale',
+            hint: 'No fresh SmartSpectra packet received within 6 seconds; acquiring updated live signal.',
+            timestampUs: params.timestampUs,
+          };
+        }
+
+        return {
+          accepted: Boolean(accepted),
+          signals,
+        };
+      } catch (err: any) {
+        const code = typeof err?.code === 'number' ? err.code : 8;
+        const isFrameLevelOnly = code === 9 || code === 10 || code === 11;
+        const sdkError = {
+          code,
+          label: ERROR_CODE_LABELS[code] || 'kProcessingFailed',
+          message: sanitizeDiagnosticText(err?.message || 'Failed to submit frame to SmartSpectra pipeline.', apiKey),
+          retryable: code === 1 ? true : Boolean(err?.retryable),
+        };
+        const signals = decodeMetricsToVitalGardenSignals(
+          isFrameLevelOnly ? this.lastDecodedRaw : null,
+          {
+            processingStatus: this.lastProcessingStatus,
+            validation: this.lastValidation,
+            sdkError,
+            isAcquiring: isFrameLevelOnly,
+          }
+        );
+
+        if (!isFrameLevelOnly) {
+          await this.forceCleanupActiveSessionUnlocked(sdkError);
+        } else {
+          this.lastSdkError = sdkError;
+        }
+
+        return {
+          accepted: false,
+          status: isFrameLevelOnly ? 400 : code === 2 || code === 4 ? 401 : code === 1 ? 409 : 503,
+          signals,
+          errorMessage: sdkError.message,
+        };
+      }
+    });
   }
 
-  private async forceCleanupActiveSession(): Promise<void> {
+  private async forceCleanupActiveSessionUnlocked(
+    preservedSdkError: VitalGardenLiveSignals['sdkError'] = null
+  ): Promise<void> {
     const activeSdk = this.sdk;
     this.sdk = null;
     this.activeSessionId = null;
@@ -1086,7 +1169,7 @@ export class VitalGardenServerService {
     this.lastSentTimestampUs = 0;
     this.lastDecodedRaw = null;
     this.lastValidation = null;
-    this.lastSdkError = null;
+    this.lastSdkError = preservedSdkError;
     this.lastProcessingStatus = null;
     this.authVerifiedInActiveSession = false;
 
@@ -1115,36 +1198,39 @@ export class VitalGardenServerService {
     sessionId?: string,
     auth?: { sessionToken?: string; ownerScope?: string; consentWithdrawn?: boolean }
   ): Promise<{ stopped: boolean; status?: number; state: VitalGardenSignalState; error?: string }> {
-    if (auth?.consentWithdrawn === true && auth?.ownerScope) {
-      this.revokedOwnerScopes.add(auth.ownerScope);
-    }
+    return withSmartSpectraNativeLock(async () => {
+      if (auth?.consentWithdrawn === true && auth?.ownerScope) {
+        this.revokedOwnerScopes.add(auth.ownerScope);
+      }
 
-    if (!this.sdk && !this.activeSessionId) {
-      return { stopped: true, status: 200, state: 'SESSION_STOPPED' };
-    }
+      if (!this.sdk && !this.activeSessionId) {
+        this.lastSdkError = null;
+        return { stopped: true, status: 200, state: 'SESSION_STOPPED' };
+      }
 
-    if (sessionId && this.activeSessionId && sessionId !== this.activeSessionId) {
-      return { stopped: false, status: 404, state: 'SESSION_STOPPED', error: 'Session ID not active.' };
-    }
+      if (sessionId && this.activeSessionId && sessionId !== this.activeSessionId) {
+        return { stopped: false, status: 404, state: 'SESSION_STOPPED', error: 'Session ID not active.' };
+      }
 
-    if (
-      (this.activeOwnerScope && auth?.ownerScope && auth.ownerScope !== this.activeOwnerScope) ||
-      !timingSafeTokenMatch(this.activeSessionToken, auth?.sessionToken)
-    ) {
+      if (
+        (this.activeOwnerScope && auth?.ownerScope && auth.ownerScope !== this.activeOwnerScope) ||
+        !timingSafeTokenMatch(this.activeSessionToken, auth?.sessionToken)
+      ) {
+        return {
+          stopped: false,
+          status: 403,
+          state: 'ERROR',
+          error: 'Session stop rejected: invalid session token or owner scope.',
+        };
+      }
+
+      await this.forceCleanupActiveSessionUnlocked();
       return {
-        stopped: false,
-        status: 403,
-        state: 'ERROR',
-        error: 'Session stop rejected: invalid session token or owner scope.',
+        stopped: true,
+        status: 200,
+        state: 'SESSION_STOPPED',
       };
-    }
-
-    await this.forceCleanupActiveSession();
-    return {
-      stopped: true,
-      status: 200,
-      state: 'SESSION_STOPPED',
-    };
+    });
   }
 
   /**
