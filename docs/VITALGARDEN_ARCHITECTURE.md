@@ -81,7 +81,7 @@ Verified against `@smartspectra/node-sdk/js/messages/generated.d.ts`:
 
 Implemented in `evaluateGardenProgression` (`src/services/vitalGardenSessionService.ts`) and `VitalGardenPrivacyService` (`loadUserGoals` / `saveUserGoals`):
 
-- **5 Tree Stages (cumulative seconds tended across `live`, `mindfulness`, or `demo`):** `First Sprout` (0s), `Young Sapling` (60s), `Grove Crown` (180s), `Blossom Canopy` (360s), `Ancient Sanctuary` (600s).
+- **5 Tree Stages (cumulative seconds tended across `live` and `mindfulness` sessions; demo fixtures strictly excluded):** `First Sprout` (0s), `Young Sapling` (60s), `Grove Crown` (180s), `Blossom Canopy` (360s), `Ancient Sanctuary` (600s).
 - **5 Botanical Seeds & 4 Garden Zones:** Unlock strictly by completed session count.
 - **Daily Streak & Personal Goals:** Computes UTC `dailyStreakDays` and `todaySeconds`, paired with self-selected `dailyMinutesGoal` and `weeklySessionsGoal`.
 - **7 Participation Achievements:** Includes dedicated `Quiet Sanctuary Keeper` (first Mindfulness Studio session) and `Live Signal Witness` (strictly requires at least 1 `live` camera session).

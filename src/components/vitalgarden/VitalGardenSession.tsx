@@ -101,6 +101,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const activeElapsedMsRef = useRef<number>(0);
   const resumePerfMsRef = useRef<number>(0);
   const isPausedRef = useRef<boolean>(false);
+  const frameInFlightRef = useRef<boolean>(false);
   const lastTimestampUsRef = useRef<number>(0);
   const availableTypesSetRef = useRef<Set<string>>(new Set());
   const lastQualityRef = useRef<VitalGardenLiveSignals['signalQualityStatus']>('unavailable');
@@ -117,6 +118,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
 
     VitalGardenClientService.stopMediaStream(streamRef.current, videoRef.current);
     streamRef.current = null;
+    frameInFlightRef.current = false;
     setCameraActive(false);
 
     const activeId = sdkSessionIdRef.current;
@@ -324,55 +326,60 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       setElapsedSeconds(Math.floor(elapsed));
     }, 1000);
 
-    // RGB sampling & server dispatch loop (3 FPS, zero raw frame storage)
+    // RGB sampling & server dispatch loop (3 FPS, zero raw frame storage, serialized in-flight)
     frameIntervalRef.current = window.setInterval(async () => {
-      if (isPausedRef.current) return;
+      if (isPausedRef.current || frameInFlightRef.current) return;
       const video = videoRef.current;
       const canvas = canvasRef.current;
       const sessionId = sdkSessionIdRef.current;
       if (!video || !canvas || !sessionId) return;
 
-      const packed = VitalGardenClientService.extractRgbBase64FromVideo(video, canvas, 320, 240);
-      if (!packed) return;
+      frameInFlightRef.current = true;
+      try {
+        const packed = VitalGardenClientService.extractRgbBase64FromVideo(video, canvas, 320, 240);
+        if (!packed) return;
 
-      const nextTs = Math.max(
-        lastTimestampUsRef.current + 33333,
-        Math.round(performance.now() * 1000)
-      );
-      lastTimestampUsRef.current = nextTs;
+        const nextTs = Math.max(
+          lastTimestampUsRef.current + 33333,
+          Math.round(performance.now() * 1000)
+        );
+        lastTimestampUsRef.current = nextTs;
 
-      const resp = await VitalGardenClientService.sendLiveFrame({
-        sessionId,
-        sessionToken: sdkSessionTokenRef.current,
-        frameBase64: packed.frameBase64,
-        width: packed.width,
-        height: packed.height,
-        stride: packed.stride,
-        timestampUs: nextTs,
-      });
+        const resp = await VitalGardenClientService.sendLiveFrame({
+          sessionId,
+          sessionToken: sdkSessionTokenRef.current,
+          frameBase64: packed.frameBase64,
+          width: packed.width,
+          height: packed.height,
+          stride: packed.stride,
+          timestampUs: nextTs,
+        });
 
-      if (resp?.signals && !isPausedRef.current) {
-        const st = resp.signals.state;
-        const lbl = resp.signals.sdkError?.label || '';
-        if (
-          st === 'AUTHENTICATION_FAILED' ||
-          st === 'CREDENTIAL_NOT_CONFIGURED' ||
-          st === 'SDK_UNAVAILABLE' ||
-          st === 'RUNTIME_UNSUPPORTED' ||
-          st === 'SDK_NOT_INSTALLED' ||
-          st === 'SESSION_STOPPED' ||
-          lbl === 'SESSION_EXPIRED' ||
-          lbl === 'SESSION_FORBIDDEN'
-        ) {
-          await cleanupHardwareAndSdk();
-          setIsActive(false);
-          setIsPaused(false);
+        if (resp?.signals && !isPausedRef.current) {
+          const st = resp.signals.state;
+          const lbl = resp.signals.sdkError?.label || '';
+          if (
+            st === 'AUTHENTICATION_FAILED' ||
+            st === 'CREDENTIAL_NOT_CONFIGURED' ||
+            st === 'SDK_UNAVAILABLE' ||
+            st === 'RUNTIME_UNSUPPORTED' ||
+            st === 'SDK_NOT_INSTALLED' ||
+            st === 'SESSION_STOPPED' ||
+            lbl === 'SESSION_EXPIRED' ||
+            lbl === 'SESSION_FORBIDDEN'
+          ) {
+            await cleanupHardwareAndSdk();
+            setIsActive(false);
+            setIsPaused(false);
+            setSignals(resp.signals);
+            return;
+          }
+          resp.signals.signalTypesAvailable.forEach((t) => availableTypesSetRef.current.add(t));
+          lastQualityRef.current = resp.signals.signalQualityStatus;
           setSignals(resp.signals);
-          return;
         }
-        resp.signals.signalTypesAvailable.forEach((t) => availableTypesSetRef.current.add(t));
-        lastQualityRef.current = resp.signals.signalQualityStatus;
-        setSignals(resp.signals);
+      } finally {
+        frameInFlightRef.current = false;
       }
     }, 333);
   }, [cleanupHardwareAndSdk, consent.cameraConsentGranted, consent.consentVersion, consent.telemetryEnabled]);
