@@ -39,8 +39,8 @@
 | Feature / System | Verified Horizon API | Compatibility Status | Notes |
 |---|---|---|---|
 | Web React UI (`AfterlightGame.tsx`, `SettlementCanvas.tsx`) | React DOM / SVG / Tailwind | **Unsupported** inside Horizon Worlds | Horizon Worlds does **not** run React DOM or Tailwind; replaced natively by `AfterlightMobileUI.ts`. |
-| Native Mobile Thumb-Zone HUD | `ui.UIComponent`, `ui.View`, `ui.Text`, `ui.Pressable`, `ui.ScrollView`, `ui.Binding` | **Requires adaptation** + **Awaiting real-environment verification** | Implemented in `horizon-worlds/afterlight/AfterlightMobileUI.ts` with `Screen Overlay` Custom UI Gizmo layout and readable `>= 44` density-independent touch buttons. |
-| Multi-Panel Switching (`Camp`, `Craft`, `Build`, `Tech`) & Modals (`Tutorial`, `Crisis`, `Pause`, `Ending`) | Reactive `ui.Binding<string>` / visibility styles + `hz.NetworkEvent` actions | **Requires adaptation** | Implemented cleanly inside `AfterlightMobileUI.ts` without constructing new UI trees per tick. |
+| Native Mobile Thumb-Zone HUD | `ui.UIComponent`, `ui.View`, `ui.Text`, `ui.Pressable`, `ui.ScrollView`, `ui.Binding` | **Source API Pattern (`PASS`) + TS/Harness (`PASS — MOCKED`)** · **Live Studio/Editor/Device (`NOT TESTED`)** | Implemented in `horizon-worlds/afterlight/AfterlightMobileUI.ts` with `Screen Overlay` Custom UI Gizmo layout and readable `>= 44` density-independent touch buttons. |
+| Multi-Panel Switching (`Camp`, `Craft`, `Build`, `Tech`) & Modals (`Tutorial`, `Crisis`, `Pause`, `Ending`) | Reactive `ui.Binding<string>` / visibility styles + `hz.NetworkEvent` actions | **Source API Pattern (`PASS`) + TS/Harness (`PASS — MOCKED`)** · **Live Studio/Editor (`NOT TESTED`)** | Implemented cleanly inside `AfterlightMobileUI.ts` without constructing new UI trees per tick; `OpenTab` & `Snapshot` events scope by `targetPlayerId`. |
 
 ---
 
@@ -49,7 +49,7 @@
 | Feature / System | Verified Horizon API | Compatibility Status | Notes |
 |---|---|---|---|
 | Browser `localStorage` | Web Storage API | **Unsupported** in Horizon Worlds | Must not be used in `horizon-worlds/afterlight/`. |
-| Horizon Player Persistent Variables (PPV) | `this.world.persistentStorage.getPlayerVariable<T>(player, key)` / `setPlayerVariable(player, key, value)` | **Requires adaptation** + **Awaiting real-environment verification** | Requires creating Variable Group `Afterlight` with variable `CampaignState` (`Afterlight:CampaignState`) in Horizon Studio and debouncing async writes cleanly to avoid race conditions. Falls back to in-memory session state if the PPV key is not yet configured in the Editor. |
+| Horizon Player Persistent Variables (PPV) | `this.world.persistentStorage.getPlayerVariable<T>(player, key)` / `setPlayerVariable(player, key, value)` | **Source API Pattern (`PASS`) + TS/Harness (`PASS — MOCKED`)** · **Live Studio/Editor/Device (`NOT TESTED`)** | Requires creating Variable Group `Afterlight` with variable `CampaignState` (`Afterlight:CampaignState`) in Horizon Studio / Desktop Editor and debouncing async writes cleanly. Falls back to in-memory session state if the PPV key is not yet configured. |
 
 ---
 

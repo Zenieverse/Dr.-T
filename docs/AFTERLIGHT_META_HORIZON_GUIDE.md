@@ -3,8 +3,8 @@
 **Project:** AFTERLIGHT — Rebuild the Last Civilization  
 **Creator:** Zenieverse  
 **Package Path:** `horizon-worlds/afterlight/`  
-**Target Platform:** Meta Horizon Desktop Editor (`horizon/core`, `horizon/ui`)  
-**Recommended Mode:** Original blank world, Mobile + VR compatible, **Max Players: `1`** (Single-Player Sanctuary; per-player PPV map also protects multi-tester preview rooms).
+**Target Platform:** Meta Horizon Desktop Editor (`horizon/core`, `horizon/ui` — verify separately from Horizon Studio preview)  
+**Recommended Mode:** Original blank world, Mobile enabled, **Max Players: `1`** (Single-Player Sanctuary; per-player PPV & HUD scoping also protect multi-tester preview rooms).
 
 ---
 
@@ -53,20 +53,21 @@
 ## 5. Scene Hierarchy & Entity Wiring
 
 Assemble the full hierarchy and transforms specified in `docs/AFTERLIGHT_SCENE_MANIFEST.md`:
-1. **`WorldManager`** (Empty Entity) → Attach `AfterlightWorldManager`:
+1. **`WorldManager`** (Empty Entity) → Attach `AfterlightWorldManager` (**26 Inspector properties total**):
    - `enablePersistence = true`
    - `defaultDifficulty = "standard"`
    - Link all **8 AudioGizmos** (`gatherAudioEntity`, `craftAudioEntity`, `buildAudioEntity`, `warningAudioEntity`, `crisisAudioEntity`, `victoryAudioEntity`, `collapseAudioEntity`, `ambientAudioEntity`).
    - Link **1 ParticleGizmo** (`buildVfxEntity`).
    - Link all **14 Visibility Containers** (`ruinedSettlementGroup`, `era2TurbinesGroup`, `era3SolarGridGroup`, `shelterL1Entity`..`shelterL3Entity`, `waterworksEntity`, `greenhouseEntity`, `timberMillEntity`, `forgeEntity`, `clinicEntity`, `beaconPlinthEntity`, `beaconArrayEntity`, `beaconFlameEntity`).
+   - Link optional **`mobileHudEntity`** (`MobileHUD_Gizmo`) if running `AfterlightMobileUI` in Local execution mode (`owner.set(player)` handoff on join).
 2. **`MobileHUD_Gizmo`** (Custom UI Gizmo) → Attach `AfterlightMobileUI`:
    - Set **Display Mode** to **Screen Overlay**.
    - Confirm `Camp`, `Craft`, `Build`, `Tech`, reactive costs/badges, `SFX: ON/MUTED`, `Replay Tutorial`, `Pause`, `Crisis`, and `Ending` overlays are visible without obstructing center terrain.
 3. **5 Resource Node Triggers** → Attach `AfterlightResourceNodeTrigger` (`nodeId`: `"orchard"`, `"river"`, `"timber"`, `"quarry"`, `"ruins"`).
 4. **7 Building Inspection Pads** → Attach `AfterlightBuildingPadTrigger` (`buildingId`: `"shelter"`, `"waterFilter"`, `"greenhouse"`, `"timberMill"`, `"forge"`, `"clinic"`, `"beacon"`, `inspectOnly: true`).
 5. **2 Valley Station Triggers** → Attach `AfterlightStationTrigger`:
-   - `Trigger_ResearchBench` → `targetTab = "tech"` (opens Technology research tab cleanly)
-   - `Trigger_CouncilPlaza` → `targetTab = "camp"` (focuses Camp / Crisis / Crew controls)
+   - `Trigger_Research` (child of `Station_ResearchBench`) → `targetTab = "tech"` (opens Technology research tab cleanly)
+   - `Trigger_Council` (child of `Station_CouncilBell`) → `targetTab = "camp"` (focuses Camp / Crisis / Crew controls)
 
 ---
 

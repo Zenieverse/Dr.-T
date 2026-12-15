@@ -569,6 +569,10 @@ async function runSuite() {
     'Late-mounting local UI receives authoritative snapshot via AfterlightRequestSyncEvent'
   );
 
+  // Verify exact WorldManager propsDefinition count (26) and AfterlightMobileUI count (0)
+  assert.equal(Object.keys(AfterlightWorldManager.propsDefinition).length, 26, 'AfterlightWorldManager exposes exact 26 props');
+  assert.equal(Object.keys(AfterlightMobileUI.propsDefinition).length, 0, 'AfterlightMobileUI exposes 0 props');
+
   // Disconnected player handle reading .id throws safely handled by safePlayerId()
   const brokenPlayer = {
     get id(): string {
@@ -576,6 +580,20 @@ async function runSuite() {
     },
   };
   manager.sendNetworkBroadcastEvent(AfterlightGatherEvent, { player: brokenPlayer, nodeId: 'orchard' });
+
+  // Station trigger OpenTab scopes by targetPlayerId in Local ownership mode
+  (hud.world as any).getLocalPlayer = () => mockPlayer;
+  manager.sendNetworkBroadcastEvent(AfterlightUtilityActionEvent, { player: mockPlayer, action: 'openTab', tab: 'tech' });
+  assert.equal((hud as any).tabButtonLabels.tech.value, '[Tech]');
+  manager.sendNetworkBroadcastEvent(AfterlightUtilityActionEvent, { player: mockPlayer2, action: 'openTab', tab: 'camp' });
+  assert.equal((hud as any).tabButtonLabels.tech.value, '[Tech]', 'Local HUD ignores OpenTab targeted at another player');
+
+  // Unentered player exit must NOT overwrite an existing saved PPV entry
+  const neverEnteredPlayer = { id: 'player-unentered-safe', name: 'Ghost' };
+  ppvStore[neverEnteredPlayer.id] = { 'Afterlight:CampaignState': { preserved: true, day: 12 } };
+  const exitHandlers = codeBlockListeners.get('OnPlayerExitWorld') || [];
+  exitHandlers[exitHandlers.length - 1](neverEnteredPlayer);
+  assert.equal((ppvStore[neverEnteredPlayer.id]['Afterlight:CampaignState'] as any).day, 12, 'Exit without active state preserves existing PPV');
 
   // Disconnect/reconnect preservation even when PPV isn't configured + optional mobileHudEntity owner.set()
   let assignedHudOwner: any = null;

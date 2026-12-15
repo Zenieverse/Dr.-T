@@ -40,6 +40,6 @@ Save unedited captures into `docs/evidence/afterlight/` using these exact filena
 
 | Link Field | Value | Verification Status |
 |---|---|---|
-| **Source Code — GitHub** | `https://github.com/Zenieverse/Dr.-T` *(Tree: `https://github.com/Zenieverse/Dr.-T/tree/main/horizon-worlds/afterlight`)* | **`PASS`** *(Verified on `main` @ `eedb6d6ad18a08ad0b1a0a14b5efae6cbd53b591`)* |
-| **Horizon Studio Game (Public URL)** | `NOT YET PUBLISHED` | **`BLOCKED`** *(Pending Studio assembly, mobile QA & Public publish)* |
+| **Source Code — GitHub** | `https://github.com/Zenieverse/Dr.-T` *(Tree: `https://github.com/Zenieverse/Dr.-T/tree/main/horizon-worlds/afterlight`)* | **`VERIFIED`** *(Last synced `main` @ `a519dc1179cba6d2052b6314401e357421a4fbdc`; Phase 8 refinements staged for GitHub Sync)* |
+| **Horizon Studio Game (Public URL)** | `PENDING — NOT YET PUBLISHED` | **`PENDING PUBLICATION`** *(Blocked on Studio/Editor assembly, mobile QA & Public publish)* |
 | **Dr. T Browser Version** | `NOT DEPLOYED` *(Public unauthenticated production URL does not exist yet; see `05_WEB_DEPLOYMENT_PLAN.md`. Authenticated AI Studio Shared Preview: `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/afterlight`)* | **`BLOCKED`** *(Requires public unauthenticated deploy & external browser check)* |

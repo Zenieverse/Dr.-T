@@ -13,11 +13,10 @@
 
 | Metric | Verified Value |
 |---|---|
-| **Remote `origin/main` SHA** | `b6a16cd745c8169a10a7f46f43bf78c6190302b9` |
-| **Remote `feat/afterlight-final-phase-handoff` SHA** | `b0ebf3f93a5b4b9b5b4e002e4562d658a3c76c18` *(contains `docs/AFTERLIGHT_FINAL_PHASE_MASTER_PROMPT.md`)* |
-| **Requested Finalization Feature Branch** | `feat/afterlight-horizon-finalization` *(to be created/pushed from workspace sync via AI Studio GitHub integration or local authenticated clone)* |
-| **Container `.git` Status** | No `.git` directory or GitHub PAT exists inside the headless AI Studio runtime sandbox; remote branches inspected via `git ls-remote` and GitHub REST Compare API without mutating remote history |
-| **Workspace Unrelated Modules** | **Preserved** — Zero edits to `vitalgarden`, `presagesense`, `healthalert`, `zen-town`, `carecue`, `cmc`, or server secrets |
+| **Remote `origin/main` SHA** | `a519dc1179cba6d2052b6314401e357421a4fbdc` *(prior Phase 7 sync verified)* |
+| **Target Branch** | `main` *(Phase 8 source & release-integrity updates staged locally for AI Studio GitHub Sync)* |
+| **Container `.git` Status** | No `.git` directory or GitHub PAT exists inside the headless AI Studio runtime sandbox; remote `main` verified via shallow clone comparison without mutating remote history |
+| **Workspace Unrelated Modules** | **Preserved** — Zero edits to `src/`, `vitalgarden`, `presagesense`, `healthalert`, `zen-town`, `carecue`, `cmc`, or `.data/population-health-state.json` |
 
 ---
 
@@ -32,15 +31,17 @@
 - **`AfterlightWorldManager.ts`:**
   - Isolated per-player campaign sessions via `playerStates = new Map<string, AfterlightCampaignState>()` + debounced PPV save timers keyed per player, preventing multi-tester state collision and cancelling pending async save timers cleanly on `Restart` or `OnPlayerExitWorld`.
   - Added `safePlayerId(player)` `try/catch` protection around `player.id` reads for disconnecting player handles.
+  - Guarded `savePlayerCampaign(player)` to skip writes when `playerStates` has no initialized entry for an exiting handle, preventing empty campaign overwrites.
+  - Scoped `AfterlightOpenTabNetworkEvent` / `AfterlightOpenTabLocalEvent` by `targetPlayerId` with accurate tab hints across `camp`, `craft`, `build`, and `tech`.
   - Added `AfterlightRequestSyncEvent` listener so late-mounting local `AfterlightMobileUI` clients always receive their initial authoritative snapshot.
   - Wired `audioMuted` across all 8 `AudioGizmo` hooks and safely calls `.stop()` on `ambientAudioEntity` when muted.
-  - Added `replayTutorial`, `toggleMute`, and `openTab` actions cleanly inside `AfterlightUtilityActionEvent`, plus `AfterlightOpenTabNetworkEvent` / `AfterlightOpenTabLocalEvent`.
+  - Added `replayTutorial`, `toggleMute`, and `openTab` actions cleanly inside `AfterlightUtilityActionEvent`.
 - **`AfterlightInteractables.ts`:**
   - Added `AfterlightStationTrigger` for Valley **Research Lab (`tech`)** and **Council Plaza (`camp`)** interaction zones.
   - Validated trigger `nodeId` / `buildingId` / `targetTab` props safely and wrapped optional `AudioGizmo`/`ParticleGizmo` calls in `try/catch`.
 - **`AfterlightMobileUI.ts`:**
   - Upgraded to mobile-first `ui.UIComponent` with reactive cost/unlock tags (`[CRAFT]`, `[NEED MATS]`, `[LOCKED]`, `[BUILD]`, `[DONE]`, `[MAX]`), non-color HUD warning banners (`[WARN: LOW FOOD]`, `[WARN: LOW WATER]`, `[CRIT: HEALTH]`, `[OK]`), Pause-menu `Replay Tutorial`, `SFX: ON / MUTED` toggle, and `44px+` minimum height touch targets across all `Pressable` buttons.
-  - Added `isServerCtx` (`getServerPlayer()`) guard inside `applySnapshot` so Default/Server script contexts never drop targeted snapshots, plus `AfterlightRequestSyncEvent` dispatch on local client mount.
+  - Added `isServerCtx` (`getServerPlayer()`) guard inside `applySnapshot` and `handleTabOpen` so Default/Server script contexts never drop targeted events while Local HUDs stay isolated per `targetPlayerId`, plus `AfterlightRequestSyncEvent` dispatch on local client mount.
 
 ### Web Reference Build (`src/afterlight/`)
 - **`src/afterlight/engine/gameEngine.ts`:** Added `MAX_RESOURCE_CAPACITY = 9999` clamp and `migrateWebAfterlightState` inside `loadAfterlightState()` for full parity on corrupt/`v1` `localStorage` recovery.
@@ -48,16 +49,16 @@
 
 ---
 
-### Automated Verification Results (`automated`)
+### Automated Verification Results (`PASS — LOCAL` / `PASS — MOCKED`)
 
 | Check | Exact Command | Outcome | Notes |
 |---|---|---|---|
-| **Web Unit & Edge-Case Suite** | `npm run test:afterlight` | **PASSED (`9/9` groups)** | Zero resources, `9999` cap, worker bounds, rapid taps, L4 tier guard, zero-softlock crisis fallback check, corrupt/partial save migration, endings |
-| **Horizon Integration & Edge-Case Harness** | `npm run test:afterlight:horizon` | **PASSED (`13/13` groups)** | `esbuild` compilation of all 5 `.ts` files; `NetworkEvent`/`LocalEvent`, `targetPlayerId` per-player Screen Overlay scoping, Mute + `stop()`, Replay Tutorial, `AfterlightStationTrigger`, Crisis restart, `v1->v2` PPV migration, failed PPV write tolerance, deterministic seed replay, full-width Craft/Build/Tech mobile rows & `>=44px` touch-target audit |
-| **TypeScript Typecheck / Lint** | `npm run lint` (`tsc --noEmit`) | **PASSED (`0` errors)** | Verified after all Horizon and web edits |
-| **Production Build** | `npm run build` | **PASSED** | Clean Vite + server bundle output |
+| **Web Unit & Edge-Case Suite** | `npm run test:afterlight` | **`PASS — LOCAL`** (`9/9` groups) | Zero resources, `9999` cap, worker bounds, rapid taps, L4 tier guard, zero-softlock crisis fallback check, corrupt/partial save migration, endings |
+| **Horizon Integration & Edge-Case Harness** | `npm run test:afterlight:horizon` | **`PASS — MOCKED`** (`13/13` groups) | `esbuild` compilation of all 5 `.ts` files; mocked `NetworkEvent`/`LocalEvent`, `targetPlayerId` Snapshot & `OpenTab` scoping, Mute + `stop()`, Replay Tutorial, `AfterlightStationTrigger`, Crisis restart, `v1->v2` PPV migration, failed PPV write tolerance, exit-save guard, `26`-prop verification & `>=44px` touch-target audit |
+| **TypeScript Typecheck / Lint** | `npm run lint` (`tsc --noEmit`) | **`PASS — LOCAL`** (`0` errors) | Verified after all Horizon and doc edits |
+| **Production Build** | `npm run build` | **`PASS — LOCAL`** | Clean Vite + server bundle output |
 
-> **Honest Boundary & Unresolved SDK Uncertainties:** Automated harness runs prove simulation parity, TypeScript bundling, and mocked Horizon component logic only (**`automated`**). Three Horizon runtime behaviors remain unverified until Desktop Editor Preview & physical phone QA: (1) whether Desktop Editor assigns **Local** or **Default** script ownership to a `Screen Overlay` gizmo, (2) `AudioGizmo.stop()` looping/halt behavior on physical iOS/Android audio drivers, and (3) exact `ScrollView` wrapping/text legibility on `360px` screens. All physical gates below remain **`[PENDING]`** until completed in Horizon Desktop Editor and on a real phone.
+> **Honest Boundary & Unresolved SDK Uncertainties:** Automated checks prove simulation logic, TypeScript compilation, and mocked component wiring only. Live Horizon Studio import/runtime (`NOT TESTED`), Live Desktop Editor compile/preview (`NOT TESTED`), and Physical Mobile Device QA (`NOT TESTED`) must be executed independently—never assume Horizon Studio and Desktop Editor execute `Screen Overlay` ownership, `AudioGizmo.stop()`, or `persistentStorage` identically until both are tested. Horizon world publication remains **`PENDING PUBLICATION`** (`NOT YET PUBLISHED`).
 
 ---
 
@@ -78,7 +79,7 @@
 
 ## 5. Exact Remaining Manual Actions (Human / Account Boundary)
 
-1. **Sync Workspace to GitHub Feature Branch (`feat/afterlight-horizon-finalization`):** Push the updated Afterlight files (`src/afterlight/`, `horizon-worlds/afterlight/`, `scripts/test-afterlight*`, `docs/AFTERLIGHT*`) via AI Studio GitHub Sync (or pull/branch cleanly in a local clone without overwriting `origin/main`).
-2. **Assemble & Verify in Meta Horizon Desktop Editor:** Create a **new Blank World**, import `horizon-worlds/afterlight/*.ts` *(with Editor closed during external file copies)*, wire `docs/AFTERLIGHT_SCENE_MANIFEST.md`, create PPV `Afterlight:CampaignState`, set `AfterlightMobileUI` to **Screen Overlay**, pass all 11 Editor Acceptance checks, and capture `editor_world_overview.png` + `editor_preview_console.png`.
-3. **Physical Smartphone Playtest (`MOB-01`..`MOB-12`):** Open the unlisted/preview build in the **Meta Horizon** phone app, verify full loop (`Gather -> Craft -> Build -> Workers -> Tech -> Crisis -> Muted Audio -> PPV Exit/Relaunch -> Ending -> Restart`), and save `mob01..mob11` screenshots + continuous `afterlight_mobile_playtest.mp4`.
-4. **Public Publication & Post-Submit Freeze (Before Dec 18, 2026 1:00 PM PT):** Publish publicly for the first time in Horizon Studio (`Survival & Resource Management`, `English`, original cover art), confirm the live public URL opens on a second phone/account, update `docs/AFTERLIGHT_DEVPOST_SUBMISSION.md`, submit manually at `https://mhcp-game-build.devpost.com/`, save `devpost_submission_receipt.png`, and leave the published world completely untouched until competition winners are announced.
+1. **Sync Phase 8 Changes to GitHub `main`:** Trigger **GitHub Sync** in Google AI Studio so the verified Phase 8 updates under `horizon-worlds/afterlight/`, `scripts/test-afterlight-horizon.ts`, and `docs/` commit cleanly onto `main`.
+2. **Assemble & Verify in Meta Horizon Desktop Editor / Horizon Studio:** Create a **new Blank World**, import `horizon-worlds/afterlight/*.ts` *(with Editor closed during external file copies)*, wire `docs/AFTERLIGHT_SCENE_MANIFEST.md` & `docs/AFTERLIGHT_EDITOR_WIRING_MATRIX.md`, create PPV `Afterlight:CampaignState`, set `AfterlightMobileUI` to **Screen Overlay**, pass all 11 Editor Acceptance checks, and capture `editor_world_overview.png` + `editor_preview_console.png`.
+3. **Physical Smartphone Playtest (`MOB-01`–`MOB-12`):** Open the unlisted/preview build in the **Meta Horizon** phone app, verify full loop (`Gather -> Craft -> Build -> Workers -> Tech -> Crisis -> Muted Audio -> PPV Exit/Relaunch -> Ending -> Restart`), and save `mob01..mob11` screenshots + continuous `afterlight_mobile_playtest.mp4`.
+4. **Public Publication & Post-Submit Freeze (Before Dec 18, 2026 1:00 PM PT):** Publish publicly for the first time (`Survival & Resource Management`, `English`, original cover art), confirm the live public URL opens on a second phone/account, update `docs/AFTERLIGHT_DEVPOST_SUBMISSION.md`, submit manually at `https://mhcp-game-build.devpost.com/`, save `devpost_submission_receipt.png`, and leave the published world completely untouched until competition winners are announced.

@@ -254,7 +254,23 @@ export class AfterlightMobileUI extends ui.UIComponent<typeof AfterlightMobileUI
     this.connectNetworkBroadcastEvent(AfterlightSnapshotNetworkEvent, applySnapshot);
     this.connectLocalBroadcastEvent(AfterlightSnapshotLocalEvent, applySnapshot);
 
-    const handleTabOpen = (payload: { tab: HorizonUiTab; hint?: string }) => {
+    const handleTabOpen = (payload: { targetPlayerId?: string; tab: HorizonUiTab; hint?: string }) => {
+      try {
+        const w = this.world as {
+          getLocalPlayer?: () => hz.Player | null;
+          getServerPlayer?: () => hz.Player | null;
+        };
+        const localPlayer = w?.getLocalPlayer?.();
+        const serverPlayer = w?.getServerPlayer?.();
+        const isServerCtx = Boolean(
+          serverPlayer && localPlayer && String(localPlayer.id) === String(serverPlayer.id)
+        );
+        if (!isServerCtx && payload.targetPlayerId && localPlayer && localPlayer.id !== undefined) {
+          if (String(localPlayer.id) !== payload.targetPlayerId) return;
+        }
+      } catch {
+        // Safe fallback if localPlayer lookup is unavailable
+      }
       this.switchTab(payload.tab);
       if (payload.hint) this.statusLine.set(payload.hint);
     };

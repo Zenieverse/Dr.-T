@@ -90,11 +90,13 @@ export const AfterlightSnapshotLocalEvent =
   new hz.LocalEvent<AfterlightSnapshotPayload>('AfterlightSnapshot');
 
 export const AfterlightOpenTabNetworkEvent = new hz.NetworkEvent<{
+  targetPlayerId?: string;
   tab: HorizonUiTab;
   hint?: string;
 }>('AfterlightOpenTabNet');
 
 export const AfterlightOpenTabLocalEvent = new hz.LocalEvent<{
+  targetPlayerId?: string;
   tab: HorizonUiTab;
   hint?: string;
 }>('AfterlightOpenTab');
@@ -377,9 +379,16 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
           this.playAudioGizmo(this.props.ambientAudioEntity, next);
         }
       } else if (data.action === 'openTab' && data.tab) {
+        const tabHints: Record<HorizonUiTab, string> = {
+          camp: 'Opened Council Station (Camp Tab).',
+          craft: 'Opened Crafting Workbench (Craft Tab).',
+          build: 'Opened Settlement Build Board (Build Tab).',
+          tech: 'Opened Research Bench (Tech Tab).',
+        };
         const tabPayload = {
+          targetPlayerId: this.safePlayerId(data.player),
           tab: data.tab,
-          hint: data.tab === 'tech' ? 'Opened Research Bench (Tech Tab).' : 'Opened Council Station.',
+          hint: tabHints[data.tab],
         };
         this.sendLocalBroadcastEvent(AfterlightOpenTabLocalEvent, tabPayload);
         this.sendNetworkBroadcastEvent(AfterlightOpenTabNetworkEvent, tabPayload);
@@ -478,8 +487,11 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
 
   private savePlayerCampaign(player: hz.Player) {
     if (!this.props.enablePersistence) return;
+    const key = this.safePlayerId(player);
+    if (!key) return;
+    const stateToSave = this.playerStates.get(key);
+    if (!stateToSave) return;
     try {
-      const stateToSave = this.getState(player);
       this.world.persistentStorage.setPlayerVariable(player, AFTERLIGHT_PPV_KEY, stateToSave);
     } catch {
       // Gracefully ignore when PPV variable group is absent in local editor preview
