@@ -107,6 +107,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ]
     },
     {
+      category: '🌅 Afterlight (Meta Horizon Creator Competition 2026)',
+      items: [
+        {
+          label: 'Afterlight — Rebuild the Last Civilization (Survival & Resource Game)',
+          icon: <Sun className="w-4 h-4 text-amber-500" />,
+          action: () => {
+            setActiveTab('afterlight');
+            onClose();
+          }
+        }
+      ]
+    },
+    {
       category: '🌱 Presage VitalGarden (SmartSpectra Challenge — Round Two)',
       items: [
         {

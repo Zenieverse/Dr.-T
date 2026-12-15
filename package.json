@@ -25,6 +25,8 @@
     "test:carebridge": "tsx scripts/test-carebridge.ts",
     "test:carecue": "tsx even-g2-carecue/tests/carecue.test.ts",
     "test:zentown": "tsx reddit-games/zen-town-rise-and-shine/tests/zenTown.test.ts",
+    "test:afterlight": "tsx scripts/test-afterlight.ts",
+    "test:afterlight:horizon": "tsx scripts/test-afterlight-horizon.ts",
     "test:cmc": "tsx scripts/test-cmc-intelligence.ts && tsx scripts/test-cmc-alert-persistence.ts",
     "test:cmc-alerts": "tsx scripts/test-cmc-alert-persistence.ts",
     "migrate:cmc-alerts": "tsx scripts/migrate-cmc-alerts.ts",

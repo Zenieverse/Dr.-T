@@ -85,6 +85,7 @@ import { CareCueG2Module } from '../even-g2-carecue/CareCueG2Module';
 import { ZenTownGame } from '../reddit-games/zen-town-rise-and-shine/ui/ZenTownGame';
 import { CmcIntelligenceWorkspace } from './components/cmc/CmcIntelligenceWorkspace';
 import { VitalGardenApp } from './components/vitalgarden/VitalGardenApp';
+import { AfterlightGame } from './afterlight/ui/AfterlightGame';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -105,6 +106,7 @@ export function App() {
           if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(queryTab)) return 'zen-town';
           if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(queryTab)) return 'cmc-intelligence';
           if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(queryTab)) return 'vitalgarden';
+          if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(queryTab)) return 'afterlight';
           return queryTab as NavTab;
         }
 
@@ -144,6 +146,9 @@ export function App() {
   }
   if (typeof window !== 'undefined' && window.location.pathname === '/zen-town') {
     return <ZenTownGame runtimeContext="drt_host" standalone />;
+  }
+  if (typeof window !== 'undefined' && window.location.pathname === '/afterlight') {
+    return <AfterlightGame standalone />;
   }
   const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('en');
   const [personality, setPersonality] = useState<PersonalityMode>('Empathetic');
@@ -206,6 +211,8 @@ export function App() {
         targetTab = 'cmc-intelligence';
       } else if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) {
         targetTab = 'vitalgarden';
+      } else if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(raw)) {
+        targetTab = 'afterlight';
       }
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
@@ -731,6 +738,10 @@ export function App() {
 
         {activeTab === 'cmc-intelligence' && (
           <CmcIntelligenceWorkspace />
+        )}
+
+        {activeTab === 'afterlight' && (
+          <AfterlightGame />
         )}
 
         {activeTab === 'gcp' && (

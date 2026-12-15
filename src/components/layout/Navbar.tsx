@@ -158,6 +158,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'solarfilament', label: '☀️ Solar Filament Lab', icon: <Sun className="w-4 h-4 text-amber-500" />, badge: 'Kaggle PQ' },
     { id: 'buildarena', label: '🚀 BuildArena S02', icon: <Rocket className="w-4 h-4 text-cyan-500" />, badge: 'Zenith-01' },
     { id: 'cmc-intelligence', label: 'CMC Market Intel', icon: <TrendingUp className="w-4 h-4 text-emerald-600" />, badge: 'CMC 2026' },
+    { id: 'afterlight', label: '🌅 Afterlight', icon: <Sun className="w-4 h-4 text-amber-500" />, badge: 'Horizon 2026' },
     { id: 'gcp', label: 'Google Cloud & Firestore', icon: <Cloud className="w-4 h-4 text-sky-500" />, badge: 'GCP' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-slate-400" /> },
   ];
@@ -526,6 +527,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   return 'bg-gradient-to-r from-amber-500 to-emerald-600 text-white shadow-md shadow-amber-500/25 ring-1 ring-amber-300/50';
                 case 'vitalgarden':
                   return 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-600/25 ring-1 ring-emerald-300/50';
+                case 'afterlight':
+                  return 'bg-gradient-to-r from-amber-600 to-emerald-700 text-white shadow-md shadow-amber-500/25 ring-1 ring-amber-300/50';
                 case 'settings':
                   return 'bg-gradient-to-r from-slate-600 to-slate-700 text-white shadow-md shadow-slate-500/20';
                 default:
