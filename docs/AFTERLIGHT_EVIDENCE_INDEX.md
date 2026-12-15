@@ -27,7 +27,15 @@ All evidence for **AFTERLIGHT — Rebuild the Last Civilization** is strictly ta
 
 ---
 
-## 2. Directory & Naming Convention for Captured Proof (`docs/evidence/afterlight/`)
+## 2. Organized Evidence Package & Capture Directory (`docs/evidence/afterlight/`)
+
+Pre-submission engineering & QA reports created in `docs/evidence/afterlight/`:
+- `docs/evidence/afterlight/README.md` — Master 10-point index (`PASS` / `FAIL` / `BLOCKED` / `NOT TESTED`)
+- `docs/evidence/afterlight/01_SOURCE_VERIFICATION_AND_COMPATIBILITY.md` — Phase 1 audit & Horizon Studio / Desktop Editor matrix
+- `docs/evidence/afterlight/02_BUILD_AND_TEST_LOGS.md` — Verified build, lint, parity & HTTP smoke test logs
+- `docs/evidence/afterlight/03_MOBILE_READINESS_AND_DEVICE_MATRIX.md` — Mobile safe-area audit & iOS/Android physical QA matrix
+- `docs/evidence/afterlight/04_CAPTURE_AND_VIDEO_PLAN.md` — Screenshot plan, continuous gameplay video plan & Devpost link register
+- `docs/evidence/afterlight/05_WEB_DEPLOYMENT_PLAN.md` — Separate web deployment plan for `/afterlight` & `/?tab=afterlight`
 
 Place all real captures gathered during manual steps under `docs/evidence/afterlight/` using exact lowercase filenames:
 - `editor_world_overview.png` — Assembled valley overview inside Meta Horizon Desktop Editor

@@ -4,7 +4,7 @@ Verified directly against `horizon-worlds/afterlight/AfterlightWorldManager.ts`,
 
 ---
 
-## 1. `WorldManager` (`AfterlightWorldManager` — 25 Properties Total)
+## 1. `WorldManager` (`AfterlightWorldManager` — 26 Properties Total)
 
 | # | Inspector Property Name | `PropTypes` | Default / Target Scene Object | Required? | Runtime Behavior if Unwired |
 |---|---|---|---|---|---|
@@ -33,8 +33,9 @@ Verified directly against `horizon-worlds/afterlight/AfterlightWorldManager.ts`,
 | **23** | `beaconPlinthEntity` | `Entity` | `Beacon_Plinth` | Progression (`12/14`) | `visible.set(buildings.beacon >= 1)` |
 | **24** | `beaconArrayEntity` | `Entity` | `Beacon_Array` | Progression (`13/14`) | `visible.set(buildings.beacon >= 2)` |
 | **25** | `beaconFlameEntity` | `Entity` | `Beacon_Flame` | Progression (`14/14`) | `visible.set(buildings.beacon >= 3)` |
+| **26** | `mobileHudEntity` | `Entity` | `MobileHUD_Gizmo` | Optional* | Calls `owner.set(player)` on join if using Local UI execution mode |
 
-*\*Optional gizmos fail safely via optional chaining & `try/catch` without throwing runtime errors, but wiring all 23 entities delivers complete competition-grade feedback.*
+*\*Optional gizmos fail safely via optional chaining & `try/catch` without throwing runtime errors, but wiring all 24 scene entities delivers complete competition-grade feedback.*
 
 ---
 

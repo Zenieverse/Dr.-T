@@ -133,6 +133,8 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
     beaconPlinthEntity: { type: hz.PropTypes.Entity },
     beaconArrayEntity: { type: hz.PropTypes.Entity },
     beaconFlameEntity: { type: hz.PropTypes.Entity },
+    // Optional Local-mode CustomUI Gizmo for explicit ownership handoff
+    mobileHudEntity: { type: hz.PropTypes.Entity },
   };
 
   private playerStates = new Map<string, AfterlightCampaignState>();
@@ -184,6 +186,14 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
       this.entity,
       hz.CodeBlockEvents.OnPlayerEnterWorld,
       (player: hz.Player) => {
+        try {
+          const hudEnt = this.props.mobileHudEntity as
+            | { owner?: { set?: (p: hz.Player) => void } }
+            | undefined;
+          hudEnt?.owner?.set?.(player);
+        } catch {
+          // Optional ownership assignment for Local-mode CustomUI Gizmo
+        }
         const loaded = this.loadPlayerCampaign(player);
         this.setState(player, loaded);
         this.syncWorldScene(loaded);
@@ -401,6 +411,7 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
 
     this.connectNetworkBroadcastEvent(AfterlightRequestSyncEvent, (data) => {
       const st = this.getState(data?.player);
+      this.syncWorldScene(st);
       this.broadcastSnapshot(st, data?.player);
     });
 
@@ -445,8 +456,10 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
   }
 
   private loadPlayerCampaign(player: hz.Player): AfterlightCampaignState {
+    const key = this.getPlayerKey(player);
+    const cachedSession = this.playerStates.get(key);
     if (!this.props.enablePersistence) {
-      return createHorizonCampaign(this.defaultDifficulty());
+      return cachedSession ?? createHorizonCampaign(this.defaultDifficulty());
     }
     try {
       const stored = this.world.persistentStorage.getPlayerVariable<unknown>(
@@ -460,7 +473,7 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
     } catch {
       // PPV group not configured yet in Horizon Editor; keep active in-memory campaign safely
     }
-    return createHorizonCampaign(this.defaultDifficulty());
+    return cachedSession ?? createHorizonCampaign(this.defaultDifficulty());
   }
 
   private savePlayerCampaign(player: hz.Player) {

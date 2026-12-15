@@ -109,6 +109,12 @@ export class AfterlightMobileUI extends ui.UIComponent<typeof AfterlightMobileUI
     build: new ui.Binding<boolean>(false),
     tech: new ui.Binding<boolean>(false),
   };
+  private tabButtonLabels = {
+    camp: new ui.Binding<string>('[Camp]'),
+    craft: new ui.Binding<string>('Craft'),
+    build: new ui.Binding<string>('Build'),
+    tech: new ui.Binding<string>('Tech'),
+  };
   private showTutorial = new ui.Binding<boolean>(true);
   private showPaused = new ui.Binding<boolean>(false);
   private showCrisis = new ui.Binding<boolean>(false);
@@ -280,6 +286,10 @@ export class AfterlightMobileUI extends ui.UIComponent<typeof AfterlightMobileUI
     this.tabPanelBindings.craft.set(tab === 'craft');
     this.tabPanelBindings.build.set(tab === 'build');
     this.tabPanelBindings.tech.set(tab === 'tech');
+    this.tabButtonLabels.camp.set(tab === 'camp' ? '[Camp]' : 'Camp');
+    this.tabButtonLabels.craft.set(tab === 'craft' ? '[Craft]' : 'Craft');
+    this.tabButtonLabels.build.set(tab === 'build' ? '[Build]' : 'Build');
+    this.tabButtonLabels.tech.set(tab === 'tech' ? '[Tech]' : 'Tech');
     const labels: Record<HorizonUiTab, string> = {
       camp: 'Camp · Gather & Crew',
       craft: 'Craft · Resource Conversion',
@@ -322,7 +332,10 @@ export class AfterlightMobileUI extends ui.UIComponent<typeof AfterlightMobileUI
     return ui.View({
       style: {
         width: '100%',
-        padding: 12,
+        paddingTop: 28,
+        paddingBottom: 22,
+        paddingLeft: 14,
+        paddingRight: 14,
         backgroundColor: 'rgba(15, 23, 20, 0.92)',
         borderRadius: 16,
       },
@@ -461,10 +474,10 @@ export class AfterlightMobileUI extends ui.UIComponent<typeof AfterlightMobileUI
         ui.View({
           style: { flexDirection: 'row', marginTop: 8, justifyContent: 'space-between' },
           children: [
-            this.actionButton('Camp', '#1F2F28', () => this.switchTab('camp')),
-            this.actionButton('Craft', '#1F2F28', () => this.switchTab('craft')),
-            this.actionButton('Build', '#1F2F28', () => this.switchTab('build')),
-            this.actionButton('Tech', '#1F2F28', () => this.switchTab('tech')),
+            this.actionButton(this.tabButtonLabels.camp, '#1F2F28', () => this.switchTab('camp')),
+            this.actionButton(this.tabButtonLabels.craft, '#1F2F28', () => this.switchTab('craft')),
+            this.actionButton(this.tabButtonLabels.build, '#1F2F28', () => this.switchTab('build')),
+            this.actionButton(this.tabButtonLabels.tech, '#1F2F28', () => this.switchTab('tech')),
           ],
         }),
         ui.Text({ text: this.tabTitleText, style: { color: '#FCD34D', fontSize: 13, fontWeight: 'bold', marginTop: 4 } }),

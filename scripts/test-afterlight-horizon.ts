@@ -577,7 +577,37 @@ async function runSuite() {
   };
   manager.sendNetworkBroadcastEvent(AfterlightGatherEvent, { player: brokenPlayer, nodeId: 'orchard' });
 
-  // Mobile UI touch-target & full-width row layout audit
+  // Disconnect/reconnect preservation even when PPV isn't configured + optional mobileHudEntity owner.set()
+  let assignedHudOwner: any = null;
+  const noPpvManager = new AfterlightWorldManager();
+  noPpvManager.props = {
+    ...manager.props,
+    enablePersistence: false,
+    mobileHudEntity: {
+      owner: {
+        set(p: any) {
+          assignedHudOwner = p;
+        },
+      },
+    },
+  };
+  noPpvManager.start();
+  const reconnectPlayer = { id: 'player-reconnect-check', name: 'ReconnectTester' };
+  const allEnterListeners = codeBlockListeners.get('OnPlayerEnterWorld') || [];
+  allEnterListeners[allEnterListeners.length - 1](reconnectPlayer);
+  assert.equal(assignedHudOwner?.id, reconnectPlayer.id, 'Optional mobileHudEntity assigns owner cleanly on player enter');
+  noPpvManager.sendNetworkBroadcastEvent(AfterlightGatherEvent, { player: reconnectPlayer, nodeId: 'orchard' });
+  const woodBeforeReconnect = latestSnap.resources.food;
+  const allExitListeners = codeBlockListeners.get('OnPlayerExitWorld') || [];
+  allExitListeners[allExitListeners.length - 1](reconnectPlayer);
+  allEnterListeners[allEnterListeners.length - 1](reconnectPlayer);
+  assert.equal(latestSnap.resources.food, woodBeforeReconnect, 'Active session state survives reconnect even when PPV is unconfigured');
+
+  // Mobile UI safe-area spacing, active-tab label indicator, touch-target & full-width row layout audit
+  assert.ok((uiTree.style?.paddingTop ?? 0) >= 24, 'Root Screen Overlay enforces top safe-area inset');
+  assert.ok((uiTree.style?.paddingBottom ?? 0) >= 18, 'Root Screen Overlay enforces bottom safe-area inset');
+  assert.equal((hud as any).tabButtonLabels.tech.value, '[Tech]', 'Active tab button exposes explicit bracket indicator');
+
   let pressableCount = 0;
   let fullWidthCardCount = 0;
   function auditUiTree(node: any) {
@@ -594,7 +624,7 @@ async function runSuite() {
   assert.ok(pressableCount >= 20, `Audited ${pressableCount} mobile HUD Pressables for >=44px tap targets`);
   assert.ok(fullWidthCardCount >= 20, `Audited ${fullWidthCardCount} full-width mobile Craft/Build/Tech rows`);
 
-  console.log(`✅ [13] Mute, Tutorial Replay, Station Trigger, Schema v1->v2, Per-Player Filtering & ${pressableCount} Mobile Touch Targets verified`);
+  console.log(`✅ [13] Mute, Tutorial Replay, Station Trigger, Reconnect Safety, Safe Areas & ${pressableCount} Mobile Touch Targets verified`);
 
   console.log('🎉 ALL HORIZON INTEGRATION PARITY TESTS PASSED (13/13 groups)! 🎉');
 }
