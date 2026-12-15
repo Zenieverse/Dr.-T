@@ -18,20 +18,34 @@
 
 ---
 
-## 2. Confirmed Horizon Studio / Desktop Editor APIs vs. Unverified Runtime Assumptions
+## 2. Five-Tier Verification Classification (Strict Evidence Boundary)
 
-| System | Mechanism Used in Code | Classification | Honest Verification Status |
+Never conflate static API inspection or Node.js simulation tests with live Meta Horizon Studio or Desktop Editor execution:
+
+| Tier | Scope | Current Status | Notes |
 |---|---|---|---|
-| **TypeScript Script Import** | `5` standalone `.ts` modules copied into Horizon World `Scripts` folder (`1 -> 5` dependency order) | **Confirmed Official Workflow** *(Import mechanics)* | **`NOT TESTED`** in live Studio GUI (compiled cleanly via `tsc --noEmit` + `esbuild` CJS locally) |
-| **Scene & Visual Progression** | `entity.visible.set(boolean)` across `14` hierarchy groups + `SpawnPoint` | **Confirmed `horizon/core` Pattern** | **`NOT TESTED`** in Studio viewport (3D assets must be built manually in Studio / Desktop Editor) |
-| **Triggers & Stations** | `connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterTrigger, ...)` | **Confirmed `horizon/core` API** | **`NOT TESTED`** with live avatar capsules in Studio Preview |
-| **Persistent Player State** | `world.persistentStorage.getPlayerVariable` / `setPlayerVariable(player, 'Afterlight:CampaignState', state)` + `350ms` debounce | **Confirmed `horizon/core` API** | **`NOT TESTED`** against live Horizon Variable Group `Afterlight` -> `CampaignState` *(object size ~2.5 KB tested < 10 KB bound; confirm Editor PPV Object/JSON limit in Preview)* |
-| **Mobile Custom UI & Safe Areas** | `ui.UIComponent` + `Screen Overlay` gizmo + `paddingTop: 28` / `paddingBottom: 22` + `ScrollView` + `minHeight: 44` | **Confirmed `horizon/ui` API** *(Layout ergonomics unverified visually)* | **`NOT TESTED`** on physical iOS/Android screens (`ScrollView` wrapping & notch fit require physical capture) |
-| **Script Execution Mode (Local vs Default)** | `isServerCtx` check (`getLocalPlayer() === getServerPlayer()`) + optional `mobileHudEntity.owner.set(player)` + `AfterlightRequestSyncEvent` | **Hybrid Defensive Pattern** | **`NOT TESTED`** in live Studio Preview (guards both Local and Default `Screen Overlay` assignments cleanly) |
-| **Audio & Particle Feedback** | `entity.as(hz.AudioGizmo)?.play()` / `.stop()` and `entity.as(hz.ParticleGizmo)?.play()` | **Confirmed `horizon/core` API** | **`NOT TESTED`** on iOS/Android Horizon audio drivers (`AudioGizmo.stop()` looping/halt must be checked by ear) |
-| **Preview & Public Publication** | Horizon Studio / Desktop Editor Preview Mode -> Mobile Preview Link -> Public Release | **Confirmed Creator Workflow** | **`BLOCKED`** (Requires creator Meta account & Horizon Studio login) |
+| **1. Horizon API Patterns Identified in Source** | `horizon/core`, `horizon/ui`, `hz.Component`, `ui.UIComponent`, `initializeUI()`, `PropTypes`, `NetworkEvent`, `LocalEvent`, `CodeBlockEvents`, `persistentStorage`, `AudioGizmo`, `ParticleGizmo` | **`PASS`** | Verified directly in `horizon-worlds/afterlight/*.ts` against Meta Horizon API patterns |
+| **2. TypeScript Compile & Mocked Node Harness** | `tsc --noEmit`, `esbuild` CJS bundling of all 5 Horizon `.ts` scripts, mocked `horizon/core` & `horizon/ui` runtime (`test:afterlight:horizon` `13/13`) | **`PASS`** | Proves syntax, type safety, simulation logic, and mocked component wiring only |
+| **3. Live Horizon Studio Import & Runtime** | Importing 5 scripts into **Meta Horizon Studio**, Variable Group binding, 3D scene gizmos, Preview execution | **`NOT TESTED`** / **`BLOCKED`** | Horizon Studio access unavailable in headless sandbox; runtime behavior cannot be assumed identical to Desktop Editor |
+| **4. Live Horizon Desktop Editor Verification** | Importing 5 scripts into **Meta Horizon Desktop Editor**, assembling `AFTERLIGHT_SCENE_MANIFEST.md`, Preview `11/11` checks | **`NOT TESTED`** / **`BLOCKED`** | Preserved as independent fallback target; requires opening Desktop Editor on user machine |
+| **5. Physical Mobile Device Verification** | `MOB-01`–`MOB-12` on real iOS & Android hardware inside Meta Horizon app | **`NOT TESTED`** / **`BLOCKED`** | Visual layout, notch fit, audio halt, and PPV persistence on phones are unverified |
 
 ---
 
-## 3. Desktop Editor Fallback Policy
-Meta **Horizon Studio** builds on and expands **Meta Horizon Desktop Editor** with the same `horizon/core` and `horizon/ui` TypeScript component model. Both workflows use the identical `horizon-worlds/afterlight/` package (`1 -> 5` script import order + `docs/AFTERLIGHT_SCENE_MANIFEST.md`). While direct Studio access is pending, the Desktop Editor assembly workflow in `docs/AFTERLIGHT_EDITOR_FINAL_ASSEMBLY.md` remains 100% preserved and ready.
+## 3. Source API Usage vs. Unverified Runtime Assumptions
+
+| System | Mechanism Used in Code | Classification | Live Verification Status |
+|---|---|---|---|
+| **TypeScript Script Import** | `5` standalone `.ts` modules intended for Horizon World `Scripts` folder (`1 -> 5` dependency order) | **Source API Pattern** (`tsc` + `esbuild` `PASS`) | **`NOT TESTED`** in Horizon Studio · **`NOT TESTED`** in Desktop Editor |
+| **Scene & Visual Progression** | `entity.visible.set(boolean)` across `14` hierarchy groups + `SpawnPoint` | **Source API Pattern** | **`NOT TESTED`** in Horizon Studio · **`NOT TESTED`** in Desktop Editor |
+| **Triggers & Stations** | `connectCodeBlockEvent(this.entity, hz.CodeBlockEvents.OnPlayerEnterTrigger, ...)` | **Source API Pattern** | **`NOT TESTED`** in Horizon Studio · **`NOT TESTED`** in Desktop Editor |
+| **Persistent Player State** | `world.persistentStorage.getPlayerVariable` / `setPlayerVariable(player, 'Afterlight:CampaignState', state)` + `350ms` debounce | **Source API Pattern** *(Payload ~2.5 KB)* | **`NOT TESTED`** in Horizon Studio · **`NOT TESTED`** in Desktop Editor *(confirm live Variable Group Object/JSON limits in both)* |
+| **Mobile Custom UI & Safe Areas** | `ui.UIComponent` + `Screen Overlay` gizmo + `paddingTop: 28` / `paddingBottom: 22` + `ScrollView` + `minHeight: 44` | **Source API Pattern** | **`NOT TESTED`** on physical iOS/Android screens |
+| **Script Execution Mode (Local vs Default)** | `isServerCtx` check (`getLocalPlayer() === getServerPlayer()`) + optional `mobileHudEntity.owner.set(player)` + `AfterlightRequestSyncEvent` | **Defensive Hybrid Pattern** | **`NOT TESTED`** in Horizon Studio · **`NOT TESTED`** in Desktop Editor |
+| **Audio & Particle Feedback** | `entity.as(hz.AudioGizmo)?.play()` / `.stop()` and `entity.as(hz.ParticleGizmo)?.play()` | **Source API Pattern** | **`NOT TESTED`** on iOS/Android Horizon audio drivers |
+| **Preview & Public Publication** | Preview Mode -> Mobile Preview Link -> Public Release | **External Creator Workflow** | **`BLOCKED`** (Requires creator Meta account login) |
+
+---
+
+## 4. Non-Equivalence Policy: Horizon Studio vs. Desktop Editor
+Do **not** assume Meta Horizon Studio and Meta Horizon Desktop Editor execute scripts, `Screen Overlay` ownership, `AudioGizmo.stop()`, or `persistentStorage` Variable Groups identically until **both** environments have been imported and tested separately. Desktop Editor documentation (`docs/AFTERLIGHT_EDITOR_FINAL_ASSEMBLY.md`) remains preserved independently while Horizon Studio access is pending.

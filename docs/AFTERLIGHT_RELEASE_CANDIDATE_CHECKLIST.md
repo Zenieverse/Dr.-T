@@ -19,7 +19,7 @@
 - **Editor Version:** `[PENDING]` · **World ID:** `[PENDING]` · **Date:** `[PENDING]`
 - [ ] New **Blank World** created (not a remix/template) titled `AFTERLIGHT — Rebuild the Last Civilization` (`English`, `Max Players: 1`, Mobile enabled)
 - [ ] 5 scripts copied from `horizon-worlds/afterlight/` cleanly while Editor closed → `0` compile errors & `0` Console warnings
-- [ ] PPV Group `Afterlight` → `CampaignState` created; all `25` `WorldManager` props, `14` triggers, & `MobileHUD_Gizmo` (`Screen Overlay`) wired per `docs/AFTERLIGHT_EDITOR_WIRING_MATRIX.md`
+- [ ] PPV Group `Afterlight` → `CampaignState` created; all `26` `WorldManager` props, `14` triggers, & `MobileHUD_Gizmo` (`Screen Overlay`) wired per `docs/AFTERLIGHT_EDITOR_WIRING_MATRIX.md`
 - [ ] Full Preview campaign playthrough passed: gather all 5 nodes, craft all 5 recipes, build/upgrade all 7 buildings, assign 4 crew roles, research across 3 Eras, resolve Day 3 crisis, test Mute, Skip & Replay Tutorial, verify exit/re-enter PPV save/load, trigger all 3 endings, verify clean Restart
 - [ ] Saved evidence `editor_world_overview.png` + `editor_preview_console.png` under `docs/evidence/afterlight/`
 

@@ -4,7 +4,7 @@
 **Verified Against Actual Package Source (`horizon-worlds/afterlight/`):**
 - **Scripts:** `5` `.ts` files (`AfterlightTypes.ts`, `AfterlightSimulation.ts`, `AfterlightWorldManager.ts`, `AfterlightInteractables.ts`, `AfterlightMobileUI.ts`)
 - **Registered Horizon Components (`5` classes across `3` files):**
-  - `AfterlightWorldManager` (`hz.Component`) — **25 `propsDefinition` entries** (`2` primitive config props, `8` `AudioGizmo` Entity refs, `1` `ParticleGizmo` Entity ref, `14` progression visibility Entity refs)
+  - `AfterlightWorldManager` (`hz.Component`) — **26 `propsDefinition` entries** (`2` primitive config props, `8` `AudioGizmo` Entity refs, `1` `ParticleGizmo` Entity ref, `14` progression visibility Entity refs, `1` optional `mobileHudEntity` ref)
   - `AfterlightResourceNodeTrigger` (`hz.Component`) — `3` props (`nodeId`, optional `audioFeedbackEntity`, optional `particleFeedbackEntity`) → **5 Resource Triggers**
   - `AfterlightBuildingPadTrigger` (`hz.Component`) — `2` props (`buildingId`, `inspectOnly`) → **7 Building Pad Triggers**
   - `AfterlightStationTrigger` (`hz.Component`) — `3` props (`targetTab`, optional `audioFeedbackEntity`, optional `particleFeedbackEntity`) → **2 Station Triggers** (`Research Bench -> "tech"`, `Council Plaza -> "camp"`)
@@ -44,7 +44,7 @@ Assemble the scene tree inside a brand-new Blank World (no template/remix):
 - Every visual progression prop on `AfterlightWorldManager` checks `?.visible.set(...)` safely. If you combine two visuals during early prototyping, leaving a minor group unassigned does not throw—however, wiring all **14 progression entities**, **8 AudioGizmos**, and **1 ParticleGizmo** is required for full Era I -> III + Beacon Stage 1 -> 3 storytelling.
 
 ## 5. Entity References & Property Wiring
-Wire all `25` properties on `WorldManager` (`AfterlightWorldManager`), `5` `nodeId` strings (`orchard`, `river`, `timber`, `quarry`, `ruins`), `7` `buildingId` strings (`shelter`, `waterFilter`, `greenhouse`, `timberMill`, `forge`, `clinic`, `beacon`), and `2` `targetTab` strings (`tech`, `camp`) using the exact table in `docs/AFTERLIGHT_EDITOR_WIRING_MATRIX.md`.
+Wire all `26` properties on `WorldManager` (`AfterlightWorldManager` — `25` core config/audio/VFX/progression props + optional `mobileHudEntity`), `5` `nodeId` strings (`orchard`, `river`, `timber`, `quarry`, `ruins`), `7` `buildingId` strings (`shelter`, `waterFilter`, `greenhouse`, `timberMill`, `forge`, `clinic`, `beacon`), and `2` `targetTab` strings (`tech`, `camp`) using the exact table in `docs/AFTERLIGHT_EDITOR_WIRING_MATRIX.md`.
 
 ## 6. Trigger Configuration
 - Set all **14 Trigger Gizmos** to Detect Players (`OnPlayerEnterTrigger`), roughly `2.5×2×2.5` to `4×2×4` meters around each valley landmark so mobile avatars enter comfortably without pixel-hunting.

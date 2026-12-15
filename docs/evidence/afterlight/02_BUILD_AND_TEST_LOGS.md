@@ -9,5 +9,6 @@ All checks below ran directly in the AI Studio workspace against the actual code
 | **TypeScript Typecheck** | `npm run lint` (`tsc --noEmit`) | **`PASS`** (`0` errors) | Full repo typecheck |
 | **Production Build** | `npm run build` | **`PASS`** | Generates `dist/` Vite bundle (`AfterlightGame` confirmed in `dist/assets/*.js`) and `dist/server.cjs` |
 | **Local Web Routes** | `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/?tab=afterlight` & `/afterlight` | **`PASS`** (`HTTP 200`) | Both tab route and standalone route serve HTML (`TITLE_MENU` & `PLAYING` SSR verified via `react-dom/server`) |
-| **Horizon Studio Live Compile** | Desktop Editor Script Console | **`NOT TESTED`** | Requires opening Horizon Studio / Desktop Editor |
+| **Live Horizon Studio Import & Runtime** | Meta Horizon Studio GUI + Preview | **`NOT TESTED`** | Requires user Meta account & Horizon Studio access (cannot be assumed identical to Desktop Editor) |
+| **Live Desktop Editor Compile & Preview** | Meta Horizon Desktop Editor Script Console | **`NOT TESTED`** | Requires opening Desktop Editor & executing Part A (`11/11`) checklist |
 | **Physical Mobile Playtest** | Meta Horizon mobile app (`iOS`/`Android`) | **`NOT TESTED`** | Requires real smartphone + preview/unlisted Horizon world link |

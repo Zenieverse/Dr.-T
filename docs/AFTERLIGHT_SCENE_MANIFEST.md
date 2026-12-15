@@ -61,7 +61,7 @@ AFTERLIGHT_Valley_World (Root)
 | Entity Name | Type | Suggested Position `(X, Y, Z)` | Script / Component Attached | Required Inspector Property Values |
 |---|---|---|---|---|
 | `Spawn_Dawn_Overlook` | SpawnPoint Gizmo | `(0, 1.5, -18)` facing `+Z` toward Beacon Ridge | Built-in SpawnPoint | Rotation facing `Camp_Hearth_Plaza` & `Beacon_Flame` sightline |
-| `WorldManager` | Empty Entity | `(0, 0, 0)` | `AfterlightWorldManager` | `enablePersistence = true`, `defaultDifficulty = "standard"`, plus all 23 Entity refs below |
+| `WorldManager` | Empty Entity | `(0, 0, 0)` | `AfterlightWorldManager` | `enablePersistence = true`, `defaultDifficulty = "standard"`, plus `23` audio/VFX/progression Entity refs & `1` optional `mobileHudEntity` (`26` props total) |
 | `MobileHUD_Gizmo` | CustomUI Gizmo | `(0, 3, 0)` | `AfterlightMobileUI` | **Display Mode = `Screen Overlay`** |
 | `SFX_Gather` | AudioGizmo | `(0, 1, 0)` | AudioGizmo (2D/Global) | Assign to `WorldManager.gatherAudioEntity` |
 | `SFX_Craft` | AudioGizmo | `(0, 1, 0)` | AudioGizmo (2D/Global) | Assign to `WorldManager.craftAudioEntity` |

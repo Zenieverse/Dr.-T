@@ -63,10 +63,10 @@
 
 ## 4. Horizon World Assembly & Documentation Index
 
-- `horizon-worlds/afterlight/IMPORT_MANIFEST.md` — 5 scripts & Editor assets manifest (`25` WorldManager props, `14` triggers, `1` Screen Overlay UI)
+- `horizon-worlds/afterlight/IMPORT_MANIFEST.md` — 5 scripts & Editor assets manifest (`26` WorldManager props, `14` triggers, `1` Screen Overlay UI)
 - `docs/AFTERLIGHT_META_HORIZON_GUIDE.md` — Step-by-step Desktop Editor import, cache-safety, blank-world compliance & wiring guide
 - `docs/AFTERLIGHT_EDITOR_FINAL_ASSEMBLY.md` — Phase 4C 12-point assembly, preview sequence & closed-editor save/recovery guide
-- `docs/AFTERLIGHT_EDITOR_WIRING_MATRIX.md` — Property-by-property wiring matrix (`25` `AfterlightWorldManager` props + `14` triggers + `1` Screen Overlay gizmo)
+- `docs/AFTERLIGHT_EDITOR_WIRING_MATRIX.md` — Property-by-property wiring matrix (`26` `AfterlightWorldManager` props + `14` triggers + `1` Screen Overlay gizmo)
 - `docs/AFTERLIGHT_SCENE_MANIFEST.md` — Complete entity-by-entity build sheet with hierarchy, `(X, Y, Z)` positions, triggers, UI, Audio/VFX & PPV schema
 - `docs/AFTERLIGHT_RELEASE_CANDIDATE_CHECKLIST.md` — Gates A–E Release Candidate checklist, verified Devpost rules, cover-art spec & freeze rules
 - `docs/AFTERLIGHT_ACCEPTANCE_AND_MOBILE_QA.md` — Editor Acceptance (`11/11`) + Mobile Checklist
