@@ -1,6 +1,6 @@
 # AFTERLIGHT — Meta Horizon Editor Acceptance & Real Mobile QA Checklists
 
-> **Important Scope Notice:** Automated Node.js tests (`npm run test:afterlight` `8/8` and `npm run test:afterlight:horizon` `12/12`) verify simulation parity, TypeScript bundling (`esbuild`), and mocked component wiring only. They are **NOT** a substitute for importing into **Meta Horizon Desktop Editor** or testing on a **physical mobile phone** inside the Meta Horizon app. Every table below keeps **Actual Result / Status** open (`[PENDING MANUAL RUN]`) until an engineer runs the physical check.
+> **Important Scope Notice:** Automated Node.js tests (`npm run test:afterlight` `9/9` and `npm run test:afterlight:horizon` `13/13`) verify simulation parity, TypeScript bundling (`esbuild`), and mocked component wiring only. They are **NOT** a substitute for importing into **Meta Horizon Desktop Editor** or testing on a **physical mobile phone** inside the Meta Horizon app. Every table below keeps **Actual Result / Status** open (`[PENDING MANUAL RUN]`) until an engineer runs the physical check.
 
 ---
 

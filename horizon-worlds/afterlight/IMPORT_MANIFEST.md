@@ -6,15 +6,17 @@
 
 ---
 
-## 1. Script Files Included (Import All 5 Into Horizon `Scripts`)
+## 1. Script Files Included (Ordered Dependency Copy `1 -> 5` Into Horizon `Scripts`)
 
-| File Path | Role / Entry Component | Dependencies | Registered Component(s) |
-|---|---|---|---|
-| `horizon-worlds/afterlight/AfterlightTypes.ts` | Shared TypeScript interfaces for state, `seed`, `audioMuted`, snapshot, resources, buildings, techs, workers, crises, and outcomes | None (pure types) | None |
-| `horizon-worlds/afterlight/AfterlightSimulation.ts` | Zero-DOM pure simulation engine: 5 resources (capped at `9999`), 5 craft recipes, 7 buildings (`L0–L3`), 4 worker roles, 8 techs (`3 Eras`), deterministic seeded crises/scouting, schema `v1 -> v2` migration (`migrateHorizonCampaign`), 3 endings | `./AfterlightTypes` | None |
-| `horizon-worlds/afterlight/AfterlightWorldManager.ts` | Authoritative World Manager: per-player state lifecycle (`OnPlayerEnterWorld`/`OnPlayerExitWorld`), debounced `persistentStorage` PPV (`Afterlight:CampaignState`), `AudioGizmo` (mute-aware `play`/`stop`) & `ParticleGizmo`, 14 scene visibility groups, `NetworkEvent` + `LocalEvent` dispatch | `horizon/core`, `./AfterlightSimulation`, `./AfterlightTypes` | `AfterlightWorldManager` (`hz.Component`) |
-| `horizon-worlds/afterlight/AfterlightInteractables.ts` | Spatial Trigger Gizmo scripts for 5 valley resource nodes (`orchard`, `river`, `timber`, `quarry`, `ruins`), 7 inspectable building pads, and 2 world UI stations (Research Lab -> `tech`, Council Plaza -> `camp`) | `horizon/core`, `./AfterlightSimulation`, `./AfterlightWorldManager`, `./AfterlightTypes` | `AfterlightResourceNodeTrigger`, `AfterlightBuildingPadTrigger`, `AfterlightStationTrigger` (`hz.Component`) |
-| `horizon-worlds/afterlight/AfterlightMobileUI.ts` | Mobile-first Custom UI Screen Overlay (`Camp`, `Craft`, `Build`, `Tech` tabs, reactive cost/lock labels, non-color `[WARN]`/`[CRIT]` HUD badges, Tutorial Skip & Replay, Pause/Mute/Difficulty, Crisis choices, Ending scorecard, Restart) | `horizon/core`, `horizon/ui`, `./AfterlightSimulation`, `./AfterlightWorldManager`, `./AfterlightTypes` | `AfterlightMobileUI` (`ui.UIComponent`) |
+> **Closed-Editor Rule:** Always close Meta Horizon Desktop Editor completely before copying `.ts` files into the world's `Scripts` folder, and copy/import them in dependency order (`1 -> 5`) so TypeScript module resolution succeeds cleanly on reopen.
+
+| Order | File Path | Role / Entry Component | Dependencies | Registered Component(s) |
+|---|---|---|---|---|
+| **1** | `horizon-worlds/afterlight/AfterlightTypes.ts` | Shared TypeScript interfaces for state, `seed`, `audioMuted`, snapshot, resources, buildings, techs, workers, crises, and outcomes | None (pure types) | None |
+| **2** | `horizon-worlds/afterlight/AfterlightSimulation.ts` | Zero-DOM pure simulation engine: 5 resources (capped at `9999`), 5 craft recipes, 7 buildings (`L0–L3`), 4 worker roles, 8 techs (`3 Eras`), deterministic seeded crises/scouting, schema `v1 -> v2` migration (`migrateHorizonCampaign`), 3 endings | `./AfterlightTypes` | None |
+| **3** | `horizon-worlds/afterlight/AfterlightWorldManager.ts` | Authoritative World Manager: per-player state lifecycle (`OnPlayerEnterWorld`/`OnPlayerExitWorld`), `safePlayerId`, debounced `persistentStorage` PPV (`Afterlight:CampaignState`), `AudioGizmo` (mute-aware `play`/`stop`) & `ParticleGizmo`, 14 scene visibility groups, `NetworkEvent` + `LocalEvent` + `AfterlightRequestSyncEvent` dispatch | `horizon/core`, `./AfterlightSimulation`, `./AfterlightTypes` | `AfterlightWorldManager` (`hz.Component`) |
+| **4** | `horizon-worlds/afterlight/AfterlightInteractables.ts` | Spatial Trigger Gizmo scripts for 5 valley resource nodes (`orchard`, `river`, `timber`, `quarry`, `ruins`), 7 inspectable building pads, and 2 world UI stations (Research Lab -> `tech`, Council Plaza -> `camp`) | `horizon/core`, `./AfterlightSimulation`, `./AfterlightWorldManager`, `./AfterlightTypes` | `AfterlightResourceNodeTrigger`, `AfterlightBuildingPadTrigger`, `AfterlightStationTrigger` (`hz.Component`) |
+| **5** | `horizon-worlds/afterlight/AfterlightMobileUI.ts` | Mobile-first Custom UI Screen Overlay (`Camp`, `Craft`, `Build`, `Tech` tabs, `isServerCtx` server-player guard, `AfterlightRequestSyncEvent` mount sync, reactive cost/lock labels, non-color `[WARN]`/`[CRIT]` HUD badges, Tutorial Skip & Replay, Pause/Mute/Difficulty, Crisis choices, Ending scorecard, Restart) | `horizon/core`, `horizon/ui`, `./AfterlightSimulation`, `./AfterlightWorldManager`, `./AfterlightTypes` | `AfterlightMobileUI` (`ui.UIComponent`) |
 
 ---
 

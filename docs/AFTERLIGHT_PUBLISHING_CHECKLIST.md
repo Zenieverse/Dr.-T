@@ -11,7 +11,7 @@
 
 1. **Originality, Mechanics & Language**
    - [x] **Original Game Logic & Replayability:** Complete 30-day survival economy (5 raw resources, 5 crafting conversions, 7 buildings `L0–L3`, 8 technologies across 3 Eras, 4 worker roles, seeded consequence engine, 3 difficulty presets, `FLOURISHING` / `FRAGILE` / `COLLAPSE` endings).
-   - [x] **Automated Parity Verified:** Web engine (`npm run test:afterlight` `8/8`) and Horizon TS runtime harness (`npm run test:afterlight:horizon` `12/12`) pass without warnings or NaN regressions.
+   - [x] **Automated Parity Verified:** Web engine (`npm run test:afterlight` `9/9`) and Horizon TS runtime harness (`npm run test:afterlight:horizon` `13/13`) pass without warnings or NaN regressions.
    - [x] **Original Assets & License Compliance:** Custom dawn, storm, survivor portrait, and ignited beacon illustrations created specifically for Afterlight (`src/assets/images/afterlight_*.jpg`), plus custom TypeScript systems (`horizon-worlds/afterlight/`). Zero copied competition templates or third-party unlicensed assets.
    - [x] **100% English In-Game Copy:** Verified all HUD strings, alerts, crises, and UI labels in `horizon-worlds/afterlight/*.ts` and `src/afterlight/` are English.
    - [x] **Selected Genre Match:** `Survival & Resource Management`.

@@ -14,6 +14,7 @@ import {
   AfterlightGatherEvent,
   AfterlightOpenTabLocalEvent,
   AfterlightOpenTabNetworkEvent,
+  AfterlightRequestSyncEvent,
   AfterlightResearchEvent,
   AfterlightRestartEvent,
   AfterlightSnapshotLocalEvent,
@@ -117,12 +118,20 @@ export class AfterlightMobileUI extends ui.UIComponent<typeof AfterlightMobileUI
   start() {
     const applySnapshot = (snap: AfterlightSnapshotPayload) => {
       try {
-        const localPlayer = (this.world as { getLocalPlayer?: () => hz.Player | null })?.getLocalPlayer?.();
-        if (snap.targetPlayerId && localPlayer && localPlayer.id !== undefined) {
+        const w = this.world as {
+          getLocalPlayer?: () => hz.Player | null;
+          getServerPlayer?: () => hz.Player | null;
+        };
+        const localPlayer = w?.getLocalPlayer?.();
+        const serverPlayer = w?.getServerPlayer?.();
+        const isServerCtx = Boolean(
+          serverPlayer && localPlayer && String(localPlayer.id) === String(serverPlayer.id)
+        );
+        if (!isServerCtx && snap.targetPlayerId && localPlayer && localPlayer.id !== undefined) {
           if (String(localPlayer.id) !== snap.targetPlayerId) return;
         }
       } catch {
-        // Server or preview context without localPlayer restriction
+        // Safe fallback if localPlayer lookup is unavailable
       }
       this.latestSnapshot = snap;
       this.headerLine.set(`Day ${snap.day}/${snap.maxDays} · Era ${snap.era} · ${snap.weather}`);
@@ -245,6 +254,24 @@ export class AfterlightMobileUI extends ui.UIComponent<typeof AfterlightMobileUI
     };
     this.connectNetworkBroadcastEvent(AfterlightOpenTabNetworkEvent, handleTabOpen);
     this.connectLocalBroadcastEvent(AfterlightOpenTabLocalEvent, handleTabOpen);
+
+    // Request authoritative snapshot if UI mounts after OnPlayerEnterWorld
+    try {
+      const w = this.world as {
+        getLocalPlayer?: () => hz.Player | null;
+        getServerPlayer?: () => hz.Player | null;
+      };
+      const localPlayer = w?.getLocalPlayer?.();
+      const serverPlayer = w?.getServerPlayer?.();
+      const isServerCtx = Boolean(
+        serverPlayer && localPlayer && String(localPlayer.id) === String(serverPlayer.id)
+      );
+      if (!isServerCtx && localPlayer) {
+        this.sendNetworkBroadcastEvent(AfterlightRequestSyncEvent, { player: localPlayer });
+      }
+    } catch {
+      // Safe fallback in server or test context
+    }
   }
 
   private switchTab(tab: HorizonUiTab) {

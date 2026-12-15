@@ -31,6 +31,8 @@
   - Added clear user-facing diagnostics (`describeBlockedGather`, `describeBlockedCraft`, `describeBlockedResearch`) and deterministic seed-driven scouting (`(seed + day * 7 + expeditions * 3) % 4`).
 - **`AfterlightWorldManager.ts`:**
   - Isolated per-player campaign sessions via `playerStates = new Map<string, AfterlightCampaignState>()` + debounced PPV save timers keyed per player, preventing multi-tester state collision and cancelling pending async save timers cleanly on `Restart` or `OnPlayerExitWorld`.
+  - Added `safePlayerId(player)` `try/catch` protection around `player.id` reads for disconnecting player handles.
+  - Added `AfterlightRequestSyncEvent` listener so late-mounting local `AfterlightMobileUI` clients always receive their initial authoritative snapshot.
   - Wired `audioMuted` across all 8 `AudioGizmo` hooks and safely calls `.stop()` on `ambientAudioEntity` when muted.
   - Added `replayTutorial`, `toggleMute`, and `openTab` actions cleanly inside `AfterlightUtilityActionEvent`, plus `AfterlightOpenTabNetworkEvent` / `AfterlightOpenTabLocalEvent`.
 - **`AfterlightInteractables.ts`:**
@@ -38,6 +40,7 @@
   - Validated trigger `nodeId` / `buildingId` / `targetTab` props safely and wrapped optional `AudioGizmo`/`ParticleGizmo` calls in `try/catch`.
 - **`AfterlightMobileUI.ts`:**
   - Upgraded to mobile-first `ui.UIComponent` with reactive cost/unlock tags (`[CRAFT]`, `[NEED MATS]`, `[LOCKED]`, `[BUILD]`, `[DONE]`, `[MAX]`), non-color HUD warning banners (`[WARN: LOW FOOD]`, `[WARN: LOW WATER]`, `[CRIT: HEALTH]`, `[OK]`), Pause-menu `Replay Tutorial`, `SFX: ON / MUTED` toggle, and `44px+` minimum height touch targets across all `Pressable` buttons.
+  - Added `isServerCtx` (`getServerPlayer()`) guard inside `applySnapshot` so Default/Server script contexts never drop targeted snapshots, plus `AfterlightRequestSyncEvent` dispatch on local client mount.
 
 ### Web Reference Build (`src/afterlight/`)
 - **`src/afterlight/engine/gameEngine.ts`:** Added `MAX_RESOURCE_CAPACITY = 9999` clamp and `migrateWebAfterlightState` inside `loadAfterlightState()` for full parity on corrupt/`v1` `localStorage` recovery.
@@ -54,7 +57,7 @@
 | **TypeScript Typecheck / Lint** | `npm run lint` (`tsc --noEmit`) | **PASSED (`0` errors)** | Verified after all Horizon and web edits |
 | **Production Build** | `npm run build` | **PASSED** | Clean Vite + server bundle output |
 
-> **Honest Boundary:** Automated harness runs prove simulation parity, TypeScript bundling, and mocked Horizon component logic only (**`automated`**). Real Horizon runtime behavior (`persistentStorage`, `Screen Overlay` client/server boundaries, and phone touch ergonomics) must still be marked **`editor-verified`** and **`physical-device-verified`** by running the physical gates below.
+> **Honest Boundary & Unresolved SDK Uncertainties:** Automated harness runs prove simulation parity, TypeScript bundling, and mocked Horizon component logic only (**`automated`**). Three Horizon runtime behaviors remain unverified until Desktop Editor Preview & physical phone QA: (1) whether Desktop Editor assigns **Local** or **Default** script ownership to a `Screen Overlay` gizmo, (2) `AudioGizmo.stop()` looping/halt behavior on physical iOS/Android audio drivers, and (3) exact `ScrollView` wrapping/text legibility on `360px` screens. All physical gates below remain **`[PENDING]`** until completed in Horizon Desktop Editor and on a real phone.
 
 ---
 

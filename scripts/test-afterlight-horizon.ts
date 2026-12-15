@@ -90,6 +90,8 @@ class MockBaseComponent {
     clearTimeout: (_id: number) => {},
   };
   public world = {
+    getLocalPlayer: (): any => null,
+    getServerPlayer: (): any => ({ id: 'server-0', name: 'Server' }),
     persistentStorage: {
       getPlayerVariable: <T>(player: { id: string }, key: string): T | undefined => {
         return ppvStore[player.id]?.[key] as T | undefined;
@@ -537,7 +539,7 @@ async function runSuite() {
     );
   }
 
-  // Per-player isolation & Screen Overlay targetPlayerId filtering check
+  // Per-player isolation & Screen Overlay targetPlayerId + getServerPlayer() guard check
   (hud.world as any).getLocalPlayer = () => mockPlayer;
   const mockPlayer2 = { id: 'player-horizon-test-2', name: 'OtherTester' };
   const player1BeforeSnap = latestSnap;
@@ -545,6 +547,35 @@ async function runSuite() {
   assert.equal(latestNetSnap.targetPlayerId, 'player-horizon-test-2');
   assert.equal((hud as any).latestSnapshot.targetPlayerId, mockPlayer.id, 'Screen Overlay ignores snapshots targeted to other players');
   assert.ok(player1BeforeSnap.day >= 1);
+
+  // Server-player context (Default ownership): getLocalPlayer() === getServerPlayer() must NOT drop targeted snapshots
+  const serverHud = new AfterlightMobileUI();
+  serverHud.start();
+  (serverHud.world as any).getLocalPlayer = () => serverHud.world.getServerPlayer();
+  manager.sendNetworkBroadcastEvent(AfterlightGatherEvent, { player: mockPlayer2, nodeId: 'orchard' });
+  assert.equal(
+    (serverHud as any).latestSnapshot?.targetPlayerId,
+    'player-horizon-test-2',
+    'Server/Default ownership UI accepts targeted player snapshots without dropping them'
+  );
+
+  // Late-mounting local UI emits AfterlightRequestSyncEvent and receives current player snapshot
+  const lateHud = new AfterlightMobileUI();
+  (lateHud.world as any).getLocalPlayer = () => mockPlayer;
+  lateHud.start();
+  assert.equal(
+    (lateHud as any).latestSnapshot?.targetPlayerId,
+    mockPlayer.id,
+    'Late-mounting local UI receives authoritative snapshot via AfterlightRequestSyncEvent'
+  );
+
+  // Disconnected player handle reading .id throws safely handled by safePlayerId()
+  const brokenPlayer = {
+    get id(): string {
+      throw new Error('Player disconnected');
+    },
+  };
+  manager.sendNetworkBroadcastEvent(AfterlightGatherEvent, { player: brokenPlayer, nodeId: 'orchard' });
 
   // Mobile UI touch-target & full-width row layout audit
   let pressableCount = 0;

@@ -99,6 +99,10 @@ export const AfterlightOpenTabLocalEvent = new hz.LocalEvent<{
   hint?: string;
 }>('AfterlightOpenTab');
 
+export const AfterlightRequestSyncEvent = new hz.NetworkEvent<{
+  player?: hz.Player;
+}>('AfterlightRequestSync');
+
 export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldManager> {
   static propsDefinition = {
     enablePersistence: { type: hz.PropTypes.Boolean, default: true },
@@ -140,8 +144,19 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
     return raw === 'relaxed' || raw === 'hardship' ? raw : 'standard';
   }
 
+  private safePlayerId(player?: hz.Player): string | undefined {
+    try {
+      if (player && player.id !== undefined && player.id !== null) {
+        return String(player.id);
+      }
+    } catch {
+      // Disconnected player handles may throw when reading .id in Horizon runtime
+    }
+    return undefined;
+  }
+
   private getPlayerKey(player?: hz.Player): string {
-    return player?.id ? String(player.id) : this.activePlayerId;
+    return this.safePlayerId(player) ?? this.activePlayerId;
   }
 
   private getState(player?: hz.Player): AfterlightCampaignState {
@@ -384,6 +399,11 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
       }
     });
 
+    this.connectNetworkBroadcastEvent(AfterlightRequestSyncEvent, (data) => {
+      const st = this.getState(data?.player);
+      this.broadcastSnapshot(st, data?.player);
+    });
+
     this.broadcastSnapshot(initial);
   }
 
@@ -503,7 +523,7 @@ export class AfterlightWorldManager extends hz.Component<typeof AfterlightWorldM
   }
 
   private broadcastSnapshot(state: AfterlightCampaignState, player?: hz.Player) {
-    const targetId = player?.id !== undefined ? String(player.id) : undefined;
+    const targetId = this.safePlayerId(player);
     const snap = buildHorizonSnapshot(state, targetId);
     this.sendLocalBroadcastEvent(AfterlightSnapshotLocalEvent, snap);
     this.sendNetworkBroadcastEvent(AfterlightSnapshotNetworkEvent, snap);

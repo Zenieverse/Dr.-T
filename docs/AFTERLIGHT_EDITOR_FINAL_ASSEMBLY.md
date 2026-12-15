@@ -15,13 +15,13 @@
 
 ## 1. Exact Script Filenames & Destination Folder
 1. Close Meta Horizon Desktop Editor completely before touching external `.ts` files.
-2. Copy all **5** `.ts` files from `horizon-worlds/afterlight/` into your new Horizon world's local `scripts/` folder without renaming:
-   - `scripts/AfterlightTypes.ts`
-   - `scripts/AfterlightSimulation.ts`
-   - `scripts/AfterlightWorldManager.ts`
-   - `scripts/AfterlightInteractables.ts`
-   - `scripts/AfterlightMobileUI.ts`
-3. Do not import web React/DOM modules (`src/afterlight/`) into the Horizon `scripts/` folder.
+2. Copy all **5** `.ts` files from `horizon-worlds/afterlight/` into your new Horizon world's local `Scripts` folder in dependency order (`1 -> 5`) without renaming:
+   1. `(Horizon World Scripts)/AfterlightTypes.ts`
+   2. `(Horizon World Scripts)/AfterlightSimulation.ts`
+   3. `(Horizon World Scripts)/AfterlightWorldManager.ts`
+   4. `(Horizon World Scripts)/AfterlightInteractables.ts`
+   5. `(Horizon World Scripts)/AfterlightMobileUI.ts`
+3. Do not import web React/DOM modules (`src/afterlight/`) into the Horizon `Scripts` folder.
 
 ## 2. Script Attachment Targets
 - Empty Entity **`WorldManager`** → Attach **`AfterlightWorldManager`**
@@ -57,7 +57,7 @@ Wire all `25` properties on `WorldManager` (`AfterlightWorldManager`), `5` `node
 
 ## 8. Custom UI Configuration (`MobileHUD_Gizmo`)
 - Set **Display Mode** to **Screen Overlay** so `AfterlightMobileUI` binds smoothly on mobile phones without world-space occlusion.
-- `AfterlightMobileUI` listens on both `AfterlightSnapshotNetworkEvent` and `AfterlightSnapshotLocalEvent`, filters updates cleanly via `targetPlayerId` against `world.getLocalPlayer()`, and enforces `minHeight: 44` across all `Pressable` buttons.
+- `AfterlightMobileUI` listens on both `AfterlightSnapshotNetworkEvent` and `AfterlightSnapshotLocalEvent`, guards Default/Server execution contexts via `world.getServerPlayer()`, filters Local updates via `targetPlayerId` against `world.getLocalPlayer()`, emits `AfterlightRequestSyncEvent` on client mount so initial snapshots are never missed, and enforces `minHeight: 44` across all `Pressable` buttons.
 
 ## 9. Persistent Variable Configuration
 - Open **Systems → Variable Groups** in Desktop Editor.

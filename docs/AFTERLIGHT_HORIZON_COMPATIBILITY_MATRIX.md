@@ -5,7 +5,7 @@
 - Scripting Your World Reference (`https://developers.meta.com/horizon/learn/videos/scripting-your-world/`)
 - Meta Horizon Creator Competition: Game Build 2026 Official Rules (`https://mhcp-game-build.devpost.com/rules`)
 
-**Audit Date:** December 13, 2026
+**Audit Date:** December 14, 2026 *(Phase 5 SDK Audit)*
 
 ---
 
@@ -47,7 +47,7 @@
 | Feature / System | Verified Horizon API | Compatibility Status | Notes |
 |---|---|---|---|
 | Browser `localStorage` | Web Storage API | **Unsupported** in Horizon Worlds | Must not be used in `horizon-worlds/afterlight/`. |
-| Horizon Player Persistent Variables (PPV) | `this.world.persistentStorage.getPlayerVariable<T>(player, key)` / `setPlayerVariable(player, key, value)` | **Requires adaptation** + **Awaiting real-environment verification** | Requires creating a Variable Group in Horizon Studio (`AfterlightSave:campaignJson` or numeric fields) and debouncing async writes cleanly to avoid race conditions. Falls back to in-memory session state if PPV key is not yet configured in the Editor. |
+| Horizon Player Persistent Variables (PPV) | `this.world.persistentStorage.getPlayerVariable<T>(player, key)` / `setPlayerVariable(player, key, value)` | **Requires adaptation** + **Awaiting real-environment verification** | Requires creating Variable Group `Afterlight` with variable `CampaignState` (`Afterlight:CampaignState`) in Horizon Studio and debouncing async writes cleanly to avoid race conditions. Falls back to in-memory session state if the PPV key is not yet configured in the Editor. |
 
 ---
 
@@ -59,3 +59,18 @@
 | Mobile Compatibility | Playable on mobile phone (Meta Horizon mobile app / Editor mobile preview) | **Awaiting real-environment verification** |
 | Entry Window & Freeze Rule | First published **Nov 23 – Dec 18, 2026 (1:00 PM PT)**; **no updates, unpublishing, or privating after Dec 18, 2026 1:00 PM PT** until winners announced | Enforced in `docs/AFTERLIGHT_PUBLISHING_CHECKLIST.md`. |
 | Genre & Language | `Survival & Resource Management` · English in-game text | **Directly compatible** (100% English copy verified). |
+
+---
+
+## 6. Phase 5 Official SDK Audit & Unresolved Runtime Uncertainties
+
+### Verified SDK Safeguards Implemented in Code
+- **`ui.UIComponent.initializeUI()`:** Confirmed US English method signature (`initializeUI()`) against `developers.meta.com/horizon/` Custom UI APIs.
+- **Server-Player vs Local-Player Guard (`AfterlightMobileUI.ts`):** `world.getLocalPlayer()` returns `world.getServerPlayer()` when a script executes in Default/Server ownership context. `applySnapshot` now computes `isServerCtx` (`localPlayer.id === serverPlayer.id`) so Default-mode UI gizmos do not drop targeted snapshots, while still isolating per-player snapshots in Local ownership mode.
+- **Late-Mount Initial State Sync (`AfterlightRequestSyncEvent`):** When `AfterlightMobileUI.start()` runs in non-server Local ownership mode (`!isServerCtx && localPlayer`), it broadcasts `AfterlightRequestSyncEvent` so `AfterlightWorldManager` re-sends the player's current snapshot even if UI mounts after `OnPlayerEnterWorld`.
+- **Disconnected Handle Safety (`safePlayerId`):** `AfterlightWorldManager.safePlayerId()` wraps `player.id` reads in `try/catch` to avoid throws on disconnecting player handles.
+
+### Unresolved Runtime Uncertainties (Must Verify in Horizon Desktop Editor & Physical Phone)
+1. **`Screen Overlay` Script Execution Ownership:** Whether Horizon Desktop Editor runs `MobileHUD_Gizmo` (`Screen Overlay`) in **Local** ownership per player or **Default** server ownership cannot be proven outside the Editor (`isServerCtx` makes both safe, but visual behavior must be confirmed in Preview Mode).
+2. **`AudioGizmo.stop()` Mobile Audio Driver Behavior:** Calling `.stop()` on `ambientAudioEntity` when toggling `SFX: MUTED` is syntactically valid against `horizon/core`, but clean looping/stop behavior across iOS and Android Horizon clients requires real-device testing.
+3. **`ScrollView` & Long Label Wrapping on Compact Phones:** `ScrollView` content height, wrapping inside `Craft`/`Build`/`Tech` rows, and safe-area margins around phone notches/home indicators on `360px`-wide screens cannot be visually proven in headless Node.js and require mobile QA captures (`MOB-01`–`MOB-12`).
