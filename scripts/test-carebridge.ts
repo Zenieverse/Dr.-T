@@ -410,6 +410,7 @@ async function main() {
         if (store.has(k)) throw new Error('Key already exists');
         store.set(k, v);
       },
+      kvsGetApproval: async (k) => store.get(k),
       kvsSetIfAbsent: async (k, v) => {
         if (store.has(k)) return false;
         store.set(k, v);
