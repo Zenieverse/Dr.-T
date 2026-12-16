@@ -77,9 +77,9 @@ export interface CareBridgeForgeAdapters {
   getUserAccountId: () => string;
   kvsGet: <T = unknown>(key: string) => Promise<T | undefined>;
   kvsSet: (key: string, value: unknown) => Promise<void>;
-  kvsSetApproval: (key: string, value: unknown) => Promise<void>;
+  kvsSetApproval: (key: string, value: unknown, ttlSeconds: number) => Promise<void>;
   kvsGetApproval: <T = unknown>(key: string) => Promise<T | undefined>;
-  kvsSetIfAbsent: (key: string, value: unknown) => Promise<boolean>;
+  kvsSetIfAbsent: (key: string, value: unknown, ttlSeconds: number) => Promise<boolean>;
   kvsDelete: (key: string) => Promise<void>;
   fetchJsmServiceDesks: () => Promise<ForgeJsmServiceDeskSummary[]>;
   fetchJsmRequests: () => Promise<ForgeJsmRequestSummary[]>;
@@ -287,6 +287,7 @@ interface StoredJsmFollowUpApproval {
 }
 
 const JSM_APPROVAL_TTL_SECONDS = 300;
+const JSM_APPROVAL_TOMBSTONE_TTL_SECONDS = 600;
 
 function normalizeJsmApprovalPayload(input: JsmFollowUpApprovalPayload): JsmFollowUpApprovalPayload {
   return {
@@ -320,7 +321,7 @@ export async function prepareJsmFollowUpApprovalInForge(
     payloadDigest: jsmApprovalDigest(payload),
     expiresAt,
   };
-  await adapters.kvsSetApproval(jsmApprovalStorageKey(accountId, approvalToken), record);
+  await adapters.kvsSetApproval(jsmApprovalStorageKey(accountId, approvalToken), record, JSM_APPROVAL_TTL_SECONDS);
   return {
     approvalToken,
     expiresAt: new Date(expiresAt).toISOString(),
@@ -363,6 +364,7 @@ async function consumeJsmFollowUpApproval(
       payloadDigest: record.payloadDigest,
       expiresAt: record.expiresAt,
     },
+    JSM_APPROVAL_TOMBSTONE_TTL_SECONDS,
   );
   if (!claimed) {
     throw new CareBridgeForgeError('APPROVAL_ALREADY_USED', 'This approval has already been used. Prepare a new confirmation.');
