@@ -51,7 +51,7 @@ CareBridge lives in `apps/carebridge-forge/` and currently has the explicit plac
 
 ### 3.1 Prepare an authenticated Codespace
 
-Use Node.js 22 and install the current Forge CLI (the official CLI documentation lists 16.1.0 as the current performance release on 2026-12-16):
+Use Node.js 22 and install the latest stable Forge CLI using Atlassian's official installation instructions:
 
 ```bash
 node --version
@@ -87,7 +87,7 @@ Immediately inspect `manifest.yml` and confirm `app.id` is a real Forge ARI, not
 The repository includes `package-lock.json`; use `npm ci` for a reproducible dependency install.
 
 ```bash
-cd /workspaces/Dr.-T/apps/carebridge-forge
+cd apps/carebridge-forge
 npm ci
 npm run build:ui
 npm run typecheck
