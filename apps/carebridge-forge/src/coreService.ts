@@ -370,10 +370,10 @@ export async function createJsmFollowUpConfirmedInForge(
   await consumeJsmFollowUpApproval(adapters, input.approvalToken, payload);
 
   const created = await adapters.createJsmRequest({
-    serviceDeskId,
-    requestTypeId,
-    summary,
-    description,
+    serviceDeskId: payload.serviceDeskId,
+    requestTypeId: payload.requestTypeId,
+    summary: payload.summary,
+    description: payload.description,
   });
 
   const vault = await loadCareVault(adapters);
