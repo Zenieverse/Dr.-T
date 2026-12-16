@@ -343,14 +343,16 @@ async function consumeJsmFollowUpApproval(
   const challengeKey = jsmApprovalStorageKey(accountId, token);
   const record = await adapters.kvsGetApproval<StoredJsmFollowUpApproval>(challengeKey);
   if (!record || record.accountId !== accountId || record.expiresAt <= Date.now()) {
+    if (record && record.expiresAt <= Date.now()) await adapters.kvsDelete(challengeKey).catch(() => undefined);
     throw new CareBridgeForgeError('APPROVAL_EXPIRED_OR_INVALID', 'The approval has expired or is invalid. Review the request again.');
   }
   if (record.payloadDigest !== jsmApprovalDigest(payload)) {
     throw new CareBridgeForgeError('APPROVAL_PAYLOAD_MISMATCH', 'The request changed after approval. Review it again before creating it.');
   }
 
-  // FAIL_IF_EXISTS is an atomic KVS create operation: only one concurrent invocation
-  // can claim this token. This prevents both replay and parallel double-submission.
+  // The Forge Custom Entity Store's FAIL_IF_EXISTS conditional create is atomic:
+  // only one concurrent invocation can claim this token. The claim is retained as
+  // a replay tombstone even if the upstream write outcome is uncertain.
   const claimed = await adapters.kvsSetIfAbsent(
     `${challengeKey}:consumed`,
     { consumedAt: Date.now() },
