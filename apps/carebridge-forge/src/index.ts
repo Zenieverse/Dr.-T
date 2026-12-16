@@ -45,7 +45,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
         };
       }).entity('carebridge-approval-claims');
       try {
-        await entity.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS' });
+        await entity.set(key, { accountId, claimedAt: Date.now() }, { keyPolicy: 'FAIL_IF_EXISTS' });
         return true;
       } catch (error) {
         const existing = await entity.get(key).catch(() => undefined);
