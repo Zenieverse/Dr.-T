@@ -48,6 +48,16 @@ jobs:
       - name: Build Forge Custom UI bundle
         run: npm run build:ui
 
+      - name: Validate Forge manifest structure and registration gate
+        run: |
+          npm run validate:manifest -- --allow-unregistered
+          if node scripts/validate-manifest.mjs; then
+            echo "ERROR: strict manifest validation unexpectedly accepted an unregistered or invalid app ID."
+            exit 1
+          else
+            echo "PASS: strict manifest validation blocks the unregistered CareBridge app ID."
+          fi
+
       - name: Check Rovo agent and function-key limits
         run: |
           node --input-type=module <<'NODE'
