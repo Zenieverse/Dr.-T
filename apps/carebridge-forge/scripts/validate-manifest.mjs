@@ -38,7 +38,7 @@ if (!/runtime:\s*\n\s*name:\s*nodejs22\.x/.test(manifestText)) {
 }
 
 const allowUnregistered = process.argv.includes('--allow-unregistered');
-const appIdMatch = manifestText.match(/^\\s*id:\\s*(\\S+)\\s*$/m);
+const appIdMatch = manifestText.match(/^\s*id:\s*(\S+)\s*$/m);
 if (!appIdMatch) {
   fail('manifest.yml must declare app.id');
 }
