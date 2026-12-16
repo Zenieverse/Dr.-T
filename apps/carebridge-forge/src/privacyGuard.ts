@@ -78,6 +78,14 @@ export function assertMinimizedFollowUpText(text: string, fieldLabel = 'Text'): 
     throw new CareBridgeForgeError('EMPTY_FIELD', `${fieldLabel} is required.`);
   }
   assertNoSensitiveIdentifiers(trimmed, fieldLabel);
+  for (const diag of DIAGNOSTIC_CLAIM_PATTERNS) {
+    if (diag.test(trimmed)) {
+      throw new CareBridgeForgeError(
+        'NON_DIAGNOSTIC_POLICY_BLOCKED',
+        `${fieldLabel} cannot contain medical diagnoses or medication instructions.`
+      );
+    }
+  }
   return trimmed.slice(0, 400);
 }
 
