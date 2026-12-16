@@ -105,3 +105,9 @@ References:
 - CI run #32: https://github.com/Zenieverse/Dr.-T/actions/runs/49732697154
 - Official rules: https://codegeist2026.devpost.com/rules
 - Official challenge page: https://codegeist2026.devpost.com/
+
+## Engineering verification update — 2026-12-16
+
+PR #17 corrected the over-escaped `app.id` regular expression in the manifest validator and was merged to `main` at `2f8dc223c49628af3dd559ba44327eaa6ed487b2`. Its repair commit is `ea3c5bae234a8d47b8f95bc1b2411b6a1d7ef74d`. CareBridge Forge Verification run #35 passed all workflow steps, including TypeScript, backend approval-security tests, Custom UI build, manifest structural/strict registration-gate validation, and Rovo/function-key checks. This is repository CI evidence only. The CareBridge Forge App ID remains a placeholder; no authenticated Forge registration, deployment, or installation has been established. Vercel preview deployments were separately blocked by a daily free-tier quota and are not Forge CI results.
+
+The submission remains a draft and must not be represented as judge-installable or submitted. Complete the authenticated Forge and live acceptance gates, obtain a working installation path, record a signed-in walkthrough, publish the under-five-minute demo, and then submit. Keep clinical data out of public demo material and use synthetic-only fixtures.
