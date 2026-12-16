@@ -35,13 +35,19 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     kvsGet: <T>(key: string) => kvs.get<T>(key),
     kvsSet: (key: string, value: unknown) => kvs.set(key, value),
     kvsSetApproval: (key: string, value: unknown, ttlSeconds: number) =>
-      kvs.set(key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' }),
+      (kvs.set as unknown as (key: string, value: unknown, options?: { ttl?: { unit: 'SECONDS'; value: number }; keyPolicy?: 'FAIL_IF_EXISTS' }) => Promise<void>)(
+        key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' }
+      ),
     kvsSetIfAbsent: async (key: string, value: unknown, ttlSeconds: number) => {
       try {
-        await kvs.set(key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' });
+        await (kvs.set as unknown as (key: string, value: unknown, options?: { ttl?: { unit: 'SECONDS'; value: number }; keyPolicy?: 'FAIL_IF_EXISTS' }) => Promise<void>)(
+          key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' }
+        );
         return true;
-      } catch {
-        return false;
+      } catch (error) {
+        const existing = await kvs.get(key).catch(() => undefined);
+        if (existing !== undefined) return false;
+        throw error;
       }
     },
     kvsDelete: (key: string) => kvs.delete(key),
