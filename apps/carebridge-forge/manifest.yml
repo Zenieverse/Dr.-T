@@ -176,6 +176,10 @@ app:
             type: string
           claimedAt:
             type: integer
+          payloadDigest:
+            type: string
+          expiresAt:
+            type: integer
 
 permissions:
   scopes:
