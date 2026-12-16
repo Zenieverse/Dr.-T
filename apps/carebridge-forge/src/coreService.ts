@@ -345,8 +345,11 @@ async function consumeJsmFollowUpApproval(
   const accountId = adapters.getUserAccountId();
   const challengeKey = jsmApprovalStorageKey(accountId, token);
   const record = await adapters.kvsGetApproval<StoredJsmFollowUpApproval>(challengeKey);
-  if (!record || record.accountId !== accountId || Date.parse(record.expiresAt) <= Date.now()) {
-    if (record && record.expiresAt <= Date.now()) await adapters.kvsDelete(challengeKey).catch(() => undefined);
+  const expiresAtMs = record ? Date.parse(record.expiresAt) : Number.NaN;
+  if (!record || record.accountId !== accountId || !Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
+    if (record && (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now())) {
+      await adapters.kvsDelete(challengeKey).catch(() => undefined);
+    }
     throw new CareBridgeForgeError('APPROVAL_EXPIRED_OR_INVALID', 'The approval has expired or is invalid. Review the request again.');
   }
   if (record.payloadDigest !== jsmApprovalDigest(payload)) {
