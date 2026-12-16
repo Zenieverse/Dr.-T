@@ -281,9 +281,9 @@ interface JsmFollowUpApprovalPayload {
 
 interface StoredJsmFollowUpApproval {
   accountId: string;
-  claimedAt: number;
+  claimedAt: string;
   payloadDigest: string;
-  expiresAt: number;
+  expiresAt: string;
 }
 
 const JSM_APPROVAL_TTL_SECONDS = 300;
@@ -317,14 +317,14 @@ export async function prepareJsmFollowUpApprovalInForge(
   const expiresAt = Date.now() + JSM_APPROVAL_TTL_SECONDS * 1000;
   const record: StoredJsmFollowUpApproval = {
     accountId,
-    claimedAt: 0,
+    claimedAt: '',
     payloadDigest: jsmApprovalDigest(payload),
-    expiresAt,
+    expiresAt: new Date(expiresAt).toISOString(),
   };
   await adapters.kvsSetApproval(jsmApprovalStorageKey(accountId, approvalToken), record, JSM_APPROVAL_TTL_SECONDS);
   return {
     approvalToken,
-    expiresAt: new Date(expiresAt).toISOString(),
+    expiresAt: record.expiresAt,
     requestPreview: {
       serviceDeskId: payload.serviceDeskId,
       requestTypeId: payload.requestTypeId,
@@ -345,7 +345,7 @@ async function consumeJsmFollowUpApproval(
   const accountId = adapters.getUserAccountId();
   const challengeKey = jsmApprovalStorageKey(accountId, token);
   const record = await adapters.kvsGetApproval<StoredJsmFollowUpApproval>(challengeKey);
-  if (!record || record.accountId !== accountId || record.expiresAt <= Date.now()) {
+  if (!record || record.accountId !== accountId || Date.parse(record.expiresAt) <= Date.now()) {
     if (record && record.expiresAt <= Date.now()) await adapters.kvsDelete(challengeKey).catch(() => undefined);
     throw new CareBridgeForgeError('APPROVAL_EXPIRED_OR_INVALID', 'The approval has expired or is invalid. Review the request again.');
   }
@@ -360,7 +360,7 @@ async function consumeJsmFollowUpApproval(
     `${challengeKey}:consumed`,
     {
       accountId,
-      claimedAt: Date.now(),
+      claimedAt: new Date().toISOString(),
       payloadDigest: record.payloadDigest,
       expiresAt: record.expiresAt,
     },
