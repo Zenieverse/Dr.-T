@@ -4,7 +4,7 @@
 **Project:** Dr. T by Zenieverse — VitalGarden v2.0.0-r2  
 **Release branch:** `feat/presage-vitalgarden-round2`  
 **Challenge tag:** `#presagechallenge`  
-**Official entry deadline:** December 27, 2026, 11:59 PM Pacific Time
+**Official entry deadline:** December 27, 2026, 11:59 PM PST (December 28, 2026, 2:59 PM in Vietnam, UTC+7)
 
 > This is a preparation draft, not a published entry or proof of completed acceptance. Do not publish until all required evidence exists.
 
@@ -71,7 +71,7 @@ Open the application and select the VitalGarden tab. Exact runtime, camera permi
 
 The official Round Two rules require a single published DEV submission post using the submission template and `#presagechallenge`, a functional app using at least one live Presage signal, a public code repository with setup instructions, a demo video showing SDK integration and live signal(s), and a Consent and Data Handling section disclosing camera consent and relevant data storage, sharing, retention, deletion, SDK telemetry and optional AI use. Include judge testing instructions/credentials if login is required.
 
-Eligibility and format: participants must be 18 or older; team submissions are not allowed; one entry per participant; the project must be new and must not reuse/resubmit the November entry. English submissions are required for prize eligibility. No diagnosis/treatment claims, medical decision-making or covert/non-consensual monitoring.
+Eligibility and format: participants must be 18 or older; **individual entries only — no team submissions**; one entry per participant; the project must be new and must not reuse/resubmit the November entry. English submissions are required for prize eligibility. Eligibility is also subject to DEV/MLH general contest rules and country restrictions; verify the entrant's eligibility before publishing. No diagnosis/treatment claims, medical decision-making or covert/non-consensual monitoring.
 
 Potential categories (select only if the final demo clearly supports them):
 - Best Accessibility or Wellbeing Use — strong fit if consent, usability, accessibility and responsible data handling are demonstrated.
@@ -97,7 +97,9 @@ Official contest rules: https://dev.to/page/presage-2026-12-09-contest-rules
 - [ ] Public 2–3 minute demo video showing the real live signal.
 - [ ] Consent and Data Handling statement reviewed against actual implementation and SDK telemetry.
 - [ ] Attribution for non-generic third-party/open-source components.
+- [ ] Entrant confirms 18+ and individual-entry status; country eligibility checked against general rules.
 - [ ] DEV submission uses the official template, one entry only, English, and `#presagechallenge`.
+- [ ] Select both prize categories only if the recorded product genuinely demonstrates both criteria.
 - [ ] DEV post URL and publication confirmation recorded.
 
 ## Demo outline (record only after acceptance)
