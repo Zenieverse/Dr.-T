@@ -77,8 +77,9 @@ export interface CareBridgeForgeAdapters {
   getUserAccountId: () => string;
   kvsGet: <T = unknown>(key: string) => Promise<T | undefined>;
   kvsSet: (key: string, value: unknown) => Promise<void>;
-  kvsSetApproval: (key: string, value: unknown, ttlSeconds: number) => Promise<void>;
-  kvsSetIfAbsent: (key: string, value: unknown, ttlSeconds: number) => Promise<boolean>;
+  kvsSetApproval: (key: string, value: unknown) => Promise<void>;
+  kvsGetApproval: <T = unknown>(key: string) => Promise<T | undefined>;
+  kvsSetIfAbsent: (key: string, value: unknown) => Promise<boolean>;
   kvsDelete: (key: string) => Promise<void>;
   fetchJsmServiceDesks: () => Promise<ForgeJsmServiceDeskSummary[]>;
   fetchJsmRequests: () => Promise<ForgeJsmRequestSummary[]>;
@@ -318,7 +319,7 @@ export async function prepareJsmFollowUpApprovalInForge(
     payloadDigest: jsmApprovalDigest(payload),
     expiresAt,
   };
-  await adapters.kvsSetApproval(jsmApprovalStorageKey(accountId, approvalToken), record, JSM_APPROVAL_TTL_SECONDS);
+  await adapters.kvsSetApproval(jsmApprovalStorageKey(accountId, approvalToken), record);
   return {
     approvalToken,
     expiresAt: new Date(expiresAt).toISOString(),
@@ -341,7 +342,7 @@ async function consumeJsmFollowUpApproval(
   }
   const accountId = adapters.getUserAccountId();
   const challengeKey = jsmApprovalStorageKey(accountId, token);
-  const record = await adapters.kvsGet<StoredJsmFollowUpApproval>(challengeKey);
+  const record = await adapters.kvsGetApproval<StoredJsmFollowUpApproval>(challengeKey);
   if (!record || record.accountId !== accountId || record.expiresAt <= Date.now()) {
     throw new CareBridgeForgeError('APPROVAL_EXPIRED_OR_INVALID', 'The approval has expired or is invalid. Review the request again.');
   }
@@ -354,7 +355,6 @@ async function consumeJsmFollowUpApproval(
   const claimed = await adapters.kvsSetIfAbsent(
     `${challengeKey}:consumed`,
     { consumedAt: Date.now() },
-    JSM_APPROVAL_USED_TTL_SECONDS
   );
   if (!claimed) {
     throw new CareBridgeForgeError('APPROVAL_ALREADY_USED', 'This approval has already been used. Prepare a new confirmation.');
