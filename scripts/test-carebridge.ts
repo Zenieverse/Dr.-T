@@ -400,6 +400,7 @@ async function main() {
   // 8. Forge Core Service + Rovo 4 Actions Unit Tests (In-Memory Adapter Fixture)
   await test('Forge coreService and all 4 Rovo action handlers preserve non-diagnostic & unverified rules', async () => {
     const store = new Map<string, any>();
+    let jsmCreateCalls = 0;
     const adapters: CareBridgeForgeAdapters = {
       getUserAccountId: () => 'atlassian-acc-777',
       kvsGet: async (k) => store.get(k),
@@ -431,7 +432,9 @@ async function main() {
         },
       ],
       fetchJsmRequestByKey: async () => null,
-      createJsmRequest: async (input) => ({
+      createJsmRequest: async (input) => {
+        jsmCreateCalls += 1;
+        return ({
         issueId: '100',
         issueKey: 'CARE-100',
         serviceDeskId: input.serviceDeskId,
@@ -440,7 +443,8 @@ async function main() {
         status: 'Waiting for support',
         createdDate: '2026-11-24T01:00:00Z',
         openUrl: '/servicedesk/customer/portal/1/CARE-100',
-      }),
+      });
+      },
       searchConfluencePages: async () => [
         {
           id: '701',
@@ -500,6 +504,32 @@ async function main() {
       () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: replayApproval.approvalToken }),
       (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_EXPIRED_OR_INVALID'
     );
+
+    const crossActorApproval = await prepareJsmFollowUpApprovalInForge(adapters, requestPayload);
+    const otherActor = { ...adapters, getUserAccountId: () => 'different-atlassian-account' };
+    await assert.rejects(
+      () => createJsmFollowUpConfirmedInForge(otherActor, { ...requestPayload, approvalToken: crossActorApproval.approvalToken }),
+      (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_EXPIRED_OR_INVALID'
+    );
+
+    const expiringApproval = await prepareJsmFollowUpApprovalInForge(adapters, requestPayload);
+    const expiringKey = [...store.keys()].find((key) => key.endsWith(expiringApproval.approvalToken));
+    assert.ok(expiringKey, 'expiry challenge is stored');
+    store.set(expiringKey!, { ...store.get(expiringKey!), expiresAt: Date.now() - 1 });
+    await assert.rejects(
+      () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: expiringApproval.approvalToken }),
+      (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_EXPIRED_OR_INVALID'
+    );
+    assert.equal(store.has(expiringKey!), false, 'expired challenge is removed');
+
+    const concurrentApproval = await prepareJsmFollowUpApprovalInForge(adapters, requestPayload);
+    const concurrentResults = await Promise.allSettled([
+      createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: concurrentApproval.approvalToken }),
+      createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: concurrentApproval.approvalToken }),
+    ]);
+    assert.equal(concurrentResults.filter((result) => result.status === 'fulfilled').length, 1);
+    assert.equal(concurrentResults.filter((result) => result.status === 'rejected').length, 1);
+    assert.equal(jsmCreateCalls, 2, 'only one additional JSM POST is made for a concurrent duplicate');
 
     const brief = await buildCareReentryBriefInForge(adapters, {});
     assert.equal(brief.aiGeneratedSuggestionUnconfirmed.humanReviewed, false);
