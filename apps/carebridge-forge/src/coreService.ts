@@ -178,6 +178,28 @@ export async function getCareWorkspaceSnapshot(
   };
 }
 
+function validateTaskPriority(value?: string): ForgeCareTask['priority'] {
+  if (value === undefined || value === '') return 'routine';
+  const allowed: ForgeCareTask['priority'][] = ['routine', 'soon', 'time_sensitive'];
+  if (!allowed.includes(value as ForgeCareTask['priority'])) {
+    throw new CareBridgeForgeError('INVALID_TASK_PRIORITY', 'Priority must be routine, soon, or time_sensitive.');
+  }
+  return value as ForgeCareTask['priority'];
+}
+
+function validateTaskDueDate(value?: string): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  const raw = String(value);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) {
+    throw new CareBridgeForgeError('INVALID_TASK_DUE_DATE', 'Due date must use YYYY-MM-DD format.');
+  }
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw) {
+    throw new CareBridgeForgeError('INVALID_TASK_DUE_DATE', 'Due date must be a real calendar date.');
+  }
+  return raw;
+}
+
 export async function recordCareTaskInForge(
   adapters: CareBridgeForgeAdapters,
   input: {
@@ -193,7 +215,9 @@ export async function recordCareTaskInForge(
   const vault = await loadCareVault(adapters);
   const contextRef = assertMinimizedFollowUpText(input.contextRef || vault.navigationContext, 'Context reference');
   const description = assertMinimizedFollowUpText(input.description, 'Task description');
-  const assignee = (input.responsibleAssignee || 'Care Coordinator').trim().slice(0, 80);
+  const assignee = String(input.responsibleAssignee || '').trim().slice(0, 80) || 'Care Coordinator';
+  const priority = validateTaskPriority(input.priority);
+  const dueDate = validateTaskDueDate(input.dueDate);
 
   let linkedReq: ForgeJsmRequestSummary | null = null;
   if (input.jsmRequestKey) {
@@ -218,8 +242,8 @@ export async function recordCareTaskInForge(
     id: `cb-task-${Date.now().toString(36)}`,
     contextRef,
     description,
-    priority: input.priority || 'routine',
-    dueDate: input.dueDate ? String(input.dueDate).slice(0, 20) : undefined,
+    priority,
+    dueDate,
     responsibleAssignee: assignee,
     status: 'open',
     jsmRequestKey: linkedReq?.issueKey || (input.jsmRequestKey ? validateIssueKey(input.jsmRequestKey) : undefined),
