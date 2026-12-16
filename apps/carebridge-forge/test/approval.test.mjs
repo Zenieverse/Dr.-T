@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createJsmFollowUpConfirmedInForge,
   prepareJsmFollowUpApprovalInForge,
+  recordCareTaskInForge,
 } from '../dist/coreService.js';
 import { CareBridgeForgeError } from '../dist/privacyGuard.js';
 
@@ -132,4 +133,37 @@ test('allows only one concurrent redemption for a challenge', async () => {
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
   assert.equal(results.filter((result) => result.status === 'rejected').length, 1);
   assert.equal(f.getCreateCalls(), 1);
+});
+
+test('rejects invalid task priority and malformed calendar dates before saving', async () => {
+  const f = makeAdapters();
+  await assert.rejects(
+    recordCareTaskInForge(f.adapters, {
+      contextRef: 'Post-visit scheduling',
+      description: 'Confirm appointment transport window',
+      priority: 'critical',
+    }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'INVALID_TASK_PRIORITY'
+  );
+  await assert.rejects(
+    recordCareTaskInForge(f.adapters, {
+      contextRef: 'Post-visit scheduling',
+      description: 'Confirm appointment transport window',
+      dueDate: '2026-02-30',
+    }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'INVALID_TASK_DUE_DATE'
+  );
+  assert.equal(f.store.size, 0);
+});
+
+test('accepts valid task priority and calendar date', async () => {
+  const f = makeAdapters();
+  const task = await recordCareTaskInForge(f.adapters, {
+    contextRef: 'Post-visit scheduling',
+    description: 'Confirm appointment transport window',
+    priority: 'soon',
+    dueDate: '2026-12-22',
+  });
+  assert.equal(task.priority, 'soon');
+  assert.equal(task.dueDate, '2026-12-22');
 });

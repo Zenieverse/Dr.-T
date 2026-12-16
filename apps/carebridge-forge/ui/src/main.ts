@@ -90,7 +90,7 @@ async function renderCareBridgeForgeUi() {
             <div class="cb-eyebrow">Dr. T — CareBridge Forge</div>
             <h1 class="cb-title">Healthcare Care-Navigation &amp; Follow-Up Continuity</h1>
           </div>
-          <div class="cb-account">Account: ${escapeHtml(snapshot.accountId)}</div>
+          <div class="cb-account">Signed-in Atlassian workspace</div>
         </header>
 
         <div class="cb-card cb-warning" role="note">
