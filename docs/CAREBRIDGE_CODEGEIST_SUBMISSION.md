@@ -68,8 +68,40 @@ Dr. T — CareBridge pairs a responsive iPad- and desktop-ready **8-section Care
 3. **Technical Safety Disclosure:** CareBridge is a non-diagnostic administrative care-navigation and follow-up coordination tool. It does not provide medical advice, diagnosis, triage, or prescriptions, and is not certified as a HIPAA-covered EHR system.
 
 
-## Release Verification Status — 2026-11-26
+## Release Verification Status — 2026-12-16 (authoritative post-merge update)
 
-The merged baseline includes PR #5 (`83a2b3490ea5625c62ce53a71da084776f79c4c5`) and PR #6 (`f5c8f132f411aa38800bab6cd549a0d247c7da03`). Reported Google AI Studio Build checks include CareBridge (15/15), HatBridge (12/12), Firestore security (33/33), TypeScript lint, Forge UI build/typecheck, and manifest validation. The live read-only Atlassian verifier reported Connected, and CR2-1 remained To Do.
+**Merged engineering baseline:** PR #14 is merged into `main` at `28cbbc53390481e5f52d3985309d971200f736c3`. The CareBridge Forge Verification workflow run #32 completed successfully on that merge commit. Its checks covered locked dependency installation, TypeScript type-check, backend build and approval-security regression tests, Custom UI bundle build, and Rovo/function-key validation.
 
-**Not yet released:** the seven-file Forge schema/doc patch is prepared but not yet pushed or merged. The Forge app remains unregistered, undeployed and uninstalled until interactive Forge authentication and the CLI lifecycle are completed. Production build and signed-in browser walkthrough remain outstanding. Do not claim bonus eligibility dependent on a live deployed/installed Rovo agent until verified.
+**Important distinction:** run #32 is automated repository CI. It does not establish that a Forge app is registered, deployed, installed, or usable by judges. The Forge manifest still contains the placeholder `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`; therefore Forge registration, authenticated `forge lint`, development deployment, Jira/JSM and Confluence installation, live Rovo acceptance, and Custom Entity Store runtime verification remain outstanding.
+
+**Other evidence:** Earlier Google AI Studio checks and the reported read-only Atlassian connection are environment-specific historical results. They are not substitutes for current signed-in browser acceptance. Synthetic request `CR2-1` must remain unchanged; do not use existing CareBridge requests as write-test fixtures.
+
+**Bonus eligibility:** The Rovo agent and four actions exist in the Forge manifest, but do not claim Best Agents eligibility or provide a judge installation link until the independent CareBridge app is deployed and installed and the agent is visible and tested in Rovo.
+
+**Submission readiness:** The copy-ready essay below is a draft, not a submitted Devpost entry. Before publishing, replace any unverified feature claims with evidence from the live installation, add a working installation link, capture current screenshots, and publish a public YouTube demonstration under five minutes.
+
+
+---
+
+## Post-Merge Release Update — 2026-12-16
+
+**PR #14 is merged** into `main` at commit `28cbbc53390481e5f52d3985309d971200f736c3`. The merge adds server-issued, account-bound, expiring approval challenges for JSM follow-up creation, one-time replay claims, and automated regression coverage.
+
+**Post-merge CI:** GitHub Actions CareBridge Forge Verification run #32 completed successfully on the merge commit. The run passed locked dependency installation, TypeScript type-check, backend build and approval security tests, Custom UI bundle build, and Rovo/function-key validation. This verifies the CI workflow only; it is not evidence of a registered, deployed, or installed Forge app.
+
+**Important approval limitation:** The UI asks for confirmation and the backend requires a server-issued token bound to the authenticated Atlassian account and exact request payload. The UI confirmation itself is not cryptographic proof of a human gesture: an authenticated user who has permission to create JSM requests can call the prepare and create resolvers directly. JSM authorization is still enforced by `api.asUser()`. Do not describe the browser confirmation as an independently server-verifiable consent signature.
+
+**Still blocked / not yet evidenced:**
+- The Forge manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`; registration has not been completed.
+- Authenticated `forge lint`, development deployment, and Jira/JSM/Confluence installation have not been verified.
+- Live Forge runtime tests for Custom Entity Store TTL and `FAIL_IF_EXISTS` behavior are still required. The implementation follows Atlassian's documented Custom Entity Store API, but the current CI tests use in-memory adapters.
+- A signed-in browser walkthrough, real installation link, public demo video under five minutes, and final Devpost submission are outstanding.
+
+**Submission strategy:** Select **Apps for Specialized Industries** and the **Best Agents** bonus category once the deployed Forge app's Rovo agent is accessible to judges. Do not claim Best MCP, Teamwork Graph, or Marketplace bonus eligibility; those integrations/listing are not implemented. Official deadline: **December 22, 2026, 12:00 PM Pacific Time**. Judging weights five criteria equally: implementation, design, impact, innovation, and presentation. Judges require a working installation link and a public YouTube demo under five minutes.
+
+References:
+- PR #14: https://github.com/Zenieverse/Dr.-T/pull/14
+- Merge commit: https://github.com/Zenieverse/Dr.-T/commit/28cbbc53390481e5f52d3985309d971200f736c3
+- CI run #32: https://github.com/Zenieverse/Dr.-T/actions/runs/49732697154
+- Official rules: https://codegeist2026.devpost.com/rules
+- Official challenge page: https://codegeist2026.devpost.com/
