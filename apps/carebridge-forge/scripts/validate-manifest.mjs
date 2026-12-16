@@ -37,8 +37,25 @@ if (!/runtime:\s*\n\s*name:\s*nodejs22\.x/.test(manifestText)) {
   fail('manifest.yml must declare supported Forge runtime nodejs22.x');
 }
 
-if (manifestText.includes('REPLACE_WITH_FORGE_REGISTER_APP_ID')) {
-  fail('CareBridge manifest.yml must use its own distinct placeholder/registered app ID, not HatBridge');
+const allowUnregistered = process.argv.includes('--allow-unregistered');
+const appIdMatch = manifestText.match(/^\\s*id:\\s*(\\S+)\\s*$/m);
+if (!appIdMatch) {
+  fail('manifest.yml must declare app.id');
+}
+const appId = appIdMatch[1];
+const careBridgePlaceholder = 'ari:cloud:ecosystem::app/REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID';
+if (appId === careBridgePlaceholder) {
+  if (!allowUnregistered) {
+    fail('CareBridge Forge app is not registered. Replace the CareBridge-only placeholder with the App ID returned by forge register before deployment.');
+  }
+  console.warn('WARN: running structural CI validation with the explicit unregistered CareBridge placeholder; this mode is not a release/deployment validation.');
+} else {
+  if (appId.includes('REPLACE_')) {
+    fail('manifest.yml app.id still contains an unrecognized placeholder.');
+  }
+  if (!appId.startsWith('ari:cloud:ecosystem::app/')) {
+    fail('manifest.yml app.id must be a Forge app ARI.');
+  }
 }
 
 if (!manifestText.includes('jiraServiceManagement:portalRequestDetailPanel:')) {
