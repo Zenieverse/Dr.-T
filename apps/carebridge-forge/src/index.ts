@@ -34,18 +34,21 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     getUserAccountId: () => accountId,
     kvsGet: <T>(key: string) => kvs.get<T>(key),
     kvsSet: (key: string, value: unknown) => kvs.set(key, value),
-    kvsSetApproval: (key: string, value: unknown, ttlSeconds: number) =>
-      (kvs.set as unknown as (key: string, value: unknown, options?: { ttl?: { unit: 'SECONDS'; value: number }; keyPolicy?: 'FAIL_IF_EXISTS' }) => Promise<void>)(
-        key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' }
-      ),
-    kvsSetIfAbsent: async (key: string, value: unknown, ttlSeconds: number) => {
+    // Approval challenges use random server-generated KVS keys and enforce expiry in
+    // application logic. Atomic single-use claims use the declared Custom Entity Store.
+    kvsSetApproval: (key: string, value: unknown, _ttlSeconds: number) => kvs.set(key, value),
+    kvsSetIfAbsent: async (key: string, value: unknown, _ttlSeconds: number) => {
+      const entity = (kvs as unknown as {
+        entity: (name: string) => {
+          set: (entityKey: string, record: unknown, options: { keyPolicy: 'FAIL_IF_EXISTS' }) => Promise<void>;
+          get: (entityKey: string) => Promise<unknown>;
+        };
+      }).entity('carebridge-approval-claims');
       try {
-        await (kvs.set as unknown as (key: string, value: unknown, options?: { ttl?: { unit: 'SECONDS'; value: number }; keyPolicy?: 'FAIL_IF_EXISTS' }) => Promise<void>)(
-          key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' }
-        );
+        await entity.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS' });
         return true;
       } catch (error) {
-        const existing = await kvs.get(key).catch(() => undefined);
+        const existing = await entity.get(key).catch(() => undefined);
         if (existing !== undefined) return false;
         throw error;
       }
