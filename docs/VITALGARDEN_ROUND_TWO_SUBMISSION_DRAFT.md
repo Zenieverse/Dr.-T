@@ -1,10 +1,9 @@
 # VitalGarden — A Living Garden Powered by Human Breathing
 
 > **DEV Community Submission Draft — Presage SmartSpectra SDK Challenge (Round Two)**  
-> **Primary Category:** *Best Accessibility or Wellbeing Use*  
-> **Secondary Category:** *Best Game or Interactive Experience* *(Include only once genuine live-camera acceptance confirms visible botanical motion driven by decoded breathing metrics)*  
+> **Target Categories:** *Best Overall Human-Sensing App* · *Best Accessibility or Wellbeing Use* · *Best Game or Interactive Experience* *(Include interactive game track only once genuine live-camera acceptance confirms visible botanical motion driven by decoded breathing metrics)*  
 > **Tags:** `#presagechallenge` `#smartspectra` `#wellbeing` `#typescript`  
-> **Publication Gate:** **HOLD (NO-GO)** until real physical webcam evidence, demo video link, 6 screenshots, and `feat/presage-vitalgarden-round2` branch link are inserted below.
+> **Publication Gate:** **HOLD (NO-GO)** until real physical webcam evidence, demo video link, 6 screenshots, and `feat/presage-vitalgarden-round2` branch commit are verified below.
 
 ---
 

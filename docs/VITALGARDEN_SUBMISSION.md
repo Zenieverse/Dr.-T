@@ -6,8 +6,10 @@
 
 - **Project Positioning:** **VitalGarden — A Living Garden Powered by Human Breathing**
 - **Published By:** Zenieverse (Individual entrant, 18+, Presage SmartSpectra SDK Challenge Round Two: Dec 9 – Dec 27, 2026)
-- **Primary Category:** **Best Accessibility or Wellbeing Use**
-- **Secondary Category:** **Best Game or Interactive Experience** *(Eligible only once live webcam testing confirms the garden canopy/atmosphere visibly responds to genuine decoded breathing signals)*
+- **Target Prize Tracks:**
+  - **Best Overall Human-Sensing App**
+  - **Best Accessibility or Wellbeing Use**
+  - **Best Game or Interactive Experience** *(Targeted only once live webcam testing confirms the garden canopy/atmosphere visibly responds to genuine decoded breathing signals)*
 - **Tags:** `#presagechallenge`, `#smartspectra`, `#wellbeing`, `#typescript`
 
 ---
