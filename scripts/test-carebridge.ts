@@ -61,6 +61,7 @@ import {
   buildCareReentryBriefInForge,
   CareBridgeForgeAdapters,
   createJsmFollowUpConfirmedInForge,
+  prepareJsmFollowUpApprovalInForge,
   recordCareTaskInForge,
 } from '../apps/carebridge-forge/src/coreService';
 import { CareBridgeForgeError } from '../apps/carebridge-forge/src/privacyGuard';
@@ -405,6 +406,16 @@ async function main() {
       kvsSet: async (k, v) => {
         store.set(k, v);
       },
+      kvsSetApproval: async (k, v) => {
+        if (store.has(k)) throw new Error('Key already exists');
+        store.set(k, v);
+      },
+      kvsSetIfAbsent: async (k, v) => {
+        if (store.has(k)) return false;
+        store.set(k, v);
+        return true;
+      },
+      kvsDelete: async (k) => { store.delete(k); },
       fetchJsmServiceDesks: async () => [{ id: '1', projectKey: 'CARE', projectName: 'Care Desk', requestTypes: [{ id: '10', name: 'Follow-up' }] }],
       fetchJsmRequests: async () => [
         {
@@ -450,27 +461,44 @@ async function main() {
     });
     assert.ok(task.id.startsWith('cb-task-'));
 
-    await assert.rejects(
-      () =>
-        createJsmFollowUpConfirmedInForge(adapters, {
-          serviceDeskId: '1',
-          requestTypeId: '10',
-          summary: 'Confirm clinic ride',
-          description: 'Need morning pickup slot.',
-          confirmedByUser: false,
-        }),
-      CareBridgeForgeError
-    );
-
-    const createdJsm = await createJsmFollowUpConfirmedInForge(adapters, {
+    const requestPayload = {
       serviceDeskId: '1',
       requestTypeId: '10',
       summary: 'Confirm clinic ride',
       description: 'Need morning pickup slot.',
-      confirmedByUser: true,
       taskIdToLink: task.id,
+    };
+    await assert.rejects(
+      () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: '' }),
+      (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_REQUIRED'
+    );
+    const approval = await prepareJsmFollowUpApprovalInForge(adapters, requestPayload);
+    await assert.rejects(
+      () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, description: 'Changed after approval', approvalToken: approval.approvalToken }),
+      (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_PAYLOAD_MISMATCH'
+    );
+    const createdJsm = await createJsmFollowUpConfirmedInForge(adapters, {
+      ...requestPayload,
+      approvalToken: approval.approvalToken,
     });
     assert.equal(createdJsm.issueKey, 'CARE-100');
+    await assert.rejects(
+      () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: approval.approvalToken }),
+      (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_EXPIRED_OR_INVALID'
+    );
+    const replayApproval = await prepareJsmFollowUpApprovalInForge(adapters, requestPayload);
+    await assert.rejects(
+      () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: '00000000-0000-4000-8000-000000000000' }),
+      (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_EXPIRED_OR_INVALID'
+    );
+    const approvalKey = [...store.keys()].find((key) => key.endsWith(replayApproval.approvalToken));
+    assert.ok(approvalKey, 'server stores issued challenge');
+    const storedApproval = store.get(approvalKey!);
+    store.set(approvalKey!, { ...storedApproval, accountId: 'different-account' });
+    await assert.rejects(
+      () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: replayApproval.approvalToken }),
+      (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_EXPIRED_OR_INVALID'
+    );
 
     const brief = await buildCareReentryBriefInForge(adapters, {});
     assert.equal(brief.aiGeneratedSuggestionUnconfirmed.humanReviewed, false);
