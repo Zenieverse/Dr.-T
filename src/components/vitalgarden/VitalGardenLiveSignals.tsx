@@ -1,10 +1,24 @@
-import React from 'react';
-import { Activity, Wind, Heart, Smile, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
-import type {
-  MetricAvailabilityStatus,
-  VitalGardenLiveSignals,
-  VitalGardenSdkReadiness,
-  VitalGardenSignalState,
+import React, { useState } from 'react';
+import {
+  Activity,
+  Wind,
+  Heart,
+  Smile,
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Camera,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import {
+  PIPELINE_STAGE_ORDER,
+  getValidationCoaching,
+  type MetricAvailabilityStatus,
+  type VitalGardenLiveSignals,
+  type VitalGardenPipelineStageStatus,
+  type VitalGardenSdkReadiness,
+  type VitalGardenSignalState,
 } from '../../types/vitalGarden';
 
 interface VitalGardenLiveSignalsProps {
@@ -27,16 +41,16 @@ const STATE_DESCRIPTIONS: Record<VitalGardenSignalState, string> = {
     'Camera permission is required in your browser to begin live optical sensing.',
   CAMERA_UNAVAILABLE: 'No accessible camera device was detected or camera is in use by another app.',
   SIGNAL_INITIALIZING: 'Starting the SmartSpectra C ABI processing graph...',
-  SIGNAL_ACQUIRING: 'Warming up optical sensing pipeline; keep face softly illuminated and centered.',
+  SIGNAL_ACQUIRING: 'Receiving input, awaiting valid SmartSpectra measurements.',
   SIGNAL_QUALITY_INSUFFICIENT:
-    'Signal stability or framing confidence is currently insufficient. Follow the validation hint below.',
-  LIVE_READY: 'Server SmartSpectra native runtime and credential are configured and ready for live capture.',
-  LIVE_RUNNING: 'Receiving live decoded SmartSpectra physiological measurements.',
+    'Receiving real input, but signal quality or chest/face framing is currently insufficient. Adjust lighting and posture.',
+  LIVE_READY: 'Configured and ready for live capture.',
+  LIVE_RUNNING: 'Genuine fresh SmartSpectra measurements decoded.',
   PAUSED: 'Live session paused cleanly; frame capture halted.',
   SIGNAL_UNAVAILABLE: 'No fresh valid metric packet received yet from SmartSpectra.',
   SESSION_STOPPED: 'Session ended cleanly and camera stream released.',
   DEMO_MODE: 'Diagnostic test simulation stream.',
-  ERROR: 'An SDK or capture error occurred; see technical diagnostics below.',
+  ERROR: 'Actual SmartSpectra SDK or processing failure occurred; see technical diagnostics below.',
 };
 
 function formatSignalTimestamp(
@@ -93,10 +107,28 @@ function StatusChip({ status }: { status: MetricAvailabilityStatus }) {
   }
 }
 
+function stageStatusBadge(status: VitalGardenPipelineStageStatus): string {
+  switch (status) {
+    case 'passed':
+      return 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200';
+    case 'active':
+      return 'border-sky-400/40 bg-sky-500/15 text-sky-200';
+    case 'degraded':
+      return 'border-amber-400/45 bg-amber-500/15 text-amber-200';
+    case 'failed':
+      return 'border-rose-400/45 bg-rose-500/15 text-rose-200';
+    default:
+      return 'border-white/10 bg-black/25 text-slate-400';
+  }
+}
+
 export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> = ({
   signals,
   readiness,
 }) => {
+  const [showPipelineDetails, setShowPipelineDetails] = useState(true);
+  const coaching = signals.mode === 'live' ? getValidationCoaching(signals.validation) : null;
+  const diag = signals.diagnostics;
   return (
     <section className="rounded-2xl border border-white/10 bg-[#12211C] p-5 text-slate-100 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -145,16 +177,71 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
         </div>
       )}
 
+      {/* Prominent SmartSpectra Signal Quality & Positioning Coaching */}
+      {coaching && signals.validation && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
+            coaching.severity === 'ok'
+              ? 'border-emerald-400/35 bg-emerald-950/30 text-emerald-100'
+              : coaching.severity === 'warning'
+                ? 'border-amber-400/45 bg-amber-950/35 text-amber-100'
+                : 'border-sky-400/35 bg-sky-950/30 text-sky-100'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold flex items-center gap-1.5">
+              <Camera className="w-4 h-4 shrink-0" />
+              <span>Signal Positioning &amp; Quality: {coaching.title}</span>
+            </div>
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/35 border border-white/10">
+              ValidationCode {signals.validation.code} ({signals.validation.label})
+            </span>
+          </div>
+          <p className="leading-relaxed opacity-95">{coaching.summary}</p>
+          {coaching.actions.length > 0 && (
+            <ul className="list-disc pl-4 space-y-0.5 text-[11px] opacity-90">
+              {coaching.actions.map((action, idx) => (
+                <li key={idx}>{action}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {/* SDK / Error Warning if present */}
       {signals.sdkError && signals.mode === 'live' && (
         <div className="rounded-xl border border-rose-400/35 bg-rose-950/35 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
-          <div>
-            <span className="font-semibold">{signals.sdkError.label}: </span>
-            <span>{signals.sdkError.message}</span>
+          <div className="space-y-0.5">
+            <div>
+              <span className="font-semibold">
+                {signals.sdkError.category || signals.sdkError.label} ({signals.sdkError.label}, code {signals.sdkError.code}):{' '}
+              </span>
+              <span>{signals.sdkError.message}</span>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Explicit CPU vs Full Inference Capability Notice */}
+      {readiness &&
+        signals.mode === 'live' &&
+        !readiness.requestedMetrics.includes('cardio.pulseRate') && (
+          <div className="rounded-xl border border-teal-400/30 bg-teal-950/30 px-3.5 py-2.5 text-xs text-teal-100 flex items-start gap-2">
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-teal-300" />
+            <div className="space-y-0.5">
+              <div>
+                <span className="font-semibold">Inference Runtime Capability: </span>
+                <span>
+                  Breathing sensing is available in CPU mode. Pulse, HRV and facial expression measurements require a compatible inference runtime.
+                </span>
+              </div>
+              <div className="text-[11px] text-teal-200/80 font-mono">
+                Effective metrics: {readiness.requestedMetrics.join(', ')}
+              </div>
+            </div>
+          </div>
+        )}
 
       {/* Honest Server SDK Diagnostics */}
       {readiness && signals.mode === 'live' && !readiness.sdkReadyForLive && (
@@ -210,7 +297,9 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
               ? `Confidence: ${signals.pulseRate.confidence}%`
               : signals.mode === 'demo'
                 ? 'Simulated pond ripple cadence'
-                : 'Awaiting SmartSpectra cardio packet'}
+                : readiness && !readiness.requestedMetrics.includes('cardio.pulseRate')
+                  ? 'Requires compatible inference runtime'
+                  : 'Awaiting SmartSpectra cardio packet'}
           </div>
           <div className="text-[10px] font-mono text-slate-500">
             {formatSignalTimestamp(signals.pulseRate.timestampUs, signals.pulseRate.status, signals.lastUpdatedIso)}
@@ -234,7 +323,9 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
               ? `Confidence: ${signals.hrv.confidence}%`
               : signals.mode === 'demo'
                 ? 'Simulated variability sample'
-                : 'Available only when HRV stabilizes'}
+                : readiness && !readiness.requestedMetrics.includes('cardio.hrv')
+                  ? 'Requires compatible inference runtime'
+                  : 'Available only when HRV stabilizes'}
           </div>
           <div className="text-[10px] font-mono text-slate-500">
             {formatSignalTimestamp(signals.hrv.timestampUs, signals.hrv.status, signals.lastUpdatedIso)}
@@ -258,13 +349,111 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
               ? `Confidence: ${signals.expression.confidence}%`
               : signals.mode === 'demo'
                 ? 'Non-diagnostic ambient cue'
-                : 'From SmartSpectra face expressions'}
+                : readiness && !readiness.requestedMetrics.includes('face.expression')
+                  ? 'Requires compatible inference runtime'
+                  : 'From SmartSpectra face expressions'}
           </div>
           <div className="text-[10px] font-mono text-slate-500">
             {formatSignalTimestamp(signals.expression.timestampUs, signals.expression.status, signals.lastUpdatedIso)}
           </div>
         </div>
       </div>
+
+      {signals.mode === 'live' && (
+        <div className="text-[11px] text-slate-400 flex items-center justify-between border-t border-white/5 pt-2.5">
+          <span>
+            Non-diagnostic optical breathing awareness only — not a medical device or clinical diagnosis.
+          </span>
+        </div>
+      )}
+
+      {/* End-to-End 12-Stage Sensing Pipeline Diagnostics (zero secret values / zero raw frames) */}
+      {signals.mode === 'live' && diag && (
+        <div className="rounded-xl border border-white/10 bg-black/25 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-bold text-slate-100">
+                SmartSpectra Pipeline Diagnostics
+              </span>
+              {diag.sessionIdRedacted && (
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40 border border-white/10 text-slate-300">
+                  session: {diag.sessionIdRedacted}
+                </span>
+              )}
+              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40 border border-white/10 text-emerald-200">
+                SDK Status: {signals.processingStatusLabel}
+              </span>
+              {diag.errorCategory !== 'NONE' && (
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/35 text-rose-200">
+                  Error: {diag.errorCategory}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPipelineDetails((v) => !v)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+            >
+              <span>{showPipelineDetails ? 'Hide Stage Trace' : 'Show Stage Trace'}</span>
+              {showPipelineDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 text-[10px] font-mono">
+            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+              <div className="text-slate-400">Capture / Transport</div>
+              <div className="text-white">{diag.fps.captureFps} / {diag.fps.transportFps} FPS</div>
+            </div>
+            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+              <div className="text-slate-400">SDK Input Rate</div>
+              <div className="text-white">{diag.fps.sdkInputFps} FPS</div>
+            </div>
+            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+              <div className="text-slate-400">Frames Cap / Sent</div>
+              <div className="text-white">{diag.counts.capturedFrames} / {diag.counts.sentFrames}</div>
+            </div>
+            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+              <div className="text-slate-400">SDK Accepted / Drop</div>
+              <div className="text-white">{diag.counts.sdkAcceptedFrames} / {diag.counts.sdkDroppedFrames + diag.counts.sdkRejectedFrames}</div>
+            </div>
+            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+              <div className="text-slate-400">SentThrough / Decoded</div>
+              <div className="text-white">{diag.frameSentThroughCount} / {diag.counts.decodedPackets}</div>
+            </div>
+            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+              <div className="text-slate-400">Last Frame ts (ms)</div>
+              <div className="text-white truncate">
+                {diag.timestamps.lastServerFrameTsUs
+                  ? Math.round(diag.timestamps.lastServerFrameTsUs / 1000)
+                  : '—'}
+              </div>
+            </div>
+          </div>
+
+          {showPipelineDetails && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+              {PIPELINE_STAGE_ORDER.map((item) => {
+                const entry = diag.stages[item.key];
+                return (
+                  <div
+                    key={item.key}
+                    className={`rounded-lg border px-2.5 py-2 text-[11px] space-y-0.5 ${stageStatusBadge(entry.status)}`}
+                  >
+                    <div className="flex items-center justify-between gap-1 font-semibold">
+                      <span className="truncate">{item.label}</span>
+                      <span className="font-mono text-[9px] uppercase">{entry.status}</span>
+                    </div>
+                    <div className="text-[10px] opacity-90 line-clamp-2">{entry.detail}</div>
+                    <div className="font-mono text-[9px] opacity-70">
+                      {entry.timestampIso ? new Date(entry.timestampIso).toLocaleTimeString() : 'pending'}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 };

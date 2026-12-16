@@ -12,13 +12,16 @@ import {
   Sun,
   Moon,
   CloudFog,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
-import type {
-  GardenSeedType,
-  GardenWeatherId,
-  GardenZoneId,
-  VitalGardenLiveSignals,
-  VitalGardenSessionMode,
+import {
+  getValidationCoaching,
+  type GardenSeedType,
+  type GardenWeatherId,
+  type GardenZoneId,
+  type VitalGardenLiveSignals,
+  type VitalGardenSessionMode,
 } from '../../types/vitalGarden';
 
 interface VitalGardenSceneProps {
@@ -26,6 +29,7 @@ interface VitalGardenSceneProps {
   isActive: boolean;
   isPaused?: boolean;
   cameraActive: boolean;
+  videoRef?: React.RefObject<HTMLVideoElement>;
   signals: VitalGardenLiveSignals;
   treeStage: 1 | 2 | 3 | 4 | 5;
   treeStageLabel: string;
@@ -116,6 +120,7 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
   isActive,
   isPaused = false,
   cameraActive,
+  videoRef,
   signals,
   treeStage,
   treeStageLabel,
@@ -132,6 +137,7 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
   onStopSession,
 }) => {
   const [animTick, setAnimTick] = useState(0);
+  const [compactPreview, setCompactPreview] = useState(false);
   const rafRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(Date.now());
 
@@ -538,6 +544,64 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
           })}
         </svg>
 
+        {/* Top-Left Visible Live Camera Self-View & Framing Guide (never display: none so browser decoding never stalls) */}
+        {mode === 'live' && videoRef && (
+          <div
+            className={
+              cameraActive
+                ? `absolute top-3 left-3 z-20 rounded-xl overflow-hidden border bg-slate-950/90 backdrop-blur-md shadow-xl transition-all ${
+                    signals.validation?.code === 0
+                      ? 'border-emerald-400/60'
+                      : signals.validation && signals.validation.code !== 10
+                        ? 'border-amber-400/70'
+                        : 'border-sky-400/45'
+                  } ${compactPreview ? 'w-24' : 'w-44 sm:w-52'}`
+                : 'absolute top-0 left-0 w-px h-px opacity-0 pointer-events-none overflow-hidden'
+            }
+          >
+            <div className="relative aspect-[4/3] w-full bg-black">
+              <video
+                ref={videoRef}
+                autoPlay
+                muted
+                playsInline
+                aria-label="Live SmartSpectra camera alignment preview"
+                className="w-full h-full object-cover -scale-x-100"
+              />
+              {cameraActive && !compactPreview && (
+                <>
+                  {/* Subtle face + upper chest alignment guide */}
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-2">
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-dashed border-emerald-300/75 shadow-[0_0_0_9999px_rgba(0,0,0,0.16)]" />
+                    <div className="mt-1 w-28 sm:w-32 h-7 rounded-t-2xl border-t border-x border-dashed border-teal-300/65" />
+                  </div>
+                  <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-medium text-slate-100">
+                    <span className="truncate">
+                      {signals.validation?.code === 0
+                        ? 'Framing OK'
+                        : signals.validation?.label || 'Center face & chest'}
+                    </span>
+                    <span className="font-mono text-emerald-300 shrink-0">
+                      {signals.diagnostics?.fps.captureFps ? `${signals.diagnostics.fps.captureFps}fps` : 'LIVE'}
+                    </span>
+                  </div>
+                </>
+              )}
+              {cameraActive && (
+                <button
+                  type="button"
+                  onClick={() => setCompactPreview((v) => !v)}
+                  title={compactPreview ? 'Expand camera alignment guide' : 'Compact preview'}
+                  aria-label={compactPreview ? 'Expand camera alignment guide' : 'Compact camera preview'}
+                  className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/65 hover:bg-black/85 text-slate-200 border border-white/15 cursor-pointer"
+                >
+                  {compactPreview ? <Maximize2 className="w-3 h-3" /> : <Minimize2 className="w-3 h-3" />}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Bottom-Left Guided Breathing Visual Pacer Overlay */}
         {guidedBreathingEnabled && (
           <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 bg-black/55 backdrop-blur-md border border-emerald-300/20 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
@@ -561,16 +625,31 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
           </div>
         )}
 
-        {/* Bottom-Right Signal Context Hint */}
-        {signals.validation && signals.validation.code !== 0 && mode === 'live' && (
-          <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 max-w-xs bg-slate-950/85 backdrop-blur-md border border-amber-400/35 rounded-xl px-3.5 py-2.5 text-xs">
-            <div className="font-semibold text-amber-200 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>{signals.validation.label}</span>
+        {/* Bottom-Right Signal Context Hint & Actionable Framing Guidance */}
+        {mode === 'live' && signals.validation && signals.validation.code !== 0 && (() => {
+          const coaching = getValidationCoaching(signals.validation);
+          return (
+            <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 max-w-xs sm:max-w-sm bg-slate-950/90 backdrop-blur-md border border-amber-400/45 rounded-xl px-3.5 py-2.5 text-xs shadow-xl">
+              <div className="font-semibold text-amber-200 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>{coaching?.title || signals.validation.label}</span>
+                </span>
+                <span className="font-mono text-[10px] text-amber-300/80">
+                  code {signals.validation.code}
+                </span>
+              </div>
+              <p className="text-slate-200 mt-1 text-[11px] leading-snug">
+                {coaching?.summary || signals.validation.hint}
+              </p>
+              {coaching?.actions?.[0] && (
+                <p className="text-emerald-200/90 mt-1 text-[10px] leading-snug">
+                  Tip: {coaching.actions[0]}
+                </p>
+              )}
             </div>
-            <p className="text-slate-300 mt-0.5 text-[11px]">{signals.validation.hint}</p>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </section>
   );

@@ -12,6 +12,8 @@
  */
 
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { createRequire } from 'module';
 import type { GoogleGenAI } from '@google/genai';
 import { PresageServerService } from './presageServerService';
@@ -22,6 +24,8 @@ import {
 } from './smartSpectraNativeLock';
 import {
   VITALGARDEN_APP_VERSION,
+  createEmptyPipelineDiagnostics,
+  mapSmartSpectraErrorCategory,
   type ExpressionSignalReading,
   type HrvSignalReading,
   type MetricAvailabilityStatus,
@@ -29,6 +33,8 @@ import {
   type ValidationFeedback,
   type VitalGardenLiveSignals,
   type VitalGardenOptInReflection,
+  type VitalGardenPipelineDiagnostics,
+  type VitalGardenPipelineStageKey,
   type VitalGardenSdkReadiness,
   type VitalGardenSessionMode,
   type VitalGardenSignalState,
@@ -97,6 +103,24 @@ function sanitizeDiagnosticText(input: unknown, apiKeyToRedact = ''): string {
     msg = msg.split(apiKeyToRedact).join('[REDACTED]');
   }
   return msg.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]').slice(0, 320);
+}
+
+function redactSessionId(sessionId: string | null): string | null {
+  if (!sessionId) return null;
+  if (sessionId.length <= 12) return `${sessionId.slice(0, 4)}***`;
+  return `${sessionId.slice(0, 10)}***${sessionId.slice(-3)}`;
+}
+
+function enrichSdkError(
+  err: VitalGardenLiveSignals['sdkError'],
+  apiKeyToRedact = ''
+): VitalGardenLiveSignals['sdkError'] {
+  if (!err) return null;
+  return {
+    ...err,
+    message: sanitizeDiagnosticText(err.message, apiKeyToRedact),
+    category: err.category || mapSmartSpectraErrorCategory(err.code, err.label),
+  };
 }
 
 function toNumber(v: unknown): number | null {
@@ -181,6 +205,7 @@ export function decodeMetricsToVitalGardenSignals(
     validation: ValidationFeedback | null;
     sdkError: VitalGardenLiveSignals['sdkError'];
     isAcquiring?: boolean;
+    diagnostics?: VitalGardenPipelineDiagnostics;
   }
 ): VitalGardenLiveSignals {
   const defaultStatus: MetricAvailabilityStatus = context.isAcquiring ? 'acquiring' : 'unavailable';
@@ -376,6 +401,7 @@ export function decodeMetricsToVitalGardenSignals(
   }
 
   const procStatus = context.processingStatus;
+  const enrichedError = enrichSdkError(context.sdkError);
 
   return {
     state: derivedState,
@@ -392,7 +418,8 @@ export function decodeMetricsToVitalGardenSignals(
     signalTypesAvailable: availableTypes,
     signalQualityStatus: qualityStatus,
     lastUpdatedIso: new Date().toISOString(),
-    sdkError: context.sdkError,
+    sdkError: enrichedError,
+    ...(context.diagnostics ? { diagnostics: context.diagnostics } : {}),
   };
 }
 
@@ -452,6 +479,96 @@ export function checkRuntimeCompatibility(): {
   return { supported: true, nativePlatform, nodeVersion };
 }
 
+export function hasVulkanIcdSupport(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  if (env.SMARTSPECTRA_FORCE_VULKAN_METRICS === '1') {
+    return true;
+  }
+  if (platform !== 'linux') {
+    return true;
+  }
+
+  const explicitFiles = [env.VK_ICD_FILENAMES, env.VK_DRIVER_FILES]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .flatMap((v) => v.split(path.delimiter))
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  for (const filePath of explicitFiles) {
+    try {
+      if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+        return true;
+      }
+    } catch {
+      // ignore inaccessible ICD paths
+    }
+  }
+
+  const standardDirs = ['/etc/vulkan/icd.d', '/usr/share/vulkan/icd.d', '/usr/local/share/vulkan/icd.d'];
+  for (const dirPath of standardDirs) {
+    try {
+      if (fs.existsSync(dirPath)) {
+        const entries = fs.readdirSync(dirPath);
+        if (entries.some((entry) => entry.endsWith('.json'))) {
+          return true;
+        }
+      }
+    } catch {
+      // ignore inaccessible directories
+    }
+  }
+
+  return false;
+}
+
+export function resolveVitalGardenMetricsConfig(
+  mod: any,
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env
+): {
+  vulkanSupported: boolean;
+  requestedMetricCodes: number[];
+  requestedMetricNames: string[];
+} {
+  const MetricType = mod?.MetricType || {};
+  const vulkanSupported = hasVulkanIcdSupport(platform, env);
+
+  const breathingCodes = [
+    typeof MetricType.BREATHING_RATE === 'number' ? MetricType.BREATHING_RATE : 2,
+    typeof MetricType.BREATHING_AMPLITUDE === 'number' ? MetricType.BREATHING_AMPLITUDE : 3,
+    typeof MetricType.CHEST_BREATHING === 'number' ? MetricType.CHEST_BREATHING : 0,
+  ];
+  const breathingNames = ['breathing.rate', 'breathing.amplitude', 'breathing.upperTrace'];
+
+  if (!vulkanSupported) {
+    return {
+      vulkanSupported: false,
+      requestedMetricCodes: breathingCodes,
+      requestedMetricNames: breathingNames,
+    };
+  }
+
+  const allCodes = [
+    typeof MetricType.PULSE_RATE === 'number' ? MetricType.PULSE_RATE : 15,
+    typeof MetricType.HRV === 'number' ? MetricType.HRV : 17,
+    ...breathingCodes,
+    typeof MetricType.EXPRESSIONS === 'number' ? MetricType.EXPRESSIONS : 14,
+  ].filter((m) => typeof m === 'number');
+
+  return {
+    vulkanSupported: true,
+    requestedMetricCodes: allCodes,
+    requestedMetricNames: [
+      'cardio.pulseRate',
+      'cardio.hrv',
+      ...breathingNames,
+      'face.expression',
+    ],
+  };
+}
+
 const SESSION_MAX_LIFETIME_MS = 15 * 60_000;
 const SESSION_IDLE_TIMEOUT_MS = 3 * 60_000;
 const STALE_METRICS_MAX_AGE_MS = 6_000;
@@ -483,6 +600,16 @@ export class VitalGardenServerService {
   private authVerifiedInActiveSession = false;
   private telemetryEnabled = true;
   private revokedOwnerScopes = new Set<string>();
+  private serverReceivedFrames = 0;
+  private sdkAcceptedFrames = 0;
+  private sdkDroppedFrames = 0;
+  private sdkRejectedFrames = 0;
+  private decodedPacketsCount = 0;
+  private frameSentThroughCount = 0;
+  private frameDroppedThroughCount = 0;
+  private lastFrameSentThroughTsUs: number | null = null;
+  private recentSdkFrameTimesMs: number[] = [];
+  private stageTimestamps: Partial<Record<VitalGardenPipelineStageKey, string>> = {};
 
   public static getInstance(): VitalGardenServerService {
     if (!VitalGardenServerService.instance) {
@@ -514,6 +641,209 @@ export class VitalGardenServerService {
       return true;
     }
     return false;
+  }
+
+  private resetSessionDiagnosticsCounters(): void {
+    this.serverReceivedFrames = 0;
+    this.sdkAcceptedFrames = 0;
+    this.sdkDroppedFrames = 0;
+    this.sdkRejectedFrames = 0;
+    this.decodedPacketsCount = 0;
+    this.frameSentThroughCount = 0;
+    this.frameDroppedThroughCount = 0;
+    this.lastFrameSentThroughTsUs = null;
+    this.recentSdkFrameTimesMs = [];
+    this.stageTimestamps = {};
+  }
+
+  private recordStageTs(stage: VitalGardenPipelineStageKey): void {
+    this.stageTimestamps[stage] = new Date().toISOString();
+  }
+
+  private computeSdkInputFps(nowMs = Date.now()): number {
+    this.recentSdkFrameTimesMs = this.recentSdkFrameTimesMs.filter((t) => nowMs - t <= 3000);
+    if (this.recentSdkFrameTimesMs.length < 2) {
+      return this.recentSdkFrameTimesMs.length;
+    }
+    const spanMs = Math.max(250, nowMs - this.recentSdkFrameTimesMs[0]);
+    return Math.round(((this.recentSdkFrameTimesMs.length - 1) / (spanMs / 1000)) * 10) / 10;
+  }
+
+  private buildServerDiagnostics(
+    fresh: { metrics: any | null; isStale: boolean },
+    errorObj: VitalGardenLiveSignals['sdkError'],
+    hasVerifiedMetric = false
+  ): VitalGardenPipelineDiagnostics {
+    const diag = createEmptyPipelineDiagnostics();
+    const nowIso = new Date().toISOString();
+    const hasKey = this.getConfiguredApiKey().length > 0;
+    const category = errorObj
+      ? mapSmartSpectraErrorCategory(errorObj.code, errorObj.label)
+      : 'NONE';
+
+    diag.sessionIdRedacted = redactSessionId(this.activeSessionId);
+    diag.counts.serverReceivedFrames = this.serverReceivedFrames;
+    diag.counts.sdkAcceptedFrames = this.sdkAcceptedFrames;
+    diag.counts.sdkDroppedFrames = this.sdkDroppedFrames;
+    diag.counts.sdkRejectedFrames = this.sdkRejectedFrames;
+    diag.counts.decodedPackets = this.decodedPacketsCount;
+    diag.fps.sdkInputFps = this.computeSdkInputFps();
+    diag.timestamps.lastServerFrameTsUs =
+      this.lastSentTimestampUs > 0 ? this.lastSentTimestampUs : null;
+    diag.timestamps.lastFrameSentThroughTsUs = this.lastFrameSentThroughTsUs;
+    diag.timestamps.lastMetricsReceivedAtIso =
+      this.lastMetricsReceivedAtMs > 0 ? new Date(this.lastMetricsReceivedAtMs).toISOString() : null;
+    diag.frameSentThroughCount = this.frameSentThroughCount;
+    diag.frameDroppedThroughCount = this.frameDroppedThroughCount;
+    diag.authVerified = this.authVerifiedInActiveSession;
+    diag.errorCategory = category;
+    diag.errorCode = errorObj ? errorObj.code : null;
+    diag.lastUpdatedIso = nowIso;
+
+    diag.stages.FRAME_RECEIVED_SERVER = {
+      stage: 'FRAME_RECEIVED_SERVER',
+      label: 'Server Received Frame',
+      status: this.serverReceivedFrames > 0 ? 'passed' : 'pending',
+      timestampIso: this.stageTimestamps.FRAME_RECEIVED_SERVER || null,
+      detail:
+        this.serverReceivedFrames > 0
+          ? `${this.serverReceivedFrames} RGB frames received by API`
+          : 'Waiting for browser frames.',
+    };
+
+    const val = this.lastValidation;
+    diag.stages.FRAME_VALIDATION = {
+      stage: 'FRAME_VALIDATION',
+      label: 'Frame Validation',
+      status: !val
+        ? this.serverReceivedFrames > 0
+          ? 'active'
+          : 'pending'
+        : val.code === 0
+          ? 'passed'
+          : val.code === 10
+            ? 'active'
+            : 'degraded',
+      timestampIso: this.stageTimestamps.FRAME_VALIDATION || null,
+      detail: val ? `${val.label} (code ${val.code}): ${val.hint}` : 'Awaiting native validation.',
+    };
+
+    const hasInputIssue =
+      category === 'FRAME_CONVERSION_FAILED' ||
+      category === 'NON_MONOTONIC_TIMESTAMP' ||
+      category === 'TIMESTAMP_GAP' ||
+      category === 'INPUT_UNAVAILABLE';
+    diag.stages.SDK_INPUT_ACCEPTED = {
+      stage: 'SDK_INPUT_ACCEPTED',
+      label: 'SDK Input Accepted',
+      status:
+        hasInputIssue && this.sdkAcceptedFrames === 0
+          ? 'failed'
+          : this.sdkAcceptedFrames > 0
+            ? this.sdkDroppedFrames > 0 || hasInputIssue
+              ? 'degraded'
+              : 'passed'
+            : this.sdkRejectedFrames > 0
+              ? 'failed'
+              : 'pending',
+      timestampIso: this.stageTimestamps.SDK_INPUT_ACCEPTED || null,
+      detail: `${this.sdkAcceptedFrames} accepted, ${this.sdkDroppedFrames} dropped, ${this.sdkRejectedFrames} rejected (${diag.fps.sdkInputFps} FPS)`,
+    };
+
+    const pStatus = this.lastProcessingStatus;
+    const procLabel =
+      pStatus !== null ? PROCESSING_STATUS_LABELS[pStatus] || `Code ${pStatus}` : 'Uninitialized';
+    diag.stages.SDK_PROCESSING = {
+      stage: 'SDK_PROCESSING',
+      label: 'SDK Processing',
+      status:
+        pStatus === 5 || category === 'PROCESSING_FAILED' || category === 'CONFIGURATION_FAILED' || category === 'INVALID_STATE'
+          ? 'failed'
+          : pStatus === 3
+            ? 'passed'
+            : pStatus === 2 || this.isStartingOrRunning
+              ? 'active'
+              : 'pending',
+      timestampIso: this.stageTimestamps.SDK_PROCESSING || null,
+      detail: `ProcessingStatus=${procLabel}`,
+    };
+
+    diag.stages.SDK_AUTHENTICATED = {
+      stage: 'SDK_AUTHENTICATED',
+      label: 'SDK Authenticated',
+      status:
+        category === 'AUTHENTICATION_FAILED' || category === 'CREDIT_EXHAUSTED' || !hasKey
+          ? 'failed'
+          : this.authVerifiedInActiveSession
+            ? 'passed'
+            : this.isStartingOrRunning && hasKey
+              ? 'active'
+              : 'pending',
+      timestampIso: this.stageTimestamps.SDK_AUTHENTICATED || null,
+      detail: !hasKey
+        ? 'PRESAGE_API_KEY not configured'
+        : category === 'AUTHENTICATION_FAILED' || category === 'CREDIT_EXHAUSTED'
+          ? errorObj?.message || category
+          : this.authVerifiedInActiveSession
+            ? 'Verified by decoded Presage metric packet'
+            : 'Key configured; awaiting first verified metric response',
+    };
+
+    diag.stages.MEASUREMENT_DECODED = {
+      stage: 'MEASUREMENT_DECODED',
+      label: 'Measurement Decoded',
+      status: this.decodedPacketsCount > 0 ? 'passed' : this.isStartingOrRunning ? 'active' : 'pending',
+      timestampIso: this.stageTimestamps.MEASUREMENT_DECODED || null,
+      detail:
+        this.decodedPacketsCount > 0
+          ? `${this.decodedPacketsCount} protobuf metric packet(s) decoded`
+          : 'Awaiting first SmartSpectra metrics packet.',
+    };
+
+    diag.stages.MEASUREMENT_FRESH = {
+      stage: 'MEASUREMENT_FRESH',
+      label: 'Measurement Fresh',
+      status: fresh.metrics
+        ? 'passed'
+        : fresh.isStale
+          ? 'degraded'
+          : this.decodedPacketsCount > 0
+            ? 'active'
+            : 'pending',
+      timestampIso: diag.timestamps.lastMetricsReceivedAtIso,
+      detail: fresh.metrics
+        ? `Fresh (<${STALE_METRICS_MAX_AGE_MS / 1000}s)`
+        : fresh.isStale
+          ? `Expired (> ${STALE_METRICS_MAX_AGE_MS / 1000}s without new metric packet)`
+          : 'No fresh metrics yet.',
+    };
+
+    const valDegraded = val !== null && val.code !== 0 && val.code !== 10;
+    diag.stages.LIVE_RUNNING = {
+      stage: 'LIVE_RUNNING',
+      label: 'Live Running',
+      status:
+        errorObj && errorObj.code !== 9 && errorObj.code !== 10 && errorObj.code !== 11
+          ? 'failed'
+          : fresh.metrics && hasVerifiedMetric && !valDegraded
+            ? 'passed'
+            : valDegraded || fresh.isStale
+              ? 'degraded'
+              : this.isStartingOrRunning
+                ? 'active'
+                : 'pending',
+      timestampIso: fresh.metrics && hasVerifiedMetric && !valDegraded ? nowIso : null,
+      detail:
+        fresh.metrics && hasVerifiedMetric && !valDegraded
+          ? 'Receiving fresh verified SmartSpectra measurements'
+          : valDegraded
+            ? `Blocked by validation: ${val?.label}`
+            : errorObj
+              ? errorObj.message
+              : 'Not yet LIVE_RUNNING',
+    };
+
+    return diag;
   }
 
   private getFreshDecodedMetrics(nowMs = Date.now()): { metrics: any | null; isStale: boolean } {
@@ -567,9 +897,12 @@ export class VitalGardenServerService {
     const aiReflectionConfigured = Boolean((process.env.GEMINI_API_KEY || '').trim());
     const fresh = this.getFreshDecodedMetrics();
 
+    const metricsConfig = resolveVitalGardenMetricsConfig(mod);
+
     let state: VitalGardenSdkReadiness['state'] = 'LIVE_READY';
-    let diagnosticMessage =
-      'SmartSpectra native runtime and PRESAGE_API_KEY are configured. Authentication with Presage servers is verified once a consented live session starts.';
+    let diagnosticMessage = metricsConfig.vulkanSupported
+      ? 'SmartSpectra native runtime and PRESAGE_API_KEY are configured. Authentication with Presage servers is verified once a consented live session starts.'
+      : 'SmartSpectra CPU respiratory runtime and PRESAGE_API_KEY are configured (breathing.rate, breathing.amplitude, breathing.upperTrace). Cardio & Expression models require a Vulkan GPU/ICD on Linux.';
 
     if (!runtime.supported) {
       state = 'RUNTIME_UNSUPPORTED';
@@ -612,14 +945,7 @@ export class VitalGardenServerService {
       state,
       telemetryOptOutSupported: true,
       activeSessionId: this.activeSessionId ? 'active' : null,
-      requestedMetrics: [
-        'cardio.pulseRate',
-        'cardio.hrv',
-        'breathing.rate',
-        'breathing.amplitude',
-        'breathing.upperTrace',
-        'face.expression',
-      ],
+      requestedMetrics: metricsConfig.requestedMetricNames,
       aiReflectionConfigured,
       diagnosticMessage,
     };
@@ -710,6 +1036,7 @@ export class VitalGardenServerService {
       this.lastProcessingStatus = null;
       this.lastSentTimestampUs = 0;
       this.authVerifiedInActiveSession = false;
+      this.resetSessionDiagnosticsCounters();
       if (options?.ownerScope) {
         this.revokedOwnerScopes.delete(options.ownerScope);
       }
@@ -719,23 +1046,15 @@ export class VitalGardenServerService {
         const {
           SmartSpectraSDK,
           SmartSpectraLogLevel,
-          MetricType,
           FrameTransform,
           decodeMetrics,
         } = mod;
 
-        const requestedMetrics = [
-          MetricType.PULSE_RATE,
-          MetricType.HRV,
-          MetricType.BREATHING_RATE,
-          MetricType.BREATHING_AMPLITUDE,
-          MetricType.CHEST_BREATHING,
-          MetricType.EXPRESSIONS,
-        ].filter((m) => typeof m === 'number');
+        const { requestedMetricCodes } = resolveVitalGardenMetricsConfig(mod);
 
         const sdk = new SmartSpectraSDK({
           apiKey,
-          requestedMetrics,
+          requestedMetrics: requestedMetricCodes,
           enableAccumulatedOutput: false,
           enableTelemetry: telemetry,
           logLevel: SmartSpectraLogLevel?.kWarning ?? 2,
@@ -746,6 +1065,7 @@ export class VitalGardenServerService {
         sdk.on('processingStatus', (status: number) => {
           if (this.sdk !== sdk) return;
           this.lastProcessingStatus = status;
+          this.recordStageTs('SDK_PROCESSING');
         });
 
         sdk.on('validationStatus', (code: number, timestampUs: number, hint: string) => {
@@ -760,6 +1080,20 @@ export class VitalGardenServerService {
             hint: hint && hint.trim() ? sanitizeDiagnosticText(hint, apiKey) : meta.hint,
             timestampUs: Number(timestampUs) || 0,
           };
+          this.recordStageTs('FRAME_VALIDATION');
+        });
+
+        sdk.on('frameSentThrough', (sent: boolean, timestampUs: number) => {
+          if (this.sdk !== sdk) return;
+          const ts = Number(timestampUs);
+          this.lastFrameSentThroughTsUs = Number.isFinite(ts) ? ts : null;
+          if (sent) {
+            this.frameSentThroughCount += 1;
+            this.recordStageTs('SDK_INPUT_ACCEPTED');
+          } else {
+            this.frameDroppedThroughCount += 1;
+            this.sdkDroppedFrames += 1;
+          }
         });
 
         sdk.on('metrics', (buf: Buffer) => {
@@ -770,8 +1104,12 @@ export class VitalGardenServerService {
               if (!Buffer.isBuffer(decoded)) {
                 this.lastDecodedRaw = decoded;
                 this.lastMetricsReceivedAtMs = Date.now();
-                if (!this.lastSdkError) {
+                this.decodedPacketsCount += 1;
+                this.recordStageTs('MEASUREMENT_DECODED');
+                this.recordStageTs('MEASUREMENT_FRESH');
+                if (!this.lastSdkError || this.lastSdkError.code === 9 || this.lastSdkError.code === 10 || this.lastSdkError.code === 11) {
                   this.authVerifiedInActiveSession = true;
+                  this.recordStageTs('SDK_AUTHENTICATED');
                 }
               }
             }
@@ -783,12 +1121,28 @@ export class VitalGardenServerService {
         sdk.on('error', (code: number, message: string, retryable: boolean) => {
           if (this.sdk !== sdk) return;
           const cleanMsg = sanitizeDiagnosticText(message || 'SmartSpectra SDK reported an error.', apiKey);
+          const label = ERROR_CODE_LABELS[code] || `Error(${code})`;
+          const category = mapSmartSpectraErrorCategory(code, label);
           if (code === 2 || code === 4) {
             this.authVerifiedInActiveSession = false;
           }
+          console.warn('[VitalGardenServerService] SmartSpectra SDK error:', {
+            sessionId: redactSessionId(this.activeSessionId),
+            code,
+            label,
+            category,
+            retryable: Boolean(retryable),
+            processingStatus: this.lastProcessingStatus,
+            validationCode: this.lastValidation?.code ?? null,
+            serverReceivedFrames: this.serverReceivedFrames,
+            sdkAcceptedFrames: this.sdkAcceptedFrames,
+            sdkInputFps: this.computeSdkInputFps(),
+            message: cleanMsg,
+          });
           this.lastSdkError = {
             code,
-            label: ERROR_CODE_LABELS[code] || `Error(${code})`,
+            label,
+            category,
             message: cleanMsg,
             retryable: Boolean(retryable),
           };
@@ -864,53 +1218,113 @@ export class VitalGardenServerService {
     signals: VitalGardenLiveSignals;
     errorMessage?: string;
   }> {
+    const batchResult = await this.processFrameBatch({
+      sessionId: params.sessionId,
+      sessionToken: params.sessionToken,
+      ownerScope: params.ownerScope,
+      frames: [
+        {
+          frameBuffer: params.frameBuffer,
+          width: params.width,
+          height: params.height,
+          stride: params.stride,
+          timestampUs: params.timestampUs,
+        },
+      ],
+    });
+    return {
+      accepted: batchResult.accepted,
+      status: batchResult.status,
+      signals: batchResult.signals,
+      ...(batchResult.errorMessage ? { errorMessage: batchResult.errorMessage } : {}),
+    };
+  }
+
+  public async processFrameBatch(params: {
+    sessionId: string;
+    sessionToken?: string;
+    ownerScope?: string;
+    frames: Array<{
+      frameBuffer: Buffer;
+      width: number;
+      height: number;
+      stride: number;
+      timestampUs: number;
+    }>;
+  }): Promise<{
+    accepted: boolean;
+    acceptedCount: number;
+    droppedCount: number;
+    rejectedCount: number;
+    status?: number;
+    signals: VitalGardenLiveSignals;
+    errorMessage?: string;
+  }> {
     const apiKey = this.getConfiguredApiKey();
     if (!apiKey) {
-      const errSignals = createInitialSignals('CREDENTIAL_NOT_CONFIGURED', 'live');
-      errSignals.sdkError = {
+      const errObj = {
         code: 2,
         label: 'CREDENTIAL_NOT_CONFIGURED',
+        category: 'AUTHENTICATION_FAILED' as const,
         message: 'Server PRESAGE_API_KEY is not configured.',
         retryable: false,
       };
+      const errSignals = createInitialSignals('CREDENTIAL_NOT_CONFIGURED', 'live');
+      errSignals.sdkError = errObj;
+      errSignals.diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, errObj);
       return {
         accepted: false,
+        acceptedCount: 0,
+        droppedCount: 0,
+        rejectedCount: params.frames.length,
         status: 503,
         signals: errSignals,
-        errorMessage: errSignals.sdkError.message,
+        errorMessage: errObj.message,
       };
     }
 
     return withSmartSpectraNativeLock(async () => {
       if (await this.enforceSessionExpiryIfNeededUnlocked()) {
-        const expiredSignals = createInitialSignals('SESSION_STOPPED', 'live');
-        expiredSignals.sdkError = {
+        const errObj = {
           code: 1,
           label: 'SESSION_EXPIRED',
+          category: 'INVALID_STATE' as const,
           message: 'VitalGarden live session expired. Start a new consented session.',
           retryable: false,
         };
+        const expiredSignals = createInitialSignals('SESSION_STOPPED', 'live');
+        expiredSignals.sdkError = errObj;
+        expiredSignals.diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, errObj);
         return {
           accepted: false,
+          acceptedCount: 0,
+          droppedCount: 0,
+          rejectedCount: params.frames.length,
           status: 410,
           signals: expiredSignals,
-          errorMessage: expiredSignals.sdkError.message,
+          errorMessage: errObj.message,
         };
       }
 
       if (!this.sdk || !this.isStartingOrRunning || this.activeSessionId !== params.sessionId) {
-        const errSignals = createInitialSignals('ERROR', 'live');
-        errSignals.sdkError = {
+        const errObj = {
           code: 1,
           label: 'kInvalidState',
+          category: 'INVALID_STATE' as const,
           message: 'No active VitalGarden SmartSpectra session matches this frame request.',
           retryable: true,
         };
+        const errSignals = createInitialSignals('ERROR', 'live');
+        errSignals.sdkError = errObj;
+        errSignals.diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, errObj);
         return {
           accepted: false,
+          acceptedCount: 0,
+          droppedCount: 0,
+          rejectedCount: params.frames.length,
           status: 404,
           signals: errSignals,
-          errorMessage: errSignals.sdkError.message,
+          errorMessage: errObj.message,
         };
       }
 
@@ -918,18 +1332,24 @@ export class VitalGardenServerService {
         if (this.sdk && (!this.activeOwnerScope || this.activeOwnerScope === params.ownerScope)) {
           await this.forceCleanupActiveSessionUnlocked();
         }
-        const consentSignals = createInitialSignals('CONSENT_REQUIRED', 'live');
-        consentSignals.sdkError = {
+        const errObj = {
           code: 2,
           label: 'CONSENT_REQUIRED',
+          category: 'AUTHENTICATION_FAILED' as const,
           message: 'Camera consent was withdrawn. Live SmartSpectra processing has stopped.',
           retryable: false,
         };
+        const consentSignals = createInitialSignals('CONSENT_REQUIRED', 'live');
+        consentSignals.sdkError = errObj;
+        consentSignals.diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, errObj);
         return {
           accepted: false,
+          acceptedCount: 0,
+          droppedCount: 0,
+          rejectedCount: params.frames.length,
           status: 403,
           signals: consentSignals,
-          errorMessage: consentSignals.sdkError.message,
+          errorMessage: errObj.message,
         };
       }
 
@@ -937,65 +1357,80 @@ export class VitalGardenServerService {
         (this.activeOwnerScope && params.ownerScope && params.ownerScope !== this.activeOwnerScope) ||
         !timingSafeTokenMatch(this.activeSessionToken, params.sessionToken)
       ) {
-        const forbiddenSignals = createInitialSignals('ERROR', 'live');
-        forbiddenSignals.sdkError = {
+        const errObj = {
           code: 2,
           label: 'SESSION_FORBIDDEN',
+          category: 'AUTHENTICATION_FAILED' as const,
           message: 'Session authorization token or owner scope does not match the active session.',
           retryable: false,
         };
+        const forbiddenSignals = createInitialSignals('ERROR', 'live');
+        forbiddenSignals.sdkError = errObj;
+        forbiddenSignals.diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, errObj);
         return {
           accepted: false,
+          acceptedCount: 0,
+          droppedCount: 0,
+          rejectedCount: params.frames.length,
           status: 403,
           signals: forbiddenSignals,
-          errorMessage: forbiddenSignals.sdkError.message,
+          errorMessage: errObj.message,
         };
       }
 
       this.sessionLastActivityAtMs = Date.now();
 
-      // Surface async authentication failure cleanly if Presage server rejected credentials
+      // Surface async authentication / credit / fatal SDK error cleanly and tear down handle
       if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
-        const authErr = this.lastSdkError;
+        const authErr = enrichSdkError(this.lastSdkError, apiKey)!;
+        const diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, authErr);
         const authSignals = decodeMetricsToVitalGardenSignals(null, {
           processingStatus: this.lastProcessingStatus,
           validation: this.lastValidation,
           sdkError: authErr,
           isAcquiring: false,
+          diagnostics,
         });
         await this.forceCleanupActiveSessionUnlocked(authErr);
         return {
           accepted: false,
+          acceptedCount: 0,
+          droppedCount: 0,
+          rejectedCount: params.frames.length,
           status: 401,
           signals: authSignals,
           errorMessage: authErr.message,
         };
       }
 
-      // Surface async fatal SDK errors cleanly and tear down the poisoned native handle
       if (
         this.lastSdkError &&
         this.lastSdkError.code !== 9 &&
         this.lastSdkError.code !== 10 &&
         this.lastSdkError.code !== 11
       ) {
-        const fatalErr = this.lastSdkError;
+        const fatalErr = enrichSdkError(this.lastSdkError, apiKey)!;
+        const diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, fatalErr);
         const fatalSignals = decodeMetricsToVitalGardenSignals(null, {
           processingStatus: this.lastProcessingStatus,
           validation: this.lastValidation,
           sdkError: fatalErr,
           isAcquiring: false,
+          diagnostics,
         });
         await this.forceCleanupActiveSessionUnlocked(fatalErr);
         return {
           accepted: false,
+          acceptedCount: 0,
+          droppedCount: 0,
+          rejectedCount: params.frames.length,
           status: fatalErr.code === 1 ? 409 : 503,
           signals: fatalSignals,
           errorMessage: fatalErr.message,
         };
       }
 
-      // Guard against pushing frames into a native SDK session that already entered Uninitialized/Idle/Stopping/Error
+      // Guard against pushing frames into a native SDK session that entered Uninitialized/Idle/Stopping/Error
       const liveNativeStatus =
         typeof this.sdk.processingStatus === 'number'
           ? this.sdk.processingStatus
@@ -1008,156 +1443,219 @@ export class VitalGardenServerService {
         const stateErr = {
           code: 1,
           label: 'kInvalidState',
+          category: 'INVALID_STATE' as const,
           message: `SmartSpectra session entered ${statusLabel} state and requires a fresh session start.`,
           retryable: true,
         };
+        const diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, stateErr);
         const errSignals = decodeMetricsToVitalGardenSignals(null, {
           processingStatus: liveNativeStatus,
           validation: this.lastValidation,
           sdkError: stateErr,
           isAcquiring: false,
+          diagnostics,
         });
         await this.forceCleanupActiveSessionUnlocked(stateErr);
         return {
           accepted: false,
+          acceptedCount: 0,
+          droppedCount: 0,
+          rejectedCount: params.frames.length,
           status: 409,
           signals: errSignals,
           errorMessage: stateErr.message,
         };
       }
 
-      if (!Number.isFinite(params.timestampUs) || params.timestampUs <= 0) {
-        const badTsSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
-          processingStatus: this.lastProcessingStatus,
-          validation: this.lastValidation,
-          sdkError: {
-            code: 10,
-            label: 'kNonMonotonicTimestamp',
-            message: 'Frame timestampUs must be a positive finite microsecond value.',
-            retryable: true,
-          },
-          isAcquiring: true,
-        });
-        return {
-          accepted: false,
-          signals: badTsSignals,
-          errorMessage: 'Invalid frame timestampUs.',
-        };
-      }
-
-      if (this.lastSentTimestampUs > 0 && params.timestampUs <= this.lastSentTimestampUs) {
-        const nonMonoSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
-          processingStatus: this.lastProcessingStatus,
-          validation: this.lastValidation,
-          sdkError: {
-            code: 10,
-            label: 'kNonMonotonicTimestamp',
-            message: `Frame timestamp (${params.timestampUs}us) must strictly exceed previous timestamp (${this.lastSentTimestampUs}us).`,
-            retryable: true,
-          },
-          isAcquiring: true,
-        });
-        return {
-          accepted: false,
-          signals: nonMonoSignals,
-          errorMessage: nonMonoSignals.sdkError?.message,
-        };
-      }
-
-      const expectedMinBytes = params.stride * params.height;
-      if (
-        params.width <= 0 ||
-        params.height <= 0 ||
-        params.width > 1280 ||
-        params.height > 960 ||
-        params.stride < params.width * 3 ||
-        params.frameBuffer.length < expectedMinBytes
-      ) {
-        const invalidFrameSignals = decodeMetricsToVitalGardenSignals(this.lastDecodedRaw, {
-          processingStatus: this.lastProcessingStatus,
-          validation: this.lastValidation,
-          sdkError: {
-            code: 9,
-            label: 'kFrameConversionFailed',
-            message: 'RGB buffer dimensions or stride are invalid or exceed 1280x960.',
-            retryable: true,
-          },
-          isAcquiring: true,
-        });
-        return {
-          accepted: false,
-          signals: invalidFrameSignals,
-          errorMessage: invalidFrameSignals.sdkError?.message,
-        };
-      }
-
       const mod = loadSmartSpectraModule();
       const pixelFormat = mod?.PixelFormat?.kRGB ?? 0;
 
-      try {
-        const accepted = this.sdk.sendFrame(
-          params.frameBuffer,
-          params.width,
-          params.height,
-          params.stride,
-          pixelFormat,
-          params.timestampUs
-        );
-        this.lastSentTimestampUs = params.timestampUs;
+      let acceptedCount = 0;
+      let droppedCount = 0;
+      let rejectedCount = 0;
+      let lastFrameError: VitalGardenLiveSignals['sdkError'] = null;
 
-        const fresh = this.getFreshDecodedMetrics();
-        const signals = decodeMetricsToVitalGardenSignals(fresh.metrics, {
-          processingStatus: this.lastProcessingStatus,
-          validation: this.lastValidation,
-          sdkError: this.lastSdkError,
-          isAcquiring: this.isStartingOrRunning && !fresh.isStale,
-        });
+      for (const frame of params.frames) {
+        this.serverReceivedFrames += 1;
+        this.recordStageTs('FRAME_RECEIVED_SERVER');
 
-        if (fresh.isStale && signals.state === 'SIGNAL_UNAVAILABLE') {
-          signals.validation = signals.validation || {
-            code: 11,
-            label: 'Signal Stale',
-            hint: 'No fresh SmartSpectra packet received within 6 seconds; acquiring updated live signal.',
-            timestampUs: params.timestampUs,
+        if (!Number.isFinite(frame.timestampUs) || frame.timestampUs <= 0) {
+          this.sdkRejectedFrames += 1;
+          rejectedCount += 1;
+          lastFrameError = {
+            code: 10,
+            label: 'kNonMonotonicTimestamp',
+            category: 'NON_MONOTONIC_TIMESTAMP',
+            message: 'Frame timestampUs must be a positive finite microsecond value.',
+            retryable: true,
           };
+          continue;
         }
 
-        return {
-          accepted: Boolean(accepted),
-          signals,
-        };
-      } catch (err: any) {
-        const code = typeof err?.code === 'number' ? err.code : 8;
-        const isFrameLevelOnly = code === 9 || code === 10 || code === 11;
-        const sdkError = {
-          code,
-          label: ERROR_CODE_LABELS[code] || 'kProcessingFailed',
-          message: sanitizeDiagnosticText(err?.message || 'Failed to submit frame to SmartSpectra pipeline.', apiKey),
-          retryable: code === 1 ? true : Boolean(err?.retryable),
-        };
-        const signals = decodeMetricsToVitalGardenSignals(
-          isFrameLevelOnly ? this.lastDecodedRaw : null,
-          {
-            processingStatus: this.lastProcessingStatus,
-            validation: this.lastValidation,
-            sdkError,
-            isAcquiring: isFrameLevelOnly,
-          }
-        );
+        if (this.lastSentTimestampUs > 0 && frame.timestampUs <= this.lastSentTimestampUs) {
+          this.sdkRejectedFrames += 1;
+          rejectedCount += 1;
+          lastFrameError = {
+            code: 10,
+            label: 'kNonMonotonicTimestamp',
+            category: 'NON_MONOTONIC_TIMESTAMP',
+            message: `Frame timestamp (${frame.timestampUs}us) must strictly exceed previous timestamp (${this.lastSentTimestampUs}us).`,
+            retryable: true,
+          };
+          continue;
+        }
 
-        if (!isFrameLevelOnly) {
-          await this.forceCleanupActiveSessionUnlocked(sdkError);
-        } else {
+        const expectedMinBytes = frame.stride * frame.height;
+        if (
+          frame.width <= 0 ||
+          frame.height <= 0 ||
+          frame.width > 1280 ||
+          frame.height > 960 ||
+          frame.stride < frame.width * 3 ||
+          frame.frameBuffer.length < expectedMinBytes
+        ) {
+          this.sdkRejectedFrames += 1;
+          rejectedCount += 1;
+          lastFrameError = {
+            code: 9,
+            label: 'kFrameConversionFailed',
+            category: 'FRAME_CONVERSION_FAILED',
+            message: 'RGB buffer dimensions or stride are invalid or exceed 1280x960.',
+            retryable: true,
+          };
+          continue;
+        }
+
+        try {
+          const accepted = this.sdk.sendFrame(
+            frame.frameBuffer,
+            frame.width,
+            frame.height,
+            frame.stride,
+            pixelFormat,
+            frame.timestampUs
+          );
+          this.lastSentTimestampUs = frame.timestampUs;
+
+          if (accepted) {
+            acceptedCount += 1;
+            this.sdkAcceptedFrames += 1;
+            this.recentSdkFrameTimesMs.push(Date.now());
+            this.recordStageTs('SDK_INPUT_ACCEPTED');
+            if (
+              this.lastSdkError &&
+              (this.lastSdkError.code === 9 ||
+                this.lastSdkError.code === 10 ||
+                this.lastSdkError.code === 11)
+            ) {
+              this.lastSdkError = null;
+            }
+          } else {
+            droppedCount += 1;
+            this.sdkDroppedFrames += 1;
+            lastFrameError = {
+              code: 8,
+              label: 'kProcessingFailed',
+              category: 'PROCESSING_FAILED',
+              message: 'SmartSpectra native sendFrame() returned false (frame dropped by input queue).',
+              retryable: true,
+            };
+          }
+        } catch (err: any) {
+          const code = typeof err?.code === 'number' ? err.code : 8;
+          const isFrameLevelOnly = code === 9 || code === 10 || code === 11;
+          const label = ERROR_CODE_LABELS[code] || 'kProcessingFailed';
+          const sdkError = {
+            code,
+            label,
+            category: mapSmartSpectraErrorCategory(code, label),
+            message: sanitizeDiagnosticText(
+              err?.message || 'Failed to submit frame to SmartSpectra pipeline.',
+              apiKey
+            ),
+            retryable: code === 1 ? true : Boolean(err?.retryable),
+          };
+          this.sdkRejectedFrames += 1;
+          rejectedCount += 1;
+          lastFrameError = sdkError;
+
+          if (!isFrameLevelOnly) {
+            const diagnostics = this.buildServerDiagnostics({ metrics: null, isStale: false }, sdkError);
+            const signals = decodeMetricsToVitalGardenSignals(null, {
+              processingStatus: this.lastProcessingStatus,
+              validation: this.lastValidation,
+              sdkError,
+              isAcquiring: false,
+              diagnostics,
+            });
+            await this.forceCleanupActiveSessionUnlocked(sdkError);
+            return {
+              accepted: false,
+              acceptedCount,
+              droppedCount,
+              rejectedCount,
+              status: code === 2 || code === 4 ? 401 : code === 1 ? 409 : 503,
+              signals,
+              errorMessage: sdkError.message,
+            };
+          }
           this.lastSdkError = sdkError;
         }
+      }
 
-        return {
-          accepted: false,
-          status: isFrameLevelOnly ? 400 : code === 2 || code === 4 ? 401 : code === 1 ? 409 : 503,
-          signals,
-          errorMessage: sdkError.message,
+      const fresh = this.getFreshDecodedMetrics();
+      const effectiveError = lastFrameError || this.lastSdkError;
+      const preliminary = decodeMetricsToVitalGardenSignals(fresh.metrics, {
+        processingStatus: this.lastProcessingStatus,
+        validation: this.lastValidation,
+        sdkError: acceptedCount > 0 ? this.lastSdkError : effectiveError,
+        isAcquiring: this.isStartingOrRunning && !fresh.isStale,
+      });
+
+      const hasVerifiedMetric =
+        preliminary.pulseRate.status === 'live_verified' ||
+        preliminary.breathingRate.status === 'live_verified' ||
+        preliminary.hrv.status === 'live_verified' ||
+        preliminary.breathingAmplitude.status === 'live_verified' ||
+        preliminary.expression.status === 'live_verified';
+
+      const diagnostics = this.buildServerDiagnostics(
+        fresh,
+        acceptedCount > 0 ? this.lastSdkError : effectiveError,
+        hasVerifiedMetric
+      );
+
+      const signals = {
+        ...preliminary,
+        diagnostics,
+      };
+
+      if (fresh.isStale && signals.state === 'SIGNAL_UNAVAILABLE') {
+        signals.validation = signals.validation || {
+          code: 11,
+          label: 'Signal Stale',
+          hint: 'No fresh SmartSpectra packet received within 6 seconds; acquiring updated live signal.',
+          timestampUs: this.lastSentTimestampUs || Date.now() * 1000,
         };
       }
+
+      const allAccepted = acceptedCount === params.frames.length && acceptedCount > 0;
+      const status =
+        acceptedCount === 0 && lastFrameError
+          ? lastFrameError.code === 9 || lastFrameError.code === 10 || lastFrameError.code === 11
+            ? 400
+            : 200
+          : 200;
+
+      return {
+        accepted: allAccepted,
+        acceptedCount,
+        droppedCount,
+        rejectedCount,
+        status,
+        signals,
+        ...(acceptedCount === 0 && lastFrameError ? { errorMessage: lastFrameError.message } : {}),
+      };
     });
   }
 
@@ -1177,9 +1675,10 @@ export class VitalGardenServerService {
     this.lastSentTimestampUs = 0;
     this.lastDecodedRaw = null;
     this.lastValidation = null;
-    this.lastSdkError = preservedSdkError;
+    this.lastSdkError = enrichSdkError(preservedSdkError);
     this.lastProcessingStatus = null;
     this.authVerifiedInActiveSession = false;
+    this.resetSessionDiagnosticsCounters();
 
     if (activeSdk) {
       try {

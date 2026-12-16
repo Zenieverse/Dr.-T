@@ -5593,6 +5593,103 @@ app.post('/api/vitalgarden/session/frame', async (req, res) => {
   }
 });
 
+app.post('/api/vitalgarden/session/frames', async (req, res) => {
+  try {
+    enforceVitalGardenMaxBytes(req, 8_000_000);
+    const actor = await resolveVitalGardenActor(req);
+    checkRateLimit(`vg-frames:${actor.ownerScope}`, 600, 60_000);
+    const { sessionId, sessionToken: bodyToken, frames } = req.body || {};
+    const headerToken = typeof req.headers['x-vitalgarden-session-token'] === 'string'
+      ? req.headers['x-vitalgarden-session-token'].trim()
+      : undefined;
+    const sessionToken = headerToken || (typeof bodyToken === 'string' ? bodyToken.trim() : undefined);
+
+    if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 96) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: 'Invalid or missing sessionId.',
+      });
+    }
+    if (!sessionToken || sessionToken.length > 128) {
+      return res.status(403).json({
+        accepted: false,
+        errorMessage: 'Missing VitalGarden session capability token.',
+      });
+    }
+    if (!Array.isArray(frames) || frames.length === 0 || frames.length > 12) {
+      return res.status(400).json({
+        accepted: false,
+        errorMessage: 'Batch must contain between 1 and 12 frames.',
+      });
+    }
+
+    const decodedFrames: Array<{
+      frameBuffer: Buffer;
+      width: number;
+      height: number;
+      stride: number;
+      timestampUs: number;
+    }> = [];
+
+    for (const item of frames) {
+      const { frameBase64, width, height, stride, timestampUs } = item || {};
+      if (typeof frameBase64 !== 'string' || frameBase64.length === 0 || frameBase64.length > 4_000_000) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Invalid or oversized frame payload in batch.',
+        });
+      }
+      const w = Number(width);
+      const h = Number(height);
+      if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0 || w > 1280 || h > 960) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Invalid frame dimensions in batch (must be integers <= 1280x960).',
+        });
+      }
+      const s = Number(stride || w * 3);
+      const ts = Number(timestampUs);
+      if (!Number.isInteger(s) || s < w * 3 || !Number.isFinite(ts) || ts <= 0) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Invalid frame stride or timestampUs in batch.',
+        });
+      }
+      decodedFrames.push({
+        frameBuffer: Buffer.from(frameBase64, 'base64'),
+        width: w,
+        height: h,
+        stride: s,
+        timestampUs: ts,
+      });
+    }
+
+    const service = VitalGardenServerService.getInstance();
+    const result = await service.processFrameBatch({
+      sessionId,
+      sessionToken,
+      ownerScope: actor.ownerScope,
+      frames: decodedFrames,
+    });
+    return res.status(result.status || 200).json(result);
+  } catch (err: any) {
+    if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+      return res.status(err.statusCode || 401).json({ accepted: false, errorMessage: err.message });
+    }
+    if (err?.statusCode === 413) {
+      return res.status(413).json({ accepted: false, errorMessage: err.message });
+    }
+    if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+      return res.status(429).json({ accepted: false, errorMessage: err.message });
+    }
+    console.error('[API /api/vitalgarden/session/frames] Error:', err?.message || err);
+    return res.status(500).json({
+      accepted: false,
+      errorMessage: 'VitalGarden batch frame processing error.',
+    });
+  }
+});
+
 app.post('/api/vitalgarden/session/stop', async (req, res) => {
   try {
     enforceVitalGardenMaxBytes(req, 8_192);

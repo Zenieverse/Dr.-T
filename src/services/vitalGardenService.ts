@@ -10,6 +10,7 @@
 
 import {
   VITALGARDEN_APP_VERSION,
+  mapSmartSpectraErrorCategory,
   type GardenSeedType,
   type GardenZoneId,
   type VitalGardenLiveSignals,
@@ -267,20 +268,34 @@ export class VitalGardenClientService {
     video: HTMLVideoElement,
     canvas: HTMLCanvasElement,
     targetWidth = 320,
-    targetHeight = 240
+    explicitHeight?: number
   ): { frameBase64: string; width: number; height: number; stride: number } | null {
-    if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+    if (
+      video.readyState < 2 ||
+      video.paused ||
+      video.ended ||
+      video.videoWidth === 0 ||
+      video.videoHeight === 0
+    ) {
       return null;
     }
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
+
+    const rawHeight =
+      explicitHeight ||
+      Math.round((video.videoHeight / Math.max(1, video.videoWidth)) * targetWidth);
+    // Keep even integer dimensions bounded to safe SmartSpectra frame ceiling
+    const width = Math.max(160, Math.min(640, targetWidth - (targetWidth % 2)));
+    const height = Math.max(120, Math.min(480, rawHeight - (rawHeight % 2)));
+
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return null;
 
-    ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
-    const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+    ctx.drawImage(video, 0, 0, width, height);
+    const imgData = ctx.getImageData(0, 0, width, height);
     const rgba = imgData.data;
-    const rgb = new Uint8Array(targetWidth * targetHeight * 3);
+    const rgb = new Uint8Array(width * height * 3);
     let j = 0;
     for (let i = 0; i < rgba.length; i += 4) {
       rgb[j++] = rgba[i];
@@ -297,9 +312,9 @@ export class VitalGardenClientService {
 
     return {
       frameBase64: btoa(binary),
-      width: targetWidth,
-      height: targetHeight,
-      stride: targetWidth * 3,
+      width,
+      height,
+      stride: width * 3,
     };
   }
 
@@ -333,19 +348,99 @@ export class VitalGardenClientService {
       errSignals.sdkError = {
         code: -1,
         label: 'HTTP_ERROR',
+        category: mapSmartSpectraErrorCategory(null, res.status >= 500 ? 'kServerError' : 'NETWORK_ERROR'),
         message: json?.errorMessage || json?.error || `HTTP ${res.status}`,
-        retryable: false,
+        retryable: res.status >= 500 || res.status === 429,
       };
       return { accepted: false, signals: errSignals, errorMessage: errSignals.sdkError.message };
     } catch (err: any) {
       const errSignals = createUnavailableLiveSignals('ERROR');
       errSignals.sdkError = {
-        code: -1,
+        code: 5,
         label: 'NETWORK_ERROR',
+        category: 'NETWORK_ERROR',
         message: err?.message || 'Failed to send frame to VitalGarden server.',
         retryable: true,
       };
       return { accepted: false, signals: errSignals, errorMessage: errSignals.sdkError.message };
+    }
+  }
+
+  public static async sendLiveFrameBatch(params: {
+    sessionId: string;
+    sessionToken?: string | null;
+    frames: Array<{
+      frameBase64: string;
+      width: number;
+      height: number;
+      stride: number;
+      timestampUs: number;
+    }>;
+  }): Promise<{
+    accepted: boolean;
+    acceptedCount: number;
+    droppedCount: number;
+    rejectedCount: number;
+    httpStatus: number;
+    signals: VitalGardenLiveSignals;
+    errorMessage?: string;
+  }> {
+    try {
+      const res = await fetch('/api/vitalgarden/session/frames', {
+        method: 'POST',
+        headers: await buildVitalGardenHeaders(params.sessionToken),
+        body: JSON.stringify({
+          sessionId: params.sessionId,
+          frames: params.frames,
+        }),
+      });
+      const json = await res.json();
+      if (json?.signals) {
+        return {
+          accepted: Boolean(json.accepted),
+          acceptedCount: Number(json.acceptedCount ?? (json.accepted ? params.frames.length : 0)),
+          droppedCount: Number(json.droppedCount ?? 0),
+          rejectedCount: Number(json.rejectedCount ?? 0),
+          httpStatus: res.status,
+          signals: json.signals as VitalGardenLiveSignals,
+          ...(json.errorMessage ? { errorMessage: String(json.errorMessage) } : {}),
+        };
+      }
+      const errSignals = createUnavailableLiveSignals(res.status === 401 ? 'AUTHENTICATION_FAILED' : 'ERROR');
+      errSignals.sdkError = {
+        code: res.status === 429 || res.status >= 500 ? 5 : -1,
+        label: res.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR',
+        category: 'NETWORK_ERROR',
+        message: json?.errorMessage || json?.error || `HTTP ${res.status}`,
+        retryable: res.status >= 500 || res.status === 429,
+      };
+      return {
+        accepted: false,
+        acceptedCount: 0,
+        droppedCount: 0,
+        rejectedCount: params.frames.length,
+        httpStatus: res.status,
+        signals: errSignals,
+        errorMessage: errSignals.sdkError.message,
+      };
+    } catch (err: any) {
+      const errSignals = createUnavailableLiveSignals('ERROR');
+      errSignals.sdkError = {
+        code: 5,
+        label: 'NETWORK_ERROR',
+        category: 'NETWORK_ERROR',
+        message: err?.message || 'Failed to upload frame batch to VitalGarden server.',
+        retryable: true,
+      };
+      return {
+        accepted: false,
+        acceptedCount: 0,
+        droppedCount: 0,
+        rejectedCount: params.frames.length,
+        httpStatus: 0,
+        signals: errSignals,
+        errorMessage: errSignals.sdkError.message,
+      };
     }
   }
 

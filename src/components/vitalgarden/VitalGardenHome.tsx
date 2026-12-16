@@ -193,6 +193,16 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
               ? readiness.diagnosticMessage
               : 'Checking server SmartSpectra @smartspectra/node-sdk v3.4.0 readiness...'}
           </p>
+          {readiness && !readiness.requestedMetrics.includes('cardio.pulseRate') && (
+            <div className="rounded-lg border border-teal-400/25 bg-teal-950/30 px-3 py-2 text-[11px] text-teal-100 leading-relaxed">
+              Breathing sensing is available in CPU mode. Pulse, HRV and facial expression measurements require a compatible inference runtime.
+            </div>
+          )}
+          {readiness && readiness.requestedMetrics.length > 0 && (
+            <div className="text-[11px] font-mono text-slate-300 truncate">
+              Metrics: {readiness.requestedMetrics.join(', ')}
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
             <div className="rounded-lg bg-black/25 border border-white/10 px-2.5 py-2">
               <div className="text-slate-400">SDK Native</div>

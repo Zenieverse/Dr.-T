@@ -36,6 +36,7 @@
 * **BuildArena S02 Mission Control Deep Link**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#buildarena](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#buildarena)
 * **Presage Sense Live Route**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#healthalert-presage](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#healthalert-presage)
 * **Presage Sense Standalone Deep Link**: [https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#presagesense](https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/#presagesense)
+* **Presage VitalGarden Development Deep Link (`v2.0.0-r2`)**: [https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=vitalgarden](https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=vitalgarden) *(Target Branch: `feat/presage-vitalgarden-round2`; CPU breathing active on headless Linux, physical camera acceptance pending)*
 * **CareCue G2 Console & Demo Center (Even Realities Hackathon 2026)**: [https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=carecue-g2](https://ais-dev-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=carecue-g2) (Standalone wearable entry: `/carecue-g2`)
 * **CMC Market Intelligence Agent Deep Links (`cmc-intelligence`)**: `?tab=cmc-intelligence`, `?tab=cmc`, `?tab=cmc-market-intelligence`, or `#cmc-intelligence` (merged to `main` in [PR #12](https://github.com/Zenieverse/Dr.-T/pull/12))
 * **GitHub Repository**: [https://github.com/Zenieverse/Dr.-T](https://github.com/Zenieverse/Dr.-T)
@@ -45,7 +46,7 @@
 * **HatBridge Codegeist 2026 Dossier**: [`docs/HATBRIDGE_CODEGEIST_SUBMISSION.md`](docs/HATBRIDGE_CODEGEIST_SUBMISSION.md)
 * **CareBridge Codegeist 2026 Dossier**: [`docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md`](docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md)
 * **BuildArena S02 Dossier**: [`docs/BUILDARENA_S02_MISSION_CONTROL.md`](docs/BUILDARENA_S02_MISSION_CONTROL.md)
-* **Presage Submission Dossier**: [`docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md`](docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md)
+* **Presage Round One & VitalGarden Round Two Dossiers**: [`docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md`](docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md) · [`docs/VITALGARDEN_SUBMISSION.md`](docs/VITALGARDEN_SUBMISSION.md) · [`docs/VITALGARDEN_RELEASE_GATES.md`](docs/VITALGARDEN_RELEASE_GATES.md)
 
 ---
 
@@ -388,7 +389,8 @@ Recent verification runs executed in this workspace:
 | **Living Sound Garden Release** | `npm run test:soundgarden:release` | **6 / 6 checks** | ✅ **PASS** |
 | **Production Isolation Audit** | `npx tsx scripts/test-production-isolation.ts` | **14 / 14 checks** | ✅ **PASS** |
 | **Phase 2 Security Remediation** | `npx tsx scripts/test-phase2-remediation.ts` | **10 / 10 checks** | ✅ **PASS** |
-| **Firestore Security Rules Suite** | `npx tsx scripts/test-firestore-security-rules.ts` | **Owner ACL verified** | ✅ **PASS** |
+| **Firestore Security Rules Suite** | `npx tsx scripts/test-firestore-security-rules.ts` | **36 / 36 checks** | ✅ **PASS** |
+| **Presage VitalGarden Suite (`v2.0.0-r2`)** | `npm run test:vitalgarden` | **11 / 11 test groups** *(Physical webcam acceptance pending)* | ✅ **PASS** |
 | **CMC Market Intelligence Suite** | `npm run test:cmc` | **7 / 7 checks** *(Live upstream probe requires `CMC_API_KEY`)* | ✅ **PASS** |
 | **TypeScript Check** | `npm run lint` (`tsc --noEmit`) | **0 Errors** | ✅ **PASS** |
 | **Development Build & Bundle** | `npm run build:dev` | **dist, build, .next synced** | ✅ **PASS** |
@@ -435,6 +437,7 @@ npm run test:population-health  # Run Population Health verification suite
 npm run test:soundgarden:release# Verify Living Sound Garden WebXR release bundle
 npm run test:buildarena         # Run BuildArena S02 mission control suite
 npm run test:presage            # Run Presage Sense wellness suite
+npm run test:vitalgarden        # Run Presage VitalGarden Round Two 11-group suite
 npm run test:payflow            # Run MicroBiz PayFlow test suite
 npm run test:debtfree           # Run PayFlow DebtFree community relief suite
 npm run test:cmc                # Run CMC Market Intelligence 7-part verification suite

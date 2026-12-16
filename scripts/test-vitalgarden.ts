@@ -36,6 +36,8 @@ import {
   checkRuntimeCompatibility,
   createInitialSignals,
   decodeMetricsToVitalGardenSignals,
+  hasVulkanIcdSupport,
+  resolveVitalGardenMetricsConfig,
 } from '../src/server/vitalGardenServerService';
 import {
   VITALGARDEN_CONSENT_VERSION,
@@ -58,6 +60,8 @@ import {
 } from '../src/services/vitalGardenService';
 import {
   VITALGARDEN_APP_VERSION,
+  getValidationCoaching,
+  mapSmartSpectraErrorCategory,
   type VitalGardenSessionMode,
   type VitalGardenSessionRecord,
 } from '../src/types/vitalGarden';
@@ -735,8 +739,21 @@ async function runVitalGardenTests() {
   assert(sceneSrc.includes('Stop Session'), 'VitalGardenScene must keep Stop Session accessible');
   assert(serverImplSrc.includes("checkRateLimit(`vg-frame:"), 'VitalGarden routes must enforce rate limiting');
   assert(serverImplSrc.includes('/api/vitalgarden/consent/revoke'), 'Server must expose /api/vitalgarden/consent/revoke');
-  assert(helpSrc.includes('Known Limitations'), 'VitalGardenHelp must document known limitations');
-  pass('Production UI simulator exclusion, visibility pause, server consent revocation, rate limiting, and Help UX verified');
+  assert(
+    helpSrc.includes('Known Limitations'),
+    'VitalGardenHelp must document known limitations'
+  );
+  const signalsPanelSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenLiveSignals.tsx'),
+    'utf8'
+  );
+  const capNotice =
+    'Breathing sensing is available in CPU mode. Pulse, HRV and facial expression measurements require a compatible inference runtime.';
+  assert(
+    signalsPanelSrc.includes(capNotice) && homeSrc.includes(capNotice),
+    'VitalGarden UI must display explicit CPU breathing capability notice'
+  );
+  pass('Production UI simulator exclusion, capability notices, visibility pause, server consent revocation, rate limiting, and Help UX verified');
 
   // =========================================================================
   // CATEGORY E — SmartSpectra kInvalidState Repair & Lifecycle Serialization
@@ -928,6 +945,368 @@ async function runVitalGardenTests() {
   }
   VitalGardenServerService.resetForTests();
   pass('SmartSpectra kInvalidState teardown, Stopping/Error guard, serialized Retry, bidirectional R1/R2 isolation, and consent cleanup verified');
+
+  // =========================================================================
+  // CATEGORY F — End-to-End Human Sensing Pipeline Acceptance (13 Cases)
+  // =========================================================================
+  console.log('\n--- Category F: End-to-End Pipeline Diagnostics & Acceptance Cases ---');
+
+  const prevKeyCatF = process.env.PRESAGE_API_KEY;
+  process.env.PRESAGE_API_KEY = 'vg_catf_secret_api_key_value_777';
+
+  // F1 & F2: Camera permission denied error handling + visible video preview (never display: none)
+  assert(!sessionUiSrc.includes('<video ref={videoRef} muted playsInline className="hidden"'), 'Video element must never use display: none (className="hidden")');
+  assert(sceneSrc.includes('<video') && sceneSrc.includes('autoPlay'), 'VitalGardenScene must render visible video self-view element');
+  assert(
+    sessionUiSrc.includes('sendLiveFrameBatch') &&
+      sessionUiSrc.includes('requestAnimationFrame') &&
+      sessionUiSrc.includes('< 32') &&
+      sessionUiSrc.includes('< 42') &&
+      sessionUiSrc.includes('splice(0, 10)'),
+    'VitalGardenSession must capture at ~30 FPS via rAF (>= 24 FPS floor) and dispatch batches of up to 10 frames'
+  );
+  assert(
+    serverImplSrc.includes('/api/vitalgarden/session/frames') && serverImplSrc.includes('frames.length > 12'),
+    'Server must expose /api/vitalgarden/session/frames batch route allowing up to 12 frames'
+  );
+
+  // F3: Missing/invalid browser video stream check returns null safely
+  const dummyCanvas = { width: 0, height: 0, getContext: () => null } as any;
+  assert.strictEqual(
+    VitalGardenClientService.extractRgbBase64FromVideo({ readyState: 0, videoWidth: 0, videoHeight: 0, paused: false, ended: false } as any, dummyCanvas),
+    null,
+    'Unready video stream must return null safely'
+  );
+  assert.strictEqual(
+    VitalGardenClientService.extractRgbBase64FromVideo({ readyState: 4, videoWidth: 640, videoHeight: 480, paused: true, ended: false } as any, dummyCanvas),
+    null,
+    'Paused video stream must return null safely'
+  );
+
+  // F4 & F5: Empty/invalid frame rejection & error category classification
+  VitalGardenServerService.resetForTests();
+  const catFSvc = VitalGardenServerService.getInstance() as any;
+  const listenersF = new Map<string, (...args: any[]) => void>();
+  catFSvc.sdk = {
+    processingStatus: 3,
+    sendFrame: (_buf: Buffer, _w: number, _h: number, _s: number, _pf: number, ts: number) => {
+      const cb = listenersF.get('frameSentThrough');
+      if (cb) cb(true, ts);
+      return true;
+    },
+    stopAsync: async () => undefined,
+    destroy: async () => undefined,
+  };
+  catFSvc.activeSessionId = 'vg_live_catf_123456';
+  catFSvc.activeSessionToken = 'vg_tok_catf_secret_never_show';
+  catFSvc.activeOwnerScope = 'uid:owner_f';
+  catFSvc.sessionStartedAtMs = Date.now();
+  catFSvc.sessionLastActivityAtMs = Date.now();
+  catFSvc.isStartingOrRunning = true;
+  catFSvc.lastProcessingStatus = 3;
+
+  const emptyBatchRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(0), width: 320, height: 240, stride: 960, timestampUs: 100_000 },
+    ],
+  });
+  assert.strictEqual(emptyBatchRes.accepted, false);
+  assert.strictEqual(emptyBatchRes.rejectedCount, 1);
+  assert.strictEqual(emptyBatchRes.signals.sdkError?.category, 'FRAME_CONVERSION_FAILED');
+  assert.strictEqual(emptyBatchRes.signals.diagnostics?.errorCategory, 'FRAME_CONVERSION_FAILED');
+  assert(!JSON.stringify(emptyBatchRes).includes('vg_tok_catf_secret_never_show'), 'Session token must never leak in diagnostics');
+  assert(!JSON.stringify(emptyBatchRes).includes('vg_catf_secret_api_key_value_777'), 'API key must never leak in diagnostics');
+
+  // F6: Successful micro-batch frame transport & frameSentThrough telemetry
+  const batchRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 200_000 },
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 266_667 },
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 333_334 },
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 400_000 },
+    ],
+  });
+  assert.strictEqual(batchRes.accepted, true);
+  assert.strictEqual(batchRes.acceptedCount, 4);
+  assert.strictEqual(batchRes.signals.diagnostics?.counts.sdkAcceptedFrames, 4);
+  assert.strictEqual(batchRes.signals.diagnostics?.stages.FRAME_RECEIVED_SERVER.status, 'passed');
+  assert.strictEqual(batchRes.signals.diagnostics?.stages.SDK_INPUT_ACCEPTED.status, 'passed');
+
+  // F7: SDK input rejection (sendFrame returns false + recoverable kTimestampGap recovery)
+  catFSvc.sdk.sendFrame = () => false;
+  const dropRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 466_667 },
+    ],
+  });
+  assert.strictEqual(dropRes.accepted, false);
+  assert.strictEqual(dropRes.droppedCount, 1);
+  assert.strictEqual(dropRes.signals.diagnostics?.counts.sdkDroppedFrames, 1);
+
+  catFSvc.sdk.sendFrame = () => {
+    const e: any = new Error('Timestamp gap detected');
+    e.code = 11;
+    e.retryable = true;
+    throw e;
+  };
+  const gapRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 5_000_000 },
+    ],
+  });
+  assert.strictEqual(gapRes.accepted, false);
+  assert.strictEqual(gapRes.signals.sdkError?.category, 'TIMESTAMP_GAP');
+  assert(catFSvc.sdk !== null, 'Transient kTimestampGap must not destroy recoverable active session');
+
+  // Subsequent accepted frame clears transient error
+  catFSvc.sdk.sendFrame = () => true;
+  const recoveredGapRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 5_066_667 },
+    ],
+  });
+  assert.strictEqual(recoveredGapRes.accepted, true);
+  assert.strictEqual(recoveredGapRes.signals.sdkError, null, 'Transient timestamp gap error clears once frames flow again');
+
+  // F8 & F9 & F10: Credit exhaustion / Authentication failure vs Verified LIVE_RUNNING vs Stale Expiry
+  assert.strictEqual(mapSmartSpectraErrorCategory(2), 'AUTHENTICATION_FAILED');
+  assert.strictEqual(mapSmartSpectraErrorCategory(4), 'CREDIT_EXHAUSTED');
+  assert.strictEqual(mapSmartSpectraErrorCategory(3), 'CONFIGURATION_FAILED');
+  assert.strictEqual(mapSmartSpectraErrorCategory(7), 'INPUT_UNAVAILABLE');
+  assert.strictEqual(mapSmartSpectraErrorCategory(8), 'PROCESSING_FAILED');
+  assert.strictEqual(mapSmartSpectraErrorCategory(9), 'FRAME_CONVERSION_FAILED');
+  assert.strictEqual(mapSmartSpectraErrorCategory(10), 'NON_MONOTONIC_TIMESTAMP');
+  assert.strictEqual(mapSmartSpectraErrorCategory(11), 'TIMESTAMP_GAP');
+  assert.strictEqual(mapSmartSpectraErrorCategory(5), 'NETWORK_ERROR');
+  assert.strictEqual(mapSmartSpectraErrorCategory(1), 'INVALID_STATE');
+
+  catFSvc.lastValidation = { code: 0, label: 'OK', hint: 'Ready', timestampUs: 5_100_000 };
+  catFSvc.lastDecodedRaw = {
+    cardio: { pulseRate: [{ value: 64.2, stable: true, confidence: 92.1, timestamp: 5_100_000 }] },
+    breathing: { rate: [{ value: 14.0, stable: true, confidence: 88.0, timestamp: 5_100_000 }] },
+  };
+  catFSvc.lastMetricsReceivedAtMs = Date.now();
+  catFSvc.decodedPacketsCount = 1;
+  catFSvc.authVerifiedInActiveSession = true;
+  const liveOkRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 5_133_334 },
+    ],
+  });
+  assert.strictEqual(liveOkRes.signals.state, 'LIVE_RUNNING');
+  assert.strictEqual(liveOkRes.signals.diagnostics?.stages.MEASUREMENT_DECODED.status, 'passed');
+  assert.strictEqual(liveOkRes.signals.diagnostics?.stages.MEASUREMENT_FRESH.status, 'passed');
+  assert.strictEqual(liveOkRes.signals.diagnostics?.stages.LIVE_RUNNING.status, 'passed');
+  assert.strictEqual(liveOkRes.signals.diagnostics?.authVerified, true);
+
+  // Degraded validation (Chest Not Visible = 7) blocks LIVE_RUNNING even with metrics and renders actionable coaching
+  catFSvc.lastValidation = { code: 7, label: 'Chest Not Visible', hint: 'Place more of the chest in view.', timestampUs: 5_200_000 };
+  const chestRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 5_200_000 },
+    ],
+  });
+  assert.strictEqual(chestRes.signals.state, 'SIGNAL_QUALITY_INSUFFICIENT');
+  assert.notStrictEqual(chestRes.signals.diagnostics?.stages.LIVE_RUNNING.status, 'passed');
+
+  // Verify validation coaching covers all positioning & lighting issues
+  for (const code of [1, 2, 3, 5, 6, 7, 11, 12, 13, 14]) {
+    const tip = getValidationCoaching({ code, label: `Code ${code}`, hint: '', timestampUs: 1 });
+    assert(tip && tip.actions.length > 0 && tip.title.length > 0, `Coaching must exist for validation code ${code}`);
+  }
+
+  // Credit exhausted async SDK error shuts down session & attributes accurately
+  catFSvc.lastSdkError = {
+    code: 4,
+    label: 'kCreditExhausted',
+    message: 'Monthly credits exhausted for key vg_catf_secret_api_key_value_777',
+    retryable: false,
+  };
+  const creditErrRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_catf_123456',
+    sessionToken: 'vg_tok_catf_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 5_300_000 },
+    ],
+  });
+  assert.strictEqual(creditErrRes.accepted, false);
+  assert.strictEqual(creditErrRes.status, 401);
+  assert.strictEqual(creditErrRes.signals.state, 'AUTHENTICATION_FAILED');
+  assert.strictEqual(creditErrRes.signals.diagnostics?.errorCategory, 'CREDIT_EXHAUSTED');
+  assert(!JSON.stringify(creditErrRes).includes('vg_catf_secret_api_key_value_777'));
+
+  // Regression: headless Linux without Vulkan selects CPU-native breathing metrics (avoiding VulkanInferenceHelper crash)
+  const fakeMod = {
+    MetricType: {
+      CHEST_BREATHING: 0,
+      BREATHING_RATE: 2,
+      BREATHING_AMPLITUDE: 3,
+      EXPRESSIONS: 14,
+      PULSE_RATE: 15,
+      HRV: 17,
+    },
+  };
+  assert.strictEqual(hasVulkanIcdSupport('linux', {}), hasVulkanIcdSupport('linux', process.env));
+  const noVulkanCfg = resolveVitalGardenMetricsConfig(fakeMod, 'linux', {
+    VK_ICD_FILENAMES: '/nonexistent/vulkan/icd.json',
+  });
+  if (!hasVulkanIcdSupport('linux', {})) {
+    assert.strictEqual(noVulkanCfg.vulkanSupported, false);
+    assert.deepStrictEqual(noVulkanCfg.requestedMetricCodes, [2, 3, 0]);
+    assert.deepStrictEqual(noVulkanCfg.requestedMetricNames, [
+      'breathing.rate',
+      'breathing.amplitude',
+      'breathing.upperTrace',
+    ]);
+    assert(!noVulkanCfg.requestedMetricCodes.includes(14));
+    assert(!noVulkanCfg.requestedMetricCodes.includes(15));
+    assert(!noVulkanCfg.requestedMetricCodes.includes(17));
+  }
+  const forcedVulkanCfg = resolveVitalGardenMetricsConfig(fakeMod, 'linux', {
+    SMARTSPECTRA_FORCE_VULKAN_METRICS: '1',
+  });
+  assert.strictEqual(forcedVulkanCfg.vulkanSupported, true);
+  assert.strictEqual(forcedVulkanCfg.requestedMetricCodes.length, 6);
+  const darwinCfg = resolveVitalGardenMetricsConfig(fakeMod, 'darwin', {});
+  assert.strictEqual(darwinCfg.vulkanSupported, true);
+  assert.strictEqual(darwinCfg.requestedMetricCodes.length, 6);
+
+  // Regression: async kProcessingFailed (code=8) transitions session to ERROR, preserves diagnostics, and tears down native SDK
+  let procFailStopCalled = false;
+  let procFailDestroyCalled = false;
+  catFSvc.sdk = {
+    processingStatus: 5, // kError
+    sendFrame: () => true,
+    stopAsync: async () => {
+      procFailStopCalled = true;
+    },
+    destroy: async () => {
+      procFailDestroyCalled = true;
+    },
+  };
+  catFSvc.activeSessionId = 'vg_live_procfail_987654';
+  catFSvc.activeSessionToken = 'vg_tok_procfail_secret_never_show';
+  catFSvc.activeOwnerScope = 'uid:owner_f';
+  catFSvc.sessionStartedAtMs = Date.now();
+  catFSvc.sessionLastActivityAtMs = Date.now();
+  catFSvc.isStartingOrRunning = true;
+  catFSvc.lastProcessingStatus = 5;
+  catFSvc.lastValidation = {
+    code: 0,
+    label: 'OK',
+    hint: 'Framing and lighting look ready for measurement.',
+    timestampUs: 5_350_000,
+  };
+  catFSvc.lastSdkError = {
+    code: 8,
+    label: 'kProcessingFailed',
+    message: 'SmartSpectra processing failed.',
+    retryable: false,
+  };
+
+  const procFailRes = await catFSvc.processFrameBatch({
+    sessionId: 'vg_live_procfail_987654',
+    sessionToken: 'vg_tok_procfail_secret_never_show',
+    ownerScope: 'uid:owner_f',
+    frames: [
+      { frameBuffer: Buffer.alloc(240 * 180 * 3, 100), width: 240, height: 180, stride: 720, timestampUs: 5_400_000 },
+    ],
+  });
+  assert.strictEqual(procFailRes.accepted, false);
+  assert.strictEqual(procFailRes.status, 503);
+  assert.strictEqual(procFailRes.signals.state, 'ERROR');
+  assert.strictEqual(procFailRes.signals.sdkError?.code, 8);
+  assert.strictEqual(procFailRes.signals.sdkError?.label, 'kProcessingFailed');
+  assert.strictEqual(procFailRes.signals.diagnostics?.errorCategory, 'PROCESSING_FAILED');
+  assert.strictEqual(procFailRes.signals.diagnostics?.stages.SDK_PROCESSING.status, 'failed');
+  assert.strictEqual(procFailStopCalled, true, 'kProcessingFailed must invoke stopAsync cleanup');
+  assert.strictEqual(procFailDestroyCalled, true, 'kProcessingFailed must invoke destroy cleanup');
+  assert.strictEqual(catFSvc.sdk, null, 'Broken native SDK reference must be cleared on kProcessingFailed');
+  assert(!JSON.stringify(procFailRes).includes('vg_tok_procfail_secret_never_show'));
+  assert(!JSON.stringify(procFailRes).includes('vg_catf_secret_api_key_value_777'));
+
+  // Regression: Stale callbacks fired by an old/stopped SDK instance must be ignored
+  const staleSessionStart = await catFSvc.startSession({
+    telemetryEnabled: false,
+    consentGranted: true,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    ownerScope: 'uid:owner_f',
+  });
+  assert.strictEqual(staleSessionStart.ok, true);
+  const firstSdkHandle = catFSvc.sdk;
+  await catFSvc.stopSession(staleSessionStart.sessionId!, {
+    sessionToken: staleSessionStart.sessionToken,
+    ownerScope: 'uid:owner_f',
+  });
+  // Emit late callbacks on the stopped handle after teardown
+  if (firstSdkHandle && typeof firstSdkHandle.emit === 'function') {
+    firstSdkHandle.emit('error', 8, 'Stale error from torn-down handle', false);
+    firstSdkHandle.emit('validationStatus', 5, 999_000, 'Stale dark warning');
+    firstSdkHandle.emit('processingStatus', 5);
+  }
+  assert.strictEqual(catFSvc.lastSdkError, null, 'Stale error event after stopSession must be ignored');
+  assert.strictEqual(catFSvc.lastValidation, null, 'Stale validation event after stopSession must be ignored');
+  assert.strictEqual(catFSvc.lastProcessingStatus, null, 'Stale processingStatus event after stopSession must be ignored');
+
+  // Regression: Invalid SDK configuration (strict + standard metrics mixed -> kConfigurationFailed code 3) is caught & cleaned up
+  const { SmartSpectraSDK: RealSmartSpectraSDK, MetricType: RealMetricType } = require('@smartspectra/node-sdk');
+  let caughtConfigCode: number | null = null;
+  let invalidCfgSdk: any = null;
+  try {
+    invalidCfgSdk = new RealSmartSpectraSDK({
+      apiKey: 'vg_invalid_cfg_test_key',
+      requestedMetrics: [RealMetricType.CHEST_BREATHING, RealMetricType.BREATHING_RATE_STRICT],
+      enableTelemetry: false,
+    });
+    invalidCfgSdk.useCustomInput(0);
+    invalidCfgSdk.start();
+  } catch (err: any) {
+    caughtConfigCode = typeof err?.code === 'number' ? err.code : null;
+  } finally {
+    if (invalidCfgSdk) {
+      try {
+        await invalidCfgSdk.stopAsync?.();
+      } catch {
+        // ignore stop failure on failed init
+      }
+      try {
+        await invalidCfgSdk.destroy?.();
+      } catch {
+        // ignore destroy failure on failed init
+      }
+    }
+  }
+  assert.strictEqual(caughtConfigCode, 3, 'Mixing strict and standard metrics must fail with kConfigurationFailed (code=3)');
+
+  if (prevKeyCatF !== undefined) {
+    process.env.PRESAGE_API_KEY = prevKeyCatF;
+  } else {
+    delete process.env.PRESAGE_API_KEY;
+  }
+  VitalGardenServerService.resetForTests();
+  pass('Category F 13-case human sensing acceptance checks, batch telemetry, coaching tips, Vulkan fallback, kProcessingFailed teardown, and secret redaction verified');
 
   console.log(`\n🎉 ALL VITALGARDEN TESTS PASSED (${passedChecks} test groups verified)! 🎉\n`);
 }

@@ -23,16 +23,21 @@ import { VitalGardenScene } from './VitalGardenScene';
 import { VitalGardenControls } from './VitalGardenControls';
 import { VitalGardenLiveSignalsPanel } from './VitalGardenLiveSignals';
 import { VitalGardenConsent } from './VitalGardenConsent';
-import type {
-  GardenProgressionSnapshot,
-  GardenSeedType,
-  GardenWeatherId,
-  GardenZoneId,
-  VitalGardenAccessibilitySettings,
-  VitalGardenConsentRecord,
-  VitalGardenLiveSignals,
-  VitalGardenOptInReflection,
-  VitalGardenSdkReadiness,
+import {
+  createEmptyPipelineDiagnostics,
+  mapSmartSpectraErrorCategory,
+  type GardenProgressionSnapshot,
+  type GardenSeedType,
+  type GardenWeatherId,
+  type GardenZoneId,
+  type VitalGardenAccessibilitySettings,
+  type VitalGardenConsentRecord,
+  type VitalGardenLiveSignals,
+  type VitalGardenOptInReflection,
+  type VitalGardenPipelineDiagnostics,
+  type VitalGardenPipelineStageKey,
+  type VitalGardenPipelineStageStatus,
+  type VitalGardenSdkReadiness,
 } from '../../types/vitalGarden';
 
 interface VitalGardenSessionProps {
@@ -99,6 +104,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const sdkSessionIdRef = useRef<string | null>(null);
   const sdkSessionTokenRef = useRef<string | null>(null);
   const frameIntervalRef = useRef<number | null>(null);
+  const captureRafRef = useRef<number | null>(null);
   const clockIntervalRef = useRef<number | null>(null);
   const startedAtIsoRef = useRef<string | null>(null);
   const activeElapsedMsRef = useRef<number>(0);
@@ -111,9 +117,101 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const lastTimestampUsRef = useRef<number>(0);
   const availableTypesSetRef = useRef<Set<string>>(new Set());
   const lastQualityRef = useRef<VitalGardenLiveSignals['signalQualityStatus']>('unavailable');
+  const clientDiagRef = useRef<VitalGardenPipelineDiagnostics>(createEmptyPipelineDiagnostics());
+  const queuedFramesRef = useRef<
+    Array<{ frameBase64: string; width: number; height: number; stride: number; timestampUs: number }>
+  >([]);
+  const recentCaptureTimesRef = useRef<number[]>([]);
+  const recentTransportTimesRef = useRef<number[]>([]);
+
+  const computeRollingFps = useCallback((arrRef: React.MutableRefObject<number[]>, nowMs = Date.now()) => {
+    const filtered = arrRef.current.filter((t) => nowMs - t <= 3000);
+    arrRef.current = filtered;
+    if (filtered.length < 2) return filtered.length;
+    const spanMs = Math.max(250, nowMs - filtered[0]);
+    return Math.round(((filtered.length - 1) / (spanMs / 1000)) * 10) / 10;
+  }, []);
+
+  const updateClientStage = useCallback(
+    (
+      stage: VitalGardenPipelineStageKey,
+      status: VitalGardenPipelineStageStatus,
+      detail: string
+    ) => {
+      const prev = clientDiagRef.current.stages[stage];
+      clientDiagRef.current = {
+        ...clientDiagRef.current,
+        stages: {
+          ...clientDiagRef.current.stages,
+          [stage]: {
+            stage,
+            label: prev.label,
+            status,
+            timestampIso: new Date().toISOString(),
+            detail,
+          },
+        },
+        lastUpdatedIso: new Date().toISOString(),
+      };
+    },
+    []
+  );
+
+  const mergeServerDiagnostics = useCallback(
+    (serverDiag?: VitalGardenPipelineDiagnostics | null): VitalGardenPipelineDiagnostics => {
+      const client = clientDiagRef.current;
+      const nowMs = Date.now();
+      const captureFps = computeRollingFps(recentCaptureTimesRef, nowMs);
+      const transportFps = computeRollingFps(recentTransportTimesRef, nowMs);
+
+      if (!serverDiag) {
+        return {
+          ...client,
+          fps: {
+            ...client.fps,
+            captureFps,
+            transportFps,
+          },
+          lastUpdatedIso: new Date().toISOString(),
+        };
+      }
+
+      return {
+        ...serverDiag,
+        stages: {
+          ...serverDiag.stages,
+          CAMERA_PERMISSION: client.stages.CAMERA_PERMISSION,
+          CAMERA_STREAM_ACTIVE: client.stages.CAMERA_STREAM_ACTIVE,
+          FRAME_CAPTURE_ACTIVE: client.stages.FRAME_CAPTURE_ACTIVE,
+          FRAME_TRANSPORT_ACTIVE: client.stages.FRAME_TRANSPORT_ACTIVE,
+        },
+        counts: {
+          ...serverDiag.counts,
+          capturedFrames: client.counts.capturedFrames,
+          sentFrames: client.counts.sentFrames,
+          clientDroppedFrames: client.counts.clientDroppedFrames,
+        },
+        fps: {
+          captureFps,
+          transportFps,
+          sdkInputFps: serverDiag.fps.sdkInputFps,
+        },
+        timestamps: {
+          ...serverDiag.timestamps,
+          lastClientFrameTsUs: client.timestamps.lastClientFrameTsUs,
+        },
+        lastUpdatedIso: new Date().toISOString(),
+      };
+    },
+    [computeRollingFps]
+  );
 
   const cleanupHardwareAndSdk = useCallback(async (consentWithdrawn = false) => {
     sessionGenerationRef.current += 1;
+    if (captureRafRef.current !== null) {
+      window.cancelAnimationFrame(captureRafRef.current);
+      captureRafRef.current = null;
+    }
     if (frameIntervalRef.current !== null) {
       window.clearInterval(frameIntervalRef.current);
       frameIntervalRef.current = null;
@@ -123,6 +221,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       clockIntervalRef.current = null;
     }
 
+    queuedFramesRef.current = [];
     VitalGardenClientService.stopMediaStream(streamRef.current, videoRef.current);
     streamRef.current = null;
     frameInFlightRef.current = false;
@@ -242,6 +341,10 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       lastTimestampUsRef.current = 0;
       availableTypesSetRef.current = new Set();
       lastQualityRef.current = 'unavailable';
+      clientDiagRef.current = createEmptyPipelineDiagnostics();
+      queuedFramesRef.current = [];
+      recentCaptureTimesRef.current = [];
+      recentTransportTimesRef.current = [];
 
       setIsPaused(false);
       setIsActive(false);
@@ -252,7 +355,11 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
 
       // Recovery Step 4a: Strictly verify explicit camera consent BEFORE touching getUserMedia
       if (!consent.cameraConsentGranted) {
-        setSignals(createUnavailableLiveSignals('CONSENT_REQUIRED'));
+        updateClientStage('CAMERA_PERMISSION', 'failed', 'Explicit privacy consent required.');
+        setSignals({
+          ...createUnavailableLiveSignals('CONSENT_REQUIRED'),
+          diagnostics: mergeServerDiagnostics(null),
+        });
         return;
       }
 
@@ -264,17 +371,31 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       onReadinessChange?.(liveStatus);
       if (!liveStatus.sdkReadyForLive) {
         const unavail = createUnavailableLiveSignals(liveStatus.state);
+        const cat = mapSmartSpectraErrorCategory(
+          liveStatus.state === 'CREDENTIAL_NOT_CONFIGURED' || liveStatus.state === 'AUTHENTICATION_FAILED' ? 2 : 3,
+          liveStatus.state
+        );
         unavail.sdkError = {
           code: liveStatus.state === 'CREDENTIAL_NOT_CONFIGURED' || liveStatus.state === 'AUTHENTICATION_FAILED' ? 2 : 3,
           label: liveStatus.state,
+          category: cat,
           message: liveStatus.diagnosticMessage,
           retryable: liveStatus.state !== 'RUNTIME_UNSUPPORTED' && liveStatus.state !== 'SDK_NOT_INSTALLED',
         };
-        setSignals(unavail);
+        updateClientStage('SDK_AUTHENTICATED', 'failed', liveStatus.diagnosticMessage);
+        clientDiagRef.current.errorCategory = cat;
+        setSignals({
+          ...unavail,
+          diagnostics: mergeServerDiagnostics(null),
+        });
         return;
       }
 
-      setSignals(createUnavailableLiveSignals('SIGNAL_INITIALIZING'));
+      updateClientStage('SDK_AUTHENTICATED', 'active', 'PRESAGE_API_KEY present; awaiting live session handshake.');
+      setSignals({
+        ...createUnavailableLiveSignals('SIGNAL_INITIALIZING'),
+        diagnostics: mergeServerDiagnostics(null),
+      });
 
       // Recovery Step 4c: Acquire fresh camera MediaStream
       const camResult = await VitalGardenClientService.requestCameraStream();
@@ -289,15 +410,34 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         camErr.sdkError = {
           code: 7,
           label: camResult.state,
+          category: 'INPUT_UNAVAILABLE',
           message: camResult.reason,
           retryable: true,
         };
-        setSignals(camErr);
+        updateClientStage(
+          camResult.state === 'CAMERA_PERMISSION_REQUIRED' ? 'CAMERA_PERMISSION' : 'CAMERA_STREAM_ACTIVE',
+          'failed',
+          camResult.reason
+        );
+        clientDiagRef.current.errorCategory = 'INPUT_UNAVAILABLE';
+        clientDiagRef.current.errorCode = 7;
+        setSignals({
+          ...camErr,
+          diagnostics: mergeServerDiagnostics(null),
+        });
         return;
       }
 
+      updateClientStage('CAMERA_PERMISSION', 'passed', 'Browser camera permission granted.');
       streamRef.current = camResult.stream;
       setCameraActive(true);
+      const trackInfo = camResult.stream.getVideoTracks()[0];
+      updateClientStage(
+        'CAMERA_STREAM_ACTIVE',
+        'active',
+        `Stream track ready (${trackInfo?.label ? 'video input active' : 'camera active'}), waiting for video playback.`
+      );
+
       camResult.stream.getVideoTracks().forEach((track) => {
         track.addEventListener('ended', () => {
           if (streamRef.current !== camResult.stream) return;
@@ -306,13 +446,18 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
           if (mountedRef.current) {
             setIsPaused(false);
             setIsActive(false);
+            updateClientStage('CAMERA_STREAM_ACTIVE', 'failed', 'Video track ended unexpectedly.');
+            clientDiagRef.current.errorCategory = 'INPUT_UNAVAILABLE';
+            clientDiagRef.current.errorCode = 7;
             const lostCam = createUnavailableLiveSignals('CAMERA_UNAVAILABLE');
             lostCam.sdkError = {
               code: 7,
               label: 'CAMERA_UNAVAILABLE',
+              category: 'INPUT_UNAVAILABLE',
               message: 'Camera stream ended or device was disconnected mid-session.',
               retryable: true,
             };
+            lostCam.diagnostics = mergeServerDiagnostics(null);
             setSignals(lostCam);
           }
         });
@@ -323,7 +468,23 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         try {
           await videoRef.current.play();
         } catch {
-          // autoplay handled cleanly
+          // Wait briefly for metadata if needed below
+        }
+        // Confirm actual decoded video dimensions before proceeding
+        const waitStart = performance.now();
+        while (
+          videoRef.current &&
+          (videoRef.current.readyState < 2 || videoRef.current.videoWidth === 0) &&
+          performance.now() - waitStart < 1500
+        ) {
+          await new Promise((r) => setTimeout(r, 60));
+        }
+        if (videoRef.current && videoRef.current.videoWidth > 0) {
+          updateClientStage(
+            'CAMERA_STREAM_ACTIVE',
+            'passed',
+            `Visible stream decoding ${videoRef.current.videoWidth}x${videoRef.current.videoHeight}.`
+          );
         }
       }
       if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) {
@@ -351,17 +512,21 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
           onReadinessChange?.(refreshed);
           setIsActive(false);
           const sdkErr = createUnavailableLiveSignals(sdkStart.state);
+          const errCode =
+            sdkStart.state === 'AUTHENTICATION_FAILED' || sdkStart.state === 'CREDENTIAL_NOT_CONFIGURED'
+              ? 2
+              : sdkStart.state === 'ERROR'
+                ? 1
+                : 3;
           sdkErr.sdkError = {
-            code:
-              sdkStart.state === 'AUTHENTICATION_FAILED' || sdkStart.state === 'CREDENTIAL_NOT_CONFIGURED'
-                ? 2
-                : sdkStart.state === 'ERROR'
-                  ? 1
-                  : 3,
+            code: errCode,
             label: sdkStart.state,
+            category: mapSmartSpectraErrorCategory(errCode, sdkStart.state),
             message: sdkStart.diagnosticMessage,
             retryable: true,
           };
+          updateClientStage('SDK_PROCESSING', 'failed', sdkStart.diagnosticMessage);
+          sdkErr.diagnostics = mergeServerDiagnostics(null);
           setSignals(sdkErr);
         }
         return;
@@ -380,7 +545,11 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       lastQualityRef.current = 'acquiring';
       setElapsedSeconds(0);
       setIsActive(true);
-      setSignals(createUnavailableLiveSignals('SIGNAL_ACQUIRING'));
+      updateClientStage('SDK_PROCESSING', 'active', 'SmartSpectra custom-input session started.');
+      setSignals({
+        ...createUnavailableLiveSignals('SIGNAL_ACQUIRING'),
+        diagnostics: mergeServerDiagnostics(null),
+      });
 
       const postStartReadiness = await VitalGardenClientService.getSdkReadiness();
       if (runGeneration === sessionGenerationRef.current && mountedRef.current) {
@@ -397,34 +566,85 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         setElapsedSeconds(Math.floor(elapsed));
       }, 1000);
 
-      // RGB sampling & server dispatch loop (3 FPS, zero raw frame storage, serialized in-flight)
-      frameIntervalRef.current = window.setInterval(async () => {
-        if (isPausedRef.current || frameInFlightRef.current) return;
+      // Step 7a: ~30 FPS visible-video capture loop (~33ms interval via requestAnimationFrame)
+      // SmartSpectra native FPS_NR_EFF enforces >= 20.0 FPS effective input rate; keeping capture >= 24 FPS avoids kProcessingFailed.
+      let lastCapturePerfMs = 0;
+      let lastCapturedVideoTime = -1;
+      const captureLoop = (nowPerfMs: number) => {
+        if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) {
+          return;
+        }
+        captureRafRef.current = window.requestAnimationFrame(captureLoop);
+
+        if (isPausedRef.current) return;
+        if (nowPerfMs - lastCapturePerfMs < 32) return;
+
         const video = videoRef.current;
         const canvas = canvasRef.current;
-        const sessionId = sdkSessionIdRef.current;
-        if (!video || !canvas || !sessionId) return;
+        if (!video || !canvas || !sdkSessionIdRef.current) return;
 
+        // Avoid tight spin on identical video.currentTime while maintaining >= 23.8 FPS minimum cadence for FPS_NR_EFF
+        if (
+          video.currentTime === lastCapturedVideoTime &&
+          nowPerfMs - lastCapturePerfMs < 42
+        ) {
+          return;
+        }
+
+        const packed = VitalGardenClientService.extractRgbBase64FromVideo(video, canvas, 240);
+        if (!packed) {
+          clientDiagRef.current.counts.clientDroppedFrames += 1;
+          updateClientStage(
+            'FRAME_CAPTURE_ACTIVE',
+            'degraded',
+            `Waiting for active decoded video frame (readyState=${video.readyState}, ${video.videoWidth}x${video.videoHeight}).`
+          );
+          return;
+        }
+
+        lastCapturePerfMs = nowPerfMs;
+        lastCapturedVideoTime = video.currentTime;
+
+        const nextTs = Math.max(
+          lastTimestampUsRef.current + 16667,
+          Math.round(nowPerfMs * 1000)
+        );
+        lastTimestampUsRef.current = nextTs;
+
+        if (queuedFramesRef.current.length >= 24) {
+          queuedFramesRef.current.shift();
+          clientDiagRef.current.counts.clientDroppedFrames += 1;
+        }
+        queuedFramesRef.current.push({
+          ...packed,
+          timestampUs: nextTs,
+        });
+
+        clientDiagRef.current.counts.capturedFrames += 1;
+        clientDiagRef.current.timestamps.lastClientFrameTsUs = nextTs;
+        recentCaptureTimesRef.current.push(Date.now());
+        updateClientStage(
+          'FRAME_CAPTURE_ACTIVE',
+          'passed',
+          `Capturing ${packed.width}x${packed.height} RGB frames at ${computeRollingFps(recentCaptureTimesRef)} FPS.`
+        );
+      };
+      captureRafRef.current = window.requestAnimationFrame(captureLoop);
+
+      // Step 7b: Micro-batch server transport (flushes up to 10 frames every ~150ms -> ~25-30 FPS sustained)
+      frameIntervalRef.current = window.setInterval(async () => {
+        if (isPausedRef.current || frameInFlightRef.current) return;
+        const sessionId = sdkSessionIdRef.current;
+        if (!sessionId || queuedFramesRef.current.length === 0) return;
+
+        const batch = queuedFramesRef.current.splice(0, 10);
         const dispatchGeneration = runGeneration;
         frameInFlightRef.current = true;
         try {
-          const packed = VitalGardenClientService.extractRgbBase64FromVideo(video, canvas, 320, 240);
-          if (!packed) return;
-
-          const nextTs = Math.max(
-            lastTimestampUsRef.current + 33333,
-            Math.round(performance.now() * 1000)
-          );
-          lastTimestampUsRef.current = nextTs;
-
-          const resp = await VitalGardenClientService.sendLiveFrame({
+          const resp = await VitalGardenClientService.sendLiveFrameBatch({
             sessionId,
             sessionToken: sdkSessionTokenRef.current,
-            frameBase64: packed.frameBase64,
-            width: packed.width,
-            height: packed.height,
-            stride: packed.stride,
-            timestampUs: nextTs,
+            frames: batch,
           });
 
           if (
@@ -436,20 +656,53 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
             return;
           }
 
+          clientDiagRef.current.counts.sentFrames += batch.length;
+          const nowTransportMs = Date.now();
+          for (let k = 0; k < batch.length; k++) {
+            recentTransportTimesRef.current.push(nowTransportMs);
+          }
+
+          if (resp.acceptedCount > 0) {
+            updateClientStage(
+              'FRAME_TRANSPORT_ACTIVE',
+              resp.droppedCount > 0 || resp.rejectedCount > 0 ? 'degraded' : 'passed',
+              `Sent ${clientDiagRef.current.counts.sentFrames} frames (${computeRollingFps(recentTransportTimesRef, nowTransportMs)} FPS)`
+            );
+          } else {
+            updateClientStage(
+              'FRAME_TRANSPORT_ACTIVE',
+              resp.httpStatus === 400 ? 'degraded' : 'failed',
+              resp.errorMessage || `Batch transport returned HTTP ${resp.httpStatus}`
+            );
+          }
+
           if (resp?.signals) {
-            const st = resp.signals.state;
-            const lbl = resp.signals.sdkError?.label || '';
+            const mergedDiagnostics = mergeServerDiagnostics(resp.signals.diagnostics);
+            const enrichedSignals: VitalGardenLiveSignals = {
+              ...resp.signals,
+              diagnostics: mergedDiagnostics,
+            };
+
+            const st = enrichedSignals.state;
+            const lbl = enrichedSignals.sdkError?.label || '';
+            const isRecoverableFrameNotice =
+              resp.httpStatus === 400 &&
+              (enrichedSignals.sdkError?.code === 9 ||
+                enrichedSignals.sdkError?.code === 10 ||
+                enrichedSignals.sdkError?.code === 11);
+
             if (
-              st === 'AUTHENTICATION_FAILED' ||
-              st === 'CREDENTIAL_NOT_CONFIGURED' ||
-              st === 'SDK_UNAVAILABLE' ||
-              st === 'RUNTIME_UNSUPPORTED' ||
-              st === 'SDK_NOT_INSTALLED' ||
-              st === 'SESSION_STOPPED' ||
-              st === 'ERROR' ||
-              lbl === 'SESSION_EXPIRED' ||
-              lbl === 'SESSION_FORBIDDEN' ||
-              lbl === 'kInvalidState'
+              !isRecoverableFrameNotice &&
+              (st === 'AUTHENTICATION_FAILED' ||
+                st === 'CREDENTIAL_NOT_CONFIGURED' ||
+                st === 'SDK_UNAVAILABLE' ||
+                st === 'RUNTIME_UNSUPPORTED' ||
+                st === 'SDK_NOT_INSTALLED' ||
+                st === 'SESSION_STOPPED' ||
+                st === 'ERROR' ||
+                lbl === 'SESSION_EXPIRED' ||
+                lbl === 'SESSION_FORBIDDEN' ||
+                lbl === 'kInvalidState')
             ) {
               await cleanupHardwareAndSdk();
               const latestReadiness = await VitalGardenClientService.getSdkReadiness();
@@ -457,27 +710,44 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
                 onReadinessChange?.(latestReadiness);
                 setIsActive(false);
                 setIsPaused(false);
-                setSignals(resp.signals);
+                setSignals(enrichedSignals);
               }
               return;
             }
-            resp.signals.signalTypesAvailable.forEach((t) => availableTypesSetRef.current.add(t));
-            lastQualityRef.current = resp.signals.signalQualityStatus;
-            setSignals(resp.signals);
+
+            if (enrichedSignals.diagnostics?.authVerified && readiness && !readiness.authVerified) {
+              onReadinessChange?.({ ...readiness, authVerified: true, state: 'LIVE_RUNNING' });
+            }
+
+            enrichedSignals.signalTypesAvailable.forEach((t) =>
+              availableTypesSetRef.current.add(t)
+            );
+            lastQualityRef.current = enrichedSignals.signalQualityStatus;
+            setSignals(enrichedSignals);
           }
         } finally {
           if (dispatchGeneration === sessionGenerationRef.current) {
             frameInFlightRef.current = false;
           }
         }
-      }, 333);
+      }, 150);
     } finally {
       isStartingRef.current = false;
       if (mountedRef.current) {
         setIsStarting(false);
       }
     }
-  }, [cleanupHardwareAndSdk, consent.cameraConsentGranted, consent.consentVersion, consent.telemetryEnabled, onReadinessChange]);
+  }, [
+    cleanupHardwareAndSdk,
+    computeRollingFps,
+    consent.cameraConsentGranted,
+    consent.consentVersion,
+    consent.telemetryEnabled,
+    mergeServerDiagnostics,
+    onReadinessChange,
+    readiness,
+    updateClientStage,
+  ]);
 
   const handleSaveCompletedSession = async () => {
     if (!completedSummary || completedSummary.saved) return;
@@ -531,8 +801,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Hidden offscreen RGB buffer & camera host (never stored to disk/DB) */}
-      <video ref={videoRef} muted playsInline className="hidden" aria-hidden="true" />
+      {/* Offscreen RGB conversion scratch canvas only (video element renders visibly inside VitalGardenScene) */}
       <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
       {/* Explicit Consent Gate when user chooses Live Mode without active consent */}
@@ -629,12 +898,13 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         </div>
       )}
 
-      {/* Living Botanical Scene */}
+      {/* Living Botanical Scene with visible camera preview & framing reticle */}
       <VitalGardenScene
         mode={mode}
         isActive={isActive}
         isPaused={isPaused}
         cameraActive={cameraActive}
+        videoRef={videoRef}
         signals={signals}
         treeStage={progression.treeGrowthStage}
         treeStageLabel={progression.treeStageLabel}
