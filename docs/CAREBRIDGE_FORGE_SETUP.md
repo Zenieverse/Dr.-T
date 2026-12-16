@@ -142,7 +142,7 @@ firebase deploy --only firestore:rules --project gen-lang-client-0611153209
 
 ## Current Codespaces Handoff — 2026-12-16
 
-The repository baseline includes merged CareBridge PRs #14, #15, #16, and #17. PR #17 corrected the manifest app ID matcher; CareBridge Forge Verification run #35 passed all workflow steps. PR #19 records that evidence in the release checklist and submission notes but remains a separate open documentation PR. PR #20 updates this Forge setup guide.
+The repository baseline includes merged CareBridge PRs #14, #15, #16, and #17. PR #17 corrected the manifest app ID matcher; CareBridge Forge Verification run #35 passed all workflow steps. PR #20 consolidated the release checklist, submission evidence, and Forge setup safety guidance into main.
 
 The Forge app is **not registered, deployed, or installed**. The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. Do not infer registration from the passing CI structural validator. Before running `forge register`, inspect the signed-in Atlassian Developer Console for an existing CareBridge app and recover its existing ID if present. Repeated registration can create a new app identity and disconnect existing environments, variables, provider secrets, and storage. Never reuse HatBridge's App ID.
 
