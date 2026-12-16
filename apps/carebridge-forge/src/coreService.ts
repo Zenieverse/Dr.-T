@@ -215,7 +215,10 @@ export async function recordCareTaskInForge(
   const vault = await loadCareVault(adapters);
   const contextRef = assertMinimizedFollowUpText(input.contextRef || vault.navigationContext, 'Context reference');
   const description = assertMinimizedFollowUpText(input.description, 'Task description');
-  const assignee = String(input.responsibleAssignee || '').trim().slice(0, 80) || 'Care Coordinator';
+  const assignee = assertMinimizedFollowUpText(
+    String(input.responsibleAssignee || '').trim().slice(0, 80) || 'Care Coordinator',
+    'Responsible assignee'
+  );
   const priority = validateTaskPriority(input.priority);
   const dueDate = validateTaskDueDate(input.dueDate);
 
