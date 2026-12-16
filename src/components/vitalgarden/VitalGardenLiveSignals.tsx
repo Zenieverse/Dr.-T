@@ -166,8 +166,20 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
           </div>
           <div className="rounded-lg bg-black/25 border border-white/10 px-3 py-2">
             <div className="text-slate-400">Presage Auth Verified</div>
-            <div className={`font-mono ${readiness.authVerified ? 'text-emerald-300' : 'text-slate-300'}`}>
-              {readiness.authVerified ? 'Verified Active' : 'Pending Live Call'}
+            <div
+              className={`font-mono ${
+                readiness.state === 'AUTHENTICATION_FAILED'
+                  ? 'text-rose-300'
+                  : readiness.authVerified
+                    ? 'text-emerald-300'
+                    : 'text-slate-300'
+              }`}
+            >
+              {readiness.state === 'AUTHENTICATION_FAILED'
+                ? 'Auth Failed'
+                : readiness.authVerified
+                  ? 'Verified (Decoded SDK)'
+                  : 'Unverified (Pending Live SDK)'}
             </div>
           </div>
           <div className="rounded-lg bg-black/25 border border-white/10 px-3 py-2">

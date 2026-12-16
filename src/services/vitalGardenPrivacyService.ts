@@ -34,32 +34,32 @@ export const VITALGARDEN_PRIVACY_DISCLOSURES = [
   {
     title: 'Purpose of Camera Sensing & Camera-Free Option',
     detail:
-      'Your webcam is used solely during consented Live Garden sessions to power real-time botanical animations via the Presage SmartSpectra SDK. You can enjoy Camera-Free Mindfulness Studio anytime with your camera off.',
+      'Your webcam is used solely during consented Live Camera Garden sessions to power real-time botanical animations via @smartspectra/node-sdk. You can use Camera-Free Mindfulness Studio anytime with your camera off.',
   },
   {
-    title: 'Measurements That May Be Produced',
+    title: 'Sampled Frame Format & Measurements Produced',
     detail:
-      'When live SmartSpectra processing is active and authorized, the SDK may compute pulse rate (BPM), breathing rate (RPM), breathing amplitude/trace, heart rate variability (HRV), and facial expression cues with timestamps and confidence flags.',
+      'Browser video is downsampled in memory to 320x240 RGB frames (max 1280x960) over HTTPS. On CPU Linux hosts, VitalGarden requests breathing rate (RPM), amplitude, and trace; on compatible Vulkan/GPU runtimes it also requests pulse rate (BPM), HRV, and expression cues.',
   },
   {
-    title: 'In-Memory Frame Processing & Zero Frame Storage',
+    title: 'SmartSpectra Telemetry: OFF by Default (Opt-In)',
     detail:
-      'Sampled RGB frames are transmitted over HTTPS exclusively to feed the in-memory @smartspectra/node-sdk pipeline. Raw video frames and images are never saved to disk, database storage, or cloud buckets.',
+      'Although upstream @smartspectra/node-sdk v3.4.0 defaults enableTelemetry to ON if omitted, VitalGarden explicitly sets enableTelemetry: false by default so aggregate SDK telemetry is OFF unless you turn it on below or in Privacy Settings.',
   },
   {
-    title: 'Zero Unauthorized Sharing & Opt-In AI Reflections',
+    title: 'Upstream Presage API & Retention Limits',
     detail:
-      'VitalGarden never shares video or physiological signals with third parties, advertisers, or clinical portals. Optional post-session AI reflections are OFF by default and never receive camera frames or raw signals.',
+      'Live sessions authenticate on the server with PRESAGE_API_KEY and communicate with Presage Technologies APIs during active processing. Any upstream server request logs or opted-in telemetry are governed by Presage Technologies policies and cannot be remotely deleted by VitalGarden.',
   },
   {
-    title: 'Configurable Retention & Immediate Deletion',
+    title: 'Local & Firestore Storage (Zero Raw Video)',
     detail:
-      'Minimal participation summaries (session ID, timestamps, duration, mode, signal availability, garden unlocks) follow your chosen retention policy (7, 30, or 90 days, or Manual Only) and can be deleted anytime.',
+      'Raw camera frames exist only in volatile RAM for the native FFI call and are never saved to disk, Firestore, or cloud storage. Only minimal participation summaries (session ID, timestamps, duration, mode, availability, garden unlocks) are kept locally or in your signed-in Firestore account for 7, 30, or 90 days (or Manual Only).',
   },
   {
-    title: 'Non-Diagnostic Wellness Notice',
+    title: 'Consent Withdrawal, Erasure & Opt-In AI (OFF by Default)',
     detail:
-      'VitalGarden is an interactive wellbeing sanctuary, not a medical device or clinical diagnostic tool. Garden growth rewards participation and consistency only — never biometric targets.',
+      'Withdrawing consent immediately stops the webcam, tears down the native SDK session, and revokes AI opt-in. You can delete individual or all saved summaries anytime. Optional post-session Gemini reflections are strictly OFF by default and never receive camera frames or physiological numbers.',
   },
 ];
 
@@ -90,7 +90,7 @@ export function createDefaultConsentRecord(userId: string): VitalGardenConsentRe
     userId,
     consentVersion: VITALGARDEN_CONSENT_VERSION,
     cameraConsentGranted: false,
-    telemetryEnabled: true,
+    telemetryEnabled: false, // App default OFF (overrides SDK constructor default true); opt-in only
     aiReflectionOptIn: false, // Strictly OFF by default
     retentionDays: 30,
     consentGrantedAt: null,
@@ -112,6 +112,8 @@ export class VitalGardenPrivacyService {
         Object.assign(fallback, {
           ...parsed,
           userId,
+          cameraConsentGranted: Boolean(parsed.cameraConsentGranted),
+          telemetryEnabled: Boolean(parsed.telemetryEnabled === true),
           aiReflectionOptIn: Boolean(parsed.aiReflectionOptIn === true),
           retentionDays: normalizeRetentionDays(parsed.retentionDays),
         });
@@ -130,7 +132,7 @@ export class VitalGardenPrivacyService {
             ...remote,
             userId,
             cameraConsentGranted: Boolean(remote.cameraConsentGranted),
-            telemetryEnabled: remote.telemetryEnabled !== false,
+            telemetryEnabled: remote.telemetryEnabled === true,
             aiReflectionOptIn: remote.aiReflectionOptIn === true,
             retentionDays: normalizeRetentionDays(remote.retentionDays ?? fallback.retentionDays),
           };
@@ -172,8 +174,8 @@ export class VitalGardenPrivacyService {
       cameraConsentGranted: nextCamera,
       telemetryEnabled:
         updates.telemetryEnabled !== undefined
-          ? updates.telemetryEnabled
-          : current.telemetryEnabled,
+          ? updates.telemetryEnabled === true
+          : current.telemetryEnabled === true,
       aiReflectionOptIn:
         updates.aiReflectionOptIn !== undefined
           ? updates.aiReflectionOptIn === true
@@ -224,8 +226,8 @@ export class VitalGardenPrivacyService {
       cameraConsentGranted: true,
       telemetryEnabled:
         options?.telemetryEnabled !== undefined
-          ? options.telemetryEnabled
-          : current.telemetryEnabled,
+          ? options.telemetryEnabled === true
+          : current.telemetryEnabled === true,
       aiReflectionOptIn: options?.aiReflectionOptIn === true,
       retentionDays:
         options?.retentionDays !== undefined

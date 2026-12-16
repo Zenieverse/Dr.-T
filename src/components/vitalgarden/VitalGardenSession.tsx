@@ -117,6 +117,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const lastTimestampUsRef = useRef<number>(0);
   const availableTypesSetRef = useRef<Set<string>>(new Set());
   const lastQualityRef = useRef<VitalGardenLiveSignals['signalQualityStatus']>('unavailable');
+  const lastSyncedReadinessKeyRef = useRef<string>('');
   const clientDiagRef = useRef<VitalGardenPipelineDiagnostics>(createEmptyPipelineDiagnostics());
   const queuedFramesRef = useRef<
     Array<{ frameBase64: string; width: number; height: number; stride: number; timestampUs: number }>
@@ -341,6 +342,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       lastTimestampUsRef.current = 0;
       availableTypesSetRef.current = new Set();
       lastQualityRef.current = 'unavailable';
+      lastSyncedReadinessKeyRef.current = '';
       clientDiagRef.current = createEmptyPipelineDiagnostics();
       queuedFramesRef.current = [];
       recentCaptureTimesRef.current = [];
@@ -715,8 +717,25 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
               return;
             }
 
-            if (enrichedSignals.diagnostics?.authVerified && readiness && !readiness.authVerified) {
-              onReadinessChange?.({ ...readiness, authVerified: true, state: 'LIVE_RUNNING' });
+            const nextReadinessKey = `${Boolean(enrichedSignals.diagnostics?.authVerified)}:${enrichedSignals.state}`;
+            if (
+              onReadinessChange &&
+              nextReadinessKey !== lastSyncedReadinessKeyRef.current &&
+              (Boolean(enrichedSignals.diagnostics?.authVerified) !== Boolean(readiness?.authVerified) ||
+                (readiness && readiness.state !== enrichedSignals.state))
+            ) {
+              lastSyncedReadinessKeyRef.current = nextReadinessKey;
+              void VitalGardenClientService.getSdkReadiness()
+                .then((serverReadiness) => {
+                  if (
+                    mountedRef.current &&
+                    dispatchGeneration === sessionGenerationRef.current &&
+                    sdkSessionIdRef.current === sessionId
+                  ) {
+                    onReadinessChange(serverReadiness);
+                  }
+                })
+                .catch(() => undefined);
             }
 
             enrichedSignals.signalTypesAvailable.forEach((t) =>

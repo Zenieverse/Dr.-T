@@ -36,6 +36,7 @@ import {
   checkRuntimeCompatibility,
   createInitialSignals,
   decodeMetricsToVitalGardenSignals,
+  hasDecodedMeasurementPayload,
   hasVulkanIcdSupport,
   resolveVitalGardenMetricsConfig,
 } from '../src/server/vitalGardenServerService';
@@ -185,20 +186,28 @@ async function runVitalGardenTests() {
   memoryStorage.clear();
   const defaultConsent = createDefaultConsentRecord('user_privacy_test');
   assert.strictEqual(defaultConsent.cameraConsentGranted, false, 'Camera consent defaults to false');
+  assert.strictEqual(defaultConsent.telemetryEnabled, false, 'SmartSpectra SDK telemetry must default to OFF (false)');
   assert.strictEqual(defaultConsent.aiReflectionOptIn, false, 'AI reflection opt-in defaults to false');
   assert.strictEqual(defaultConsent.retentionDays, 30, 'Retention defaults to 30 days');
   assert.strictEqual(defaultConsent.consentVersion, VITALGARDEN_CONSENT_VERSION);
   assert(VITALGARDEN_PRIVACY_DISCLOSURES.length >= 6, 'All 6 disclosures must be present');
+  const combinedDisclosureText = VITALGARDEN_PRIVACY_DISCLOSURES.map((d) => `${d.title} ${d.detail}`).join(' ');
+  assert(combinedDisclosureText.includes('enableTelemetry: false'), 'Disclosures must explain SDK telemetry override');
+  assert(combinedDisclosureText.includes('cannot be remotely deleted by VitalGarden'), 'Disclosures must explain upstream Presage retention limit');
 
-  const granted = await VitalGardenPrivacyService.grantCameraConsent({
-    telemetryEnabled: false,
+  const grantedDefaultTelemetry = await VitalGardenPrivacyService.grantCameraConsent({
     aiReflectionOptIn: false,
     retentionDays: 7,
   });
-  assert.strictEqual(granted.cameraConsentGranted, true);
-  assert.strictEqual(granted.telemetryEnabled, false);
-  assert.strictEqual(granted.aiReflectionOptIn, false);
-  assert.strictEqual(granted.retentionDays, 7);
+  assert.strictEqual(grantedDefaultTelemetry.cameraConsentGranted, true);
+  assert.strictEqual(grantedDefaultTelemetry.telemetryEnabled, false, 'Granting consent without opting into telemetry must keep telemetryEnabled false');
+  assert.strictEqual(grantedDefaultTelemetry.aiReflectionOptIn, false);
+  assert.strictEqual(grantedDefaultTelemetry.retentionDays, 7);
+
+  const optedInTelemetry = await VitalGardenPrivacyService.saveConsent({ telemetryEnabled: true });
+  assert.strictEqual(optedInTelemetry.telemetryEnabled, true, 'Explicit telemetry opt-in must persist when chosen');
+  const optedOutTelemetry = await VitalGardenPrivacyService.saveConsent({ telemetryEnabled: false });
+  assert.strictEqual(optedOutTelemetry.telemetryEnabled, false, 'User must be able to turn telemetry back OFF');
 
   const withdrawn = await VitalGardenPrivacyService.withdrawConsent();
   assert.strictEqual(withdrawn.cameraConsentGranted, false);
@@ -1307,6 +1316,159 @@ async function runVitalGardenTests() {
   }
   VitalGardenServerService.resetForTests();
   pass('Category F 13-case human sensing acceptance checks, batch telemetry, coaching tips, Vulkan fallback, kProcessingFailed teardown, and secret redaction verified');
+
+  // =========================================================================
+  // CATEGORY G — Auth Truthfulness, Telemetry Override & Lifecycle Parity
+  // =========================================================================
+  console.log('\n--- Category G: Auth Truthfulness, Telemetry Default OFF & Lifecycle Parity ---');
+
+  const prevKeyCatG = process.env.PRESAGE_API_KEY;
+  process.env.PRESAGE_API_KEY = 'vg_catg_secret_auth_key_value_888';
+  VitalGardenServerService.resetForTests();
+  const catGSvc = VitalGardenServerService.getInstance() as any;
+
+  // 1. UI & Route Source Assertions
+  assert(
+    !sessionUiSrc.includes("authVerified: true, state: 'LIVE_RUNNING'"),
+    'VitalGardenSession must never optimistically fabricate readiness state = LIVE_RUNNING'
+  );
+  assert(
+    homeSrc.includes("readiness.state !== 'AUTHENTICATION_FAILED'") &&
+      homeSrc.includes("readiness.state !== 'ERROR'"),
+    'VitalGardenHome must not show a green Credentials Configured badge on AUTHENTICATION_FAILED or ERROR'
+  );
+  assert(
+    serverImplSrc.includes("const telemetryEnabled = req.body?.telemetryEnabled === true;"),
+    'Server /api/vitalgarden/session/start must default telemetryEnabled to false unless explicitly true'
+  );
+
+  // 2. Auth State 1: Credential configured -> LIVE_READY, authVerified: false
+  const authState1 = catGSvc.getReadinessStatus();
+  assert.strictEqual(authState1.state, 'LIVE_READY');
+  assert.strictEqual(authState1.authVerified, false);
+  assert.strictEqual(authState1.sdkReadyForLive, true);
+
+  // 3. Telemetry defaults to OFF in server startSession() unless opted in
+  const startDefaultTelem = await catGSvc.startSession({
+    consentGranted: true,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    ownerScope: 'uid:owner_g',
+  });
+  assert.strictEqual(startDefaultTelem.ok, true);
+  assert.strictEqual(catGSvc.telemetryEnabled, false, 'Server session must default enableTelemetry to false');
+  assert.strictEqual(startDefaultTelem.state, 'SIGNAL_ACQUIRING');
+
+  // Auth State 2: Active session with NO decoded measurement yet -> SIGNAL_ACQUIRING, authVerified: false
+  const authState2 = catGSvc.getReadinessStatus();
+  assert.strictEqual(authState2.state, 'SIGNAL_ACQUIRING');
+  assert.strictEqual(authState2.authVerified, false);
+
+  // Empty decoded measurement payload must NOT promote LIVE_RUNNING or authVerified
+  assert.strictEqual(hasDecodedMeasurementPayload(null), false);
+  assert.strictEqual(hasDecodedMeasurementPayload({}), false);
+  assert.strictEqual(hasDecodedMeasurementPayload({ breathing: { rate: [] } }), false);
+  assert.strictEqual(
+    hasDecodedMeasurementPayload({ breathing: { rate: [{ value: 14.5, confidence: 82, stable: true, timestamp: 1000 }] } }),
+    true
+  );
+
+  // Recoverable native queue drop (sendFrame() === false) must increment droppedFrames WITHOUT killing session in ERROR
+  const gSdk = catGSvc.sdk;
+  gSdk.sendFrame = () => false;
+  const gDropRes = await catGSvc.processFrameBatch({
+    sessionId: startDefaultTelem.sessionId!,
+    sessionToken: startDefaultTelem.sessionToken!,
+    ownerScope: 'uid:owner_g',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 1_000_000 },
+    ],
+  });
+  assert.strictEqual(gDropRes.accepted, false);
+  assert.strictEqual(gDropRes.droppedCount, 1);
+  assert.strictEqual(gDropRes.signals.state, 'SIGNAL_ACQUIRING', 'Recoverable sendFrame()=false drop must not escalate to fatal ERROR');
+  assert(catGSvc.sdk !== null, 'Recoverable sendFrame()=false backpressure must keep active session alive');
+
+  // 4. Auth State 3: Real decoded SDK measurement + degraded validation -> SIGNAL_QUALITY_INSUFFICIENT parity, authVerified: true
+  gSdk.sendFrame = () => true;
+  catGSvc.lastValidation = { code: 7, label: 'Chest Not Visible', hint: 'Tilt slightly downward.', timestampUs: 1_100_000 };
+  catGSvc.lastDecodedRaw = {
+    breathing: { rate: [{ value: 13.8, confidence: 85.0, stable: true, timestamp: 1_100_000 }] },
+  };
+  catGSvc.lastMetricsReceivedAtMs = Date.now();
+  catGSvc.decodedPacketsCount = 1;
+  catGSvc.authVerifiedInActiveSession = true;
+
+  const readinessDegraded = catGSvc.getReadinessStatus();
+  assert.strictEqual(readinessDegraded.state, 'SIGNAL_QUALITY_INSUFFICIENT', 'Readiness state must match SIGNAL_QUALITY_INSUFFICIENT when validation is degraded');
+  assert.strictEqual(readinessDegraded.authVerified, true);
+
+  // Valid OK validation -> LIVE_RUNNING parity across getReadinessStatus(), signals.state, and diagnostics
+  catGSvc.lastValidation = { code: 0, label: 'OK', hint: 'Ready.', timestampUs: 1_200_000 };
+  const readinessLiveRunning = catGSvc.getReadinessStatus();
+  assert.strictEqual(readinessLiveRunning.state, 'LIVE_RUNNING');
+  assert.strictEqual(readinessLiveRunning.authVerified, true);
+
+  // 5. Auth State 4 (Stale expiry >6s): Readiness reflects SIGNAL_UNAVAILABLE WITHOUT wiping lastDecodedRaw before processFrameBatch sees isStale
+  catGSvc.lastMetricsReceivedAtMs = Date.now() - 7_500;
+  const readinessStale = catGSvc.getReadinessStatus();
+  assert.strictEqual(readinessStale.state, 'SIGNAL_UNAVAILABLE', 'Stale metrics >6s must drop readiness out of LIVE_RUNNING');
+  const staleBatchAfterReadiness = await catGSvc.processFrameBatch({
+    sessionId: startDefaultTelem.sessionId!,
+    sessionToken: startDefaultTelem.sessionToken!,
+    ownerScope: 'uid:owner_g',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 1_200_000 },
+    ],
+  });
+  assert.strictEqual(staleBatchAfterReadiness.signals.state, 'SIGNAL_UNAVAILABLE');
+  assert.strictEqual(staleBatchAfterReadiness.signals.diagnostics?.stages.MEASUREMENT_FRESH.status, 'degraded');
+  assert.strictEqual(staleBatchAfterReadiness.signals.breathingRate.value, null);
+
+  // 6. Auth failure event resets authVerified -> false, sets AUTHENTICATION_FAILED, and tears down SDK on batch
+  if (typeof gSdk.emit === 'function') {
+    gSdk.emit('error', 2, 'Invalid API key vg_catg_secret_auth_key_value_888', false);
+  } else {
+    catGSvc.lastSdkError = { code: 2, label: 'kAuthenticationFailed', message: 'Invalid API key', retryable: false };
+    catGSvc.authVerifiedInActiveSession = false;
+  }
+  const readinessAuthErr = catGSvc.getReadinessStatus();
+  assert.strictEqual(readinessAuthErr.state, 'AUTHENTICATION_FAILED');
+  assert.strictEqual(readinessAuthErr.authVerified, false);
+  assert(!readinessAuthErr.diagnosticMessage.includes('vg_catg_secret_auth_key_value_888'));
+
+  const authErrBatch = await catGSvc.processFrameBatch({
+    sessionId: startDefaultTelem.sessionId!,
+    sessionToken: startDefaultTelem.sessionToken!,
+    ownerScope: 'uid:owner_g',
+    frames: [
+      { frameBuffer: Buffer.alloc(320 * 240 * 3, 100), width: 320, height: 240, stride: 960, timestampUs: 1_300_000 },
+    ],
+  });
+  assert.strictEqual(authErrBatch.status, 401);
+  assert.strictEqual(authErrBatch.signals.state, 'AUTHENTICATION_FAILED');
+  assert.strictEqual(catGSvc.sdk, null);
+
+  // 7. Explicit opt-in telemetryEnabled: true works cleanly
+  const startOptInTelem = await catGSvc.startSession({
+    consentGranted: true,
+    consentVersion: VITALGARDEN_CONSENT_VERSION,
+    telemetryEnabled: true,
+    ownerScope: 'uid:owner_g',
+  });
+  assert.strictEqual(startOptInTelem.ok, true);
+  assert.strictEqual(catGSvc.telemetryEnabled, true, 'Opt-in telemetryEnabled=true must be honored');
+  await catGSvc.stopSession(startOptInTelem.sessionId!, {
+    sessionToken: startOptInTelem.sessionToken!,
+    ownerScope: 'uid:owner_g',
+  });
+
+  if (prevKeyCatG !== undefined) {
+    process.env.PRESAGE_API_KEY = prevKeyCatG;
+  } else {
+    delete process.env.PRESAGE_API_KEY;
+  }
+  VitalGardenServerService.resetForTests();
+  pass('Category G auth truthfulness, telemetry OFF default & opt-in, stale readiness parity, and queue backpressure resilience verified');
 
   console.log(`\n🎉 ALL VITALGARDEN TESTS PASSED (${passedChecks} test groups verified)! 🎉\n`);
 }

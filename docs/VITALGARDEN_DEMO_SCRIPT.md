@@ -12,8 +12,8 @@
 - **Narration:** "Welcome to VitalGarden—a living garden powered by human breathing inside Dr. T. Powered by `@smartspectra/node-sdk` v3.4.0, VitalGarden turns contactless respiratory sensing and camera-free mindfulness into a calm, non-diagnostic sanctuary."
 
 ### [0:25 – 0:55] Consent Gate, Retention & Privacy Controls
-- **Visual:** Click **Enter Live Camera Garden** to open **Consent Gate** (`vg-consent-2026-r2-v2`). Highlight the six plain-language disclosures, `enableTelemetry` toggle, default-OFF AI reflections switch, and retention selector (`7 / 30 / 90 days` or `Manual Only`).
-- **Narration:** "Before the camera is ever requested, users review clear disclosures, choose how long summaries are kept, and can turn off aggregate telemetry. Video frames are processed strictly in RAM and never stored."
+- **Visual:** Click **Enter Live Camera Garden** to open **Consent Gate** (`vg-consent-2026-r2-v2`). Highlight the six plain-language disclosures, the `enableTelemetry` switch (explicitly OFF by default, overriding the upstream SDK default), default-OFF AI reflections switch, and retention selector (`7 / 30 / 90 days` or `Manual Only`).
+- **Narration:** "Before the camera is ever requested, users review clear disclosures—including upstream Presage API processing limits—choose how long summaries are kept, and see aggregate SDK telemetry defaulting OFF unless opted in. Video frames are processed strictly in RAM and never stored."
 
 ### [0:55 – 1:45] Live Camera Garden (Real CPU Breathing Sensing & 12-Stage Diagnostics)
 - **Visual (Authenticated Browser + Physical Webcam):** Grant consent -> point out the visible mirrored self-view with face & upper-chest guide -> watch `SIGNAL_ACQUIRING` transition to `LIVE_RUNNING` once steady breathing rate/amplitude/trace decode -> show measured capture/transport FPS (`>= 24 FPS`), `authVerified: true`, canopy breathing responding gently to real upper-chest motion, and **Pause / Resume** -> cover or step out briefly to demonstrate honest `SIGNAL_QUALITY_INSUFFICIENT` recovery coaching -> click **Stop Session** and verify the webcam indicator light turns off.

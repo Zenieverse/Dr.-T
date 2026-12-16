@@ -206,6 +206,8 @@ export interface VitalGardenSdkReadiness {
     | 'LIVE_READY'
     | 'LIVE_RUNNING'
     | 'SIGNAL_ACQUIRING'
+    | 'SIGNAL_QUALITY_INSUFFICIENT'
+    | 'SIGNAL_UNAVAILABLE'
     | 'ERROR'
   >;
   telemetryOptOutSupported: boolean;
@@ -288,7 +290,7 @@ export interface VitalGardenConsentRecord {
   userId: string;
   consentVersion: string;
   cameraConsentGranted: boolean;
-  telemetryEnabled: boolean; // SDK aggregate telemetry opt-in/out; user can turn off
+  telemetryEnabled: boolean; // SDK aggregate telemetry; VitalGarden defaults OFF (false), explicit opt-in only
   aiReflectionOptIn: boolean;  // OFF by default; explicitly opt-in only
   retentionDays: 0 | 7 | 30 | 90; // 0 = manual deletion only
   consentGrantedAt: string | null;

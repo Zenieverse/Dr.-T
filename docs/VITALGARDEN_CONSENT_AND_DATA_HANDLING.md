@@ -6,19 +6,21 @@
 
 ---
 
-## 1. Explicit Camera Consent Gate & Disclosures
+## 1. Explicit Camera Consent Gate & Mandatory Disclosures
 
 Before `navigator.mediaDevices.getUserMedia` or `/api/vitalgarden/session/start` is ever called:
 
 1. `VitalGardenSession` verifies `consent.cameraConsentGranted === true`.
 2. Server `startSession` independently enforces `consentGranted === true` (`HTTP 403 CONSENT_REQUIRED`).
-3. `VitalGardenConsent` presents plain-language disclosures covering:
-   - Purpose of contactless optical sensing + camera-free Mindfulness Studio alternative.
-   - Exact metrics supported on the active runtime (`breathing.rate`, `breathing.amplitude`, `breathing.upperTrace` on CPU Linux; plus Pulse/HRV/Expressions on Vulkan-enabled hosts) with automatic 6-second stale expiry.
-   - In-memory frame processing and third-party Presage cloud API authorization behavior (`telemetryEnabled` toggleable OFF prior to session start).
-   - Default-OFF opt-in AI reflections (`HTTP 403` enforced server-side).
-   - Configurable data retention (`7`, `30`, `90` days, or `Manual Only`) and single/bulk session deletion.
-   - Non-diagnostic wellness disclaimer.
+3. `VitalGardenConsent` presents plain-language disclosures covering all eight privacy boundaries:
+   - **SDK Telemetry Default vs. App Override:** Although upstream `@smartspectra/node-sdk` v3.4.0 defaults `enableTelemetry` to `true` (`disable_telemetry = 0`) if omitted, **VitalGarden explicitly sets `enableTelemetry: false` (OFF by default)** in client defaults, `/api/vitalgarden/session/start`, and `VitalGardenServerService.startSession()`.
+   - **Explicit User Opt-In / Opt-Out:** Users can toggle `SmartSpectra Aggregate SDK Telemetry` (`enableTelemetry`) ON or back OFF in both **Consent Gate** and **Privacy & Access Settings** before starting live sessions.
+   - **Camera Frame Format & Metrics Processed:** Browser `<video>` frames are downsampled in volatile RAM to `240×180` packed `RGB24` frames (server hard cap `<= 1280×960`). On Linux hosts without a Vulkan ICD, only CPU breathing metrics (`breathing.rate`, `breathing.amplitude`, `breathing.upperTrace`) are requested; pulse, HRV, and expressions run only on Vulkan-capable GPU/macOS/Windows runtimes and expire after 6 seconds without fresh packets.
+   - **Local vs. Firestore Storage & Retention:** Zero raw video frames are ever saved anywhere. Only minimal participation summaries (session ID, timestamps, duration, mode, signal availability, garden unlocks) and consent/goal preferences are saved in browser `localStorage` (guest mode) or private UID-scoped Firestore (`/vitalgarden_consents/{userId}`, `/vitalgarden_sessions/{sessionId}`) and automatically pruned after `7`, `30` (default), or `90` days (or `Manual Only`).
+   - **Presage Upstream API & Third-Party Log Limits:** Live sensing authenticates server-side via `PRESAGE_API_KEY` and communicates with Presage Technologies APIs during active processing. Any upstream server logs or opted-in SDK telemetry are governed by Presage Technologies policies and **cannot be remotely deleted by VitalGarden**.
+   - **Immediate Consent Withdrawal:** Clicking **Withdraw Consent** immediately halts capture, stops all browser `MediaStreamTrack`s (camera indicator light turns off), tears down the native server SDK via `POST /api/vitalgarden/consent/revoke` (`stopAsync()` + `destroy()`), blocks subsequent frames (`HTTP 403 CONSENT_REQUIRED`), and disables AI opt-in.
+   - **Local & Cloud Deletion Controls:** Individual session deletion, full **Delete All VitalGarden Sessions** (`localStorage` + Firestore), and JSON export are available in **History** and **Privacy & Access Settings**.
+   - **AI Reflection Default OFF:** Optional post-session Gemini reflections (`gemini-4-hydrogen`) default to `aiReflectionOptIn: false`, are gated by `HTTP 403` on `/api/vitalgarden/reflection`, and never receive raw frames or physiological numbers.
 
 ---
 
@@ -27,9 +29,9 @@ Before `navigator.mediaDevices.getUserMedia` or `/api/vitalgarden/session/start`
 | Control | Default | Behavior |
 | --- | --- | --- |
 | Camera Sensing (`cameraConsentGranted`) | `false` | Required client- and server-side before camera capture or SDK start. |
-| SmartSpectra Aggregate Telemetry (`telemetryEnabled`) | `true` (user-toggleable OFF) | Passed directly as `enableTelemetry` to `new SmartSpectraSDK({ ... })`. |
-| Optional AI Journal Reflection (`aiReflectionOptIn`) | `false` (strictly OFF) | `POST /api/vitalgarden/reflection` enforces `HTTP 403` unless opted in. |
-| History Retention Window (`retentionDays`) | `30` days (`0 \| 7 \| 30 \| 90`) | `applyRetentionPolicy` prunes expired summaries on load and update. |
+| SmartSpectra Aggregate Telemetry (`telemetryEnabled`) | `false` (OFF by default; explicit opt-in) | Explicitly passes `enableTelemetry: false` to `new SmartSpectraSDK({ ... })` unless user opts in (`true`), overriding the SDK constructor's built-in `true` default. |
+| Optional AI Journal Reflection (`aiReflectionOptIn`) | `false` (strictly OFF) | `POST /api/vitalgarden/reflection` enforces `HTTP 403` unless opted in; summary context only. |
+| History Retention Window (`retentionDays`) | `30` days (`0 \| 7 \| 30 \| 90`) | `applyRetentionPolicy` prunes expired summaries on load and update; `0` preserves until manual deletion. |
 
 ---
 

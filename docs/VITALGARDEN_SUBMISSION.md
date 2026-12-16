@@ -1,6 +1,6 @@
 # Presage VitalGarden — Round Two DEV Community Submission (`v2.0.0-r2`)
 
-> **Release & Physical Acceptance Gate:** Backend/SDK CPU breathing architecture (`@smartspectra/node-sdk` v3.4.0), Vulkan ICD runtime resolver (`hasVulkanIcdSupport()` / `resolveVitalGardenMetricsConfig()`), ~24–30 FPS micro-batch capture (`/api/vitalgarden/session/frames`), process-global FIFO lock (`smartSpectraNativeLock`), 12-stage live diagnostics, stale-signal expiry (`> 6s`), live consent revocation, automated tests (`11/11` VitalGarden groups, `36/36` Firestore rules, `5/5` Presage Round One, `46/46` Health Alert), and builds are implemented and verified. **NO-GO for DEV publishing until a real human webcam session on the Development URL completes with genuine `LIVE_RUNNING` decoded breathing metrics, six live screenshots, and an authentic demo video URL.**
+> **Release & Physical Acceptance Gate:** Backend/SDK CPU breathing architecture (`@smartspectra/node-sdk` v3.4.0), Vulkan ICD runtime resolver (`hasVulkanIcdSupport()` / `resolveVitalGardenMetricsConfig()`), ~24–30 FPS micro-batch capture (`/api/vitalgarden/session/frames`), process-global FIFO lock (`smartSpectraNativeLock`), 12-stage live diagnostics, decoded-metrics auth verification, default-OFF SDK telemetry override (`enableTelemetry: false`), stale-signal expiry (`> 6s`), live consent revocation, automated tests (`12/12` VitalGarden groups, `36/36` Firestore rules, `5/5` Presage Round One, `46/46` Health Alert), and builds are implemented and verified. **NO-GO for DEV publishing until a real human webcam session on the Development URL completes (`NOT YET TESTED`) with genuine `LIVE_RUNNING` decoded breathing metrics, six live screenshots, and an authentic demo video URL.**
 
 ---
 
@@ -72,7 +72,7 @@ Dr. T participated in Round One with **Presage Sense** (`PresageSenseModule`) an
 
 - **Consent Before Camera:** Hardware capture is blocked (`CONSENT_REQUIRED`) until consent is granted.
 - **Zero Video Storage:** RGB buffers exist strictly in RAM for the FFI call and are immediately discarded.
-- **SDK Telemetry & AI Opt-In:** Users can toggle SmartSpectra aggregate telemetry (`telemetryEnabled`) OFF before starting; AI reflections (`gemini-4-hydrogen`) default OFF and return HTTP `403` when disabled; history retention obeys user selection (`7`, `30`, `90` days, or `Manual Only`).
+- **SDK Telemetry OFF by Default & AI Opt-In:** Although `@smartspectra/node-sdk` v3.4.0 defaults `enableTelemetry` to `true` when omitted, VitalGarden explicitly sets `enableTelemetry: false` (OFF) unless the user opts in via Consent Gate or Privacy Settings. Live sessions communicate with Presage Technologies APIs via `PRESAGE_API_KEY`, and any upstream server logs are governed by Presage policies (VitalGarden cannot remotely delete upstream logs). Optional Gemini reflections (`gemini-4-hydrogen`) default OFF and return `HTTP 403` when disabled; history retention obeys user selection (`7`, `30`, `90` days, or `Manual Only`).
 
 ---
 

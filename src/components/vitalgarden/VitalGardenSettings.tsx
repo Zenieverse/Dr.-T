@@ -129,10 +129,10 @@ export const VitalGardenSettings: React.FC<VitalGardenSettingsProps> = ({
           <label className="flex items-start justify-between gap-4 border-t border-white/10 pt-3 cursor-pointer">
             <div>
               <div className="text-sm font-semibold text-white">
-                SmartSpectra SDK Telemetry (<code className="text-emerald-300">enableTelemetry</code>)
+                SmartSpectra SDK Telemetry (<code className="text-emerald-300">enableTelemetry</code> · Default: OFF)
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
-                Passed directly to the native SmartSpectraSDK constructor on the server. Turn OFF to opt out completely.
+                Passed explicitly to the native SmartSpectraSDK constructor. VitalGarden defaults this to <strong>OFF (false)</strong> unless opted in; upstream Presage server logs are governed by Presage policies and cannot be remotely deleted by VitalGarden.
               </p>
             </div>
             <input

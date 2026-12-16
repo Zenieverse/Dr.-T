@@ -5487,7 +5487,7 @@ app.post('/api/vitalgarden/session/start', async (req, res) => {
       });
     }
 
-    const telemetryEnabled = req.body?.telemetryEnabled !== false;
+    const telemetryEnabled = req.body?.telemetryEnabled === true;
     const service = VitalGardenServerService.getInstance();
     const result = await service.startSession({
       telemetryEnabled,

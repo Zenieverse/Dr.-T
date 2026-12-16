@@ -177729,6 +177729,32 @@ function toNumber2(v3) {
   }
   return null;
 }
+function hasDecodedMeasurementPayload(decoded) {
+  if (!decoded || Buffer.isBuffer(decoded) || typeof decoded !== "object") return false;
+  const pulseArr = Array.isArray(decoded.cardio?.pulseRate) ? decoded.cardio.pulseRate : [];
+  if (pulseArr.some((p5) => {
+    const v3 = toNumber2(p5?.value);
+    return v3 !== null && v3 > 0;
+  })) return true;
+  const hrvArr = Array.isArray(decoded.cardio?.hrv) ? decoded.cardio.hrv : [];
+  if (hrvArr.some((h12) => toNumber2(h12?.rmssd) !== null || toNumber2(h12?.sdnn) !== null || toNumber2(h12?.meanNn) !== null)) return true;
+  const breathArr = Array.isArray(decoded.breathing?.rate) ? decoded.breathing.rate : [];
+  if (breathArr.some((b5) => {
+    const v3 = toNumber2(b5?.value);
+    return v3 !== null && v3 > 0;
+  })) return true;
+  const ampArr = Array.isArray(decoded.breathing?.amplitude) ? decoded.breathing.amplitude : [];
+  if (ampArr.some((a25) => toNumber2(a25?.value) !== null)) return true;
+  const traceArr = Array.isArray(decoded.breathing?.upperTrace) ? decoded.breathing.upperTrace : [];
+  if (traceArr.some((t45) => toNumber2(t45?.value) !== null)) return true;
+  const exprArr = Array.isArray(decoded.face?.expression) ? decoded.face.expression : [];
+  if (exprArr.some(
+    (e42) => Array.isArray(e42?.scores) && e42.scores.some((s30) => toNumber2(s30?.confidence) !== null && typeof s30?.type === "number" && s30.type !== 0)
+  )) {
+    return true;
+  }
+  return false;
+}
 function emptyReading(unit, status = "unavailable") {
   return {
     value: null,
@@ -178093,7 +178119,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
   lastProcessingStatus = null;
   lastSdkError = null;
   authVerifiedInActiveSession = false;
-  telemetryEnabled = true;
+  telemetryEnabled = false;
   revokedOwnerScopes = /* @__PURE__ */ new Set();
   serverReceivedFrames = 0;
   sdkAcceptedFrames = 0;
@@ -178235,6 +178261,15 @@ var VitalGardenServerService = class _VitalGardenServerService {
     };
     return diag;
   }
+  peekFreshDecodedMetrics(nowMs = Date.now()) {
+    if (!this.lastDecodedRaw) {
+      return { metrics: null, isStale: false };
+    }
+    if (this.lastMetricsReceivedAtMs > 0 && nowMs - this.lastMetricsReceivedAtMs > STALE_METRICS_MAX_AGE_MS) {
+      return { metrics: null, isStale: true };
+    }
+    return { metrics: this.lastDecodedRaw, isStale: false };
+  }
   getFreshDecodedMetrics(nowMs = Date.now()) {
     if (!this.lastDecodedRaw) {
       return { metrics: null, isStale: false };
@@ -178267,10 +178302,10 @@ var VitalGardenServerService = class _VitalGardenServerService {
     const hasApiKey = apiKey.length > 0;
     const sdkReadyForLive = runtime.supported && sdkInstalled && hasApiKey;
     const aiReflectionConfigured = Boolean((process.env.GEMINI_API_KEY || "").trim());
-    const fresh = this.getFreshDecodedMetrics();
+    const fresh = this.peekFreshDecodedMetrics();
     const metricsConfig = resolveVitalGardenMetricsConfig(mod2);
     let state = "LIVE_READY";
-    let diagnosticMessage = metricsConfig.vulkanSupported ? "SmartSpectra native runtime and PRESAGE_API_KEY are configured. Authentication with Presage servers is verified once a consented live session starts." : "SmartSpectra CPU respiratory runtime and PRESAGE_API_KEY are configured (breathing.rate, breathing.amplitude, breathing.upperTrace). Cardio & Expression models require a Vulkan GPU/ICD on Linux.";
+    let diagnosticMessage = metricsConfig.vulkanSupported ? "SmartSpectra native runtime and PRESAGE_API_KEY are configured. Authentication with Presage servers is verified once a consented live session decodes valid metrics." : "SmartSpectra CPU respiratory runtime and PRESAGE_API_KEY are configured (breathing.rate, breathing.amplitude, breathing.upperTrace). Cardio & Expression models require a Vulkan GPU/ICD on Linux.";
     if (!runtime.supported) {
       state = "RUNTIME_UNSUPPORTED";
       diagnosticMessage = runtime.reason || "Unsupported server OS/Node runtime.";
@@ -178283,12 +178318,29 @@ var VitalGardenServerService = class _VitalGardenServerService {
     } else if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
       state = "AUTHENTICATION_FAILED";
       diagnosticMessage = sanitizeDiagnosticText(this.lastSdkError.message, apiKey);
-    } else if (this.lastSdkError) {
+    } else if (this.lastSdkError && this.lastSdkError.code !== 9 && this.lastSdkError.code !== 10 && this.lastSdkError.code !== 11) {
       state = "ERROR";
       diagnosticMessage = sanitizeDiagnosticText(this.lastSdkError.message, apiKey);
     } else if (this.isStartingOrRunning) {
-      state = fresh.metrics ? "LIVE_RUNNING" : "SIGNAL_ACQUIRING";
-      diagnosticMessage = fresh.metrics ? "Receiving live decoded SmartSpectra physiological packets." : "SmartSpectra custom-frame pipeline active; acquiring live signal.";
+      const preview = decodeMetricsToVitalGardenSignals(fresh.metrics, {
+        processingStatus: this.lastProcessingStatus,
+        validation: this.lastValidation,
+        sdkError: null,
+        isAcquiring: !fresh.isStale
+      });
+      if (preview.state === "LIVE_RUNNING") {
+        state = "LIVE_RUNNING";
+        diagnosticMessage = "Receiving genuine fresh decoded SmartSpectra physiological measurements.";
+      } else if (preview.state === "SIGNAL_QUALITY_INSUFFICIENT") {
+        state = "SIGNAL_QUALITY_INSUFFICIENT";
+        diagnosticMessage = this.lastValidation?.hint || "Receiving SmartSpectra input, but signal quality or framing is currently insufficient.";
+      } else if (preview.state === "SIGNAL_UNAVAILABLE") {
+        state = "SIGNAL_UNAVAILABLE";
+        diagnosticMessage = "Prior SmartSpectra measurement expired (>6s); awaiting fresh valid measurement packet.";
+      } else {
+        state = "SIGNAL_ACQUIRING";
+        diagnosticMessage = "SmartSpectra custom-frame pipeline active; acquiring valid decoded measurement.";
+      }
     }
     return {
       appVersion: VITALGARDEN_APP_VERSION,
@@ -178363,7 +178415,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
       if (this.sdk) {
         await this.forceCleanupActiveSessionUnlocked();
       }
-      const telemetry = options?.telemetryEnabled !== false;
+      const telemetry = options?.telemetryEnabled === true;
       this.telemetryEnabled = telemetry;
       this.lastDecodedRaw = null;
       this.lastMetricsReceivedAtMs = 0;
@@ -178430,7 +178482,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
           try {
             if (typeof decodeMetrics === "function") {
               const decoded = decodeMetrics(buf);
-              if (!Buffer.isBuffer(decoded)) {
+              if (hasDecodedMeasurementPayload(decoded)) {
                 this.lastDecodedRaw = decoded;
                 this.lastMetricsReceivedAtMs = Date.now();
                 this.decodedPacketsCount += 1;
@@ -178730,6 +178782,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
       let droppedCount = 0;
       let rejectedCount = 0;
       let lastFrameError = null;
+      let lastDropMessage = null;
       for (const frame of params.frames) {
         this.serverReceivedFrames += 1;
         this.recordStageTs("FRAME_RECEIVED_SERVER");
@@ -178791,13 +178844,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
           } else {
             droppedCount += 1;
             this.sdkDroppedFrames += 1;
-            lastFrameError = {
-              code: 8,
-              label: "kProcessingFailed",
-              category: "PROCESSING_FAILED",
-              message: "SmartSpectra native sendFrame() returned false (frame dropped by input queue).",
-              retryable: true
-            };
+            lastDropMessage = "SmartSpectra native sendFrame() returned false (frame dropped by input queue; retryable backpressure).";
           }
         } catch (err) {
           const code = typeof err?.code === "number" ? err.code : 8;
@@ -178867,6 +178914,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
       }
       const allAccepted = acceptedCount === params.frames.length && acceptedCount > 0;
       const status = acceptedCount === 0 && lastFrameError ? lastFrameError.code === 9 || lastFrameError.code === 10 || lastFrameError.code === 11 ? 400 : 200 : 200;
+      const dropOrErrorMessage = acceptedCount === 0 ? lastFrameError?.message || lastDropMessage || void 0 : void 0;
       return {
         accepted: allAccepted,
         acceptedCount,
@@ -178874,7 +178922,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
         rejectedCount,
         status,
         signals,
-        ...acceptedCount === 0 && lastFrameError ? { errorMessage: lastFrameError.message } : {}
+        ...dropOrErrorMessage ? { errorMessage: dropOrErrorMessage } : {}
       };
     });
   }
@@ -200953,7 +201001,7 @@ app.post("/api/vitalgarden/session/start", async (req, res) => {
         diagnosticMessage: "Explicit camera consent is required before starting live SmartSpectra capture."
       });
     }
-    const telemetryEnabled = req.body?.telemetryEnabled !== false;
+    const telemetryEnabled = req.body?.telemetryEnabled === true;
     const service = VitalGardenServerService.getInstance();
     const result = await service.startSession({
       telemetryEnabled,

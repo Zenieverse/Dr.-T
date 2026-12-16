@@ -390,7 +390,7 @@ Recent verification runs executed in this workspace:
 | **Production Isolation Audit** | `npx tsx scripts/test-production-isolation.ts` | **14 / 14 checks** | ✅ **PASS** |
 | **Phase 2 Security Remediation** | `npx tsx scripts/test-phase2-remediation.ts` | **10 / 10 checks** | ✅ **PASS** |
 | **Firestore Security Rules Suite** | `npx tsx scripts/test-firestore-security-rules.ts` | **36 / 36 checks** | ✅ **PASS** |
-| **Presage VitalGarden Suite (`v2.0.0-r2`)** | `npm run test:vitalgarden` | **11 / 11 test groups** *(Physical webcam acceptance pending)* | ✅ **PASS** |
+| **Presage VitalGarden Suite (`v2.0.0-r2`)** | `npm run test:vitalgarden` | **12 / 12 test groups** *(Physical webcam acceptance NOT YET TESTED)* | ✅ **PASS** |
 | **CMC Market Intelligence Suite** | `npm run test:cmc` | **7 / 7 checks** *(Live upstream probe requires `CMC_API_KEY`)* | ✅ **PASS** |
 | **TypeScript Check** | `npm run lint` (`tsc --noEmit`) | **0 Errors** | ✅ **PASS** |
 | **Development Build & Bundle** | `npm run build:dev` | **dist, build, .next synced** | ✅ **PASS** |
@@ -437,7 +437,7 @@ npm run test:population-health  # Run Population Health verification suite
 npm run test:soundgarden:release# Verify Living Sound Garden WebXR release bundle
 npm run test:buildarena         # Run BuildArena S02 mission control suite
 npm run test:presage            # Run Presage Sense wellness suite
-npm run test:vitalgarden        # Run Presage VitalGarden Round Two 11-group suite
+npm run test:vitalgarden        # Run Presage VitalGarden Round Two 12-group suite
 npm run test:payflow            # Run MicroBiz PayFlow test suite
 npm run test:debtfree           # Run PayFlow DebtFree community relief suite
 npm run test:cmc                # Run CMC Market Intelligence 7-part verification suite

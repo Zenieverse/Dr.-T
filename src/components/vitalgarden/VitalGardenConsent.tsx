@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Camera, Lock, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
   VITALGARDEN_CONSENT_VERSION,
@@ -29,6 +29,18 @@ export const VitalGardenConsent: React.FC<VitalGardenConsentProps> = ({
   const [aiReflectionOptIn, setAiReflectionOptIn] = useState<boolean>(consent.aiReflectionOptIn);
   const [retentionDays, setRetentionDays] = useState<0 | 7 | 30 | 90>(consent.retentionDays ?? 30);
   const [acknowledged, setAcknowledged] = useState<boolean>(consent.cameraConsentGranted);
+
+  useEffect(() => {
+    setTelemetryEnabled(Boolean(consent.telemetryEnabled));
+    setAiReflectionOptIn(Boolean(consent.aiReflectionOptIn));
+    setRetentionDays(consent.retentionDays ?? 30);
+    setAcknowledged(Boolean(consent.cameraConsentGranted));
+  }, [
+    consent.telemetryEnabled,
+    consent.aiReflectionOptIn,
+    consent.retentionDays,
+    consent.cameraConsentGranted,
+  ]);
 
   return (
     <div className="rounded-2xl border border-emerald-400/20 bg-[#12211C] p-6 sm:p-8 text-slate-100 shadow-xl space-y-6">
@@ -79,10 +91,10 @@ export const VitalGardenConsent: React.FC<VitalGardenConsentProps> = ({
         <label className="flex items-start justify-between gap-4 cursor-pointer">
           <div>
             <div className="text-sm font-semibold text-white">
-              SmartSpectra Aggregate SDK Telemetry
+              SmartSpectra Aggregate SDK Telemetry (OFF by default)
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Presage SDK aggregate reliability telemetry (<code className="text-emerald-300">enableTelemetry</code>). Turn OFF to opt out completely before starting live sessions.
+              VitalGarden overrides the SDK&apos;s built-in default so <code className="text-emerald-300">enableTelemetry</code> starts <strong>OFF (false)</strong>. Check only if you wish to opt in to Presage SDK aggregate diagnostics; VitalGarden cannot remotely delete logs on Presage&apos;s servers.
             </p>
           </div>
           <input
@@ -146,7 +158,7 @@ export const VitalGardenConsent: React.FC<VitalGardenConsentProps> = ({
               aria-label="Acknowledge camera data handling and non-diagnostic disclosure"
             />
             <span className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              I understand that VitalGarden processes camera frames in memory through the Presage SmartSpectra SDK without storing raw video, saves only minimal participation summaries, and is not a medical or diagnostic tool.
+              I understand that VitalGarden processes camera frames in memory through @smartspectra/node-sdk (communicating with Presage Technologies APIs when live) without storing raw video, saves only minimal participation summaries, and is not a medical or diagnostic tool.
             </span>
           </label>
         </div>

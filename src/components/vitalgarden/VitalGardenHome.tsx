@@ -174,10 +174,16 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
               <Sparkles className="w-4 h-4 text-emerald-400" />
               Live SmartSpectra SDK Status
             </h2>
-            {readiness?.sdkReadyForLive ? (
+            {readiness?.sdkReadyForLive &&
+            readiness.state !== 'AUTHENTICATION_FAILED' &&
+            readiness.state !== 'ERROR' ? (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                {readiness.authVerified ? 'Authenticated' : 'Credentials Configured'}
+                {readiness.authVerified
+                  ? 'Authenticated (Live SDK)'
+                  : readiness.state === 'LIVE_RUNNING'
+                    ? 'Live Running'
+                    : 'Key Configured (Not Yet Verified)'}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-200">
