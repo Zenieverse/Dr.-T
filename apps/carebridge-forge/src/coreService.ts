@@ -317,7 +317,7 @@ export async function prepareJsmFollowUpApprovalInForge(
   const expiresAt = Date.now() + JSM_APPROVAL_TTL_SECONDS * 1000;
   const record: StoredJsmFollowUpApproval = {
     accountId,
-    claimedAt: '',
+    claimedAt: new Date(0).toISOString(),
     payloadDigest: jsmApprovalDigest(payload),
     expiresAt: new Date(expiresAt).toISOString(),
   };
