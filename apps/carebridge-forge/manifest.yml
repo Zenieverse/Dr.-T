@@ -175,11 +175,11 @@ app:
           accountId:
             type: string
           claimedAt:
-            type: integer
+            type: string
           payloadDigest:
             type: string
           expiresAt:
-            type: integer
+            type: string
 
 permissions:
   scopes:
