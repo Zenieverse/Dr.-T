@@ -286,7 +286,6 @@ interface StoredJsmFollowUpApproval {
 }
 
 const JSM_APPROVAL_TTL_SECONDS = 300;
-const JSM_APPROVAL_USED_TTL_SECONDS = 600;
 
 function normalizeJsmApprovalPayload(input: JsmFollowUpApprovalPayload): JsmFollowUpApprovalPayload {
   return {
