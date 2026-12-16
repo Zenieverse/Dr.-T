@@ -49,11 +49,10 @@ export function validateNumericId(raw: string, label = 'ID'): string {
 }
 
 export function sanitizeSearchQuery(raw: string): string {
-  const query = (raw || '').replace(/["\\;{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-  assertNoSensitiveIdentifiers(query, 'Knowledge search query');
-  return query;
+  const source = raw || '';
+  assertNoSensitiveIdentifiers(source, 'Knowledge search query');
+  return source.replace(/["\\;{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 }
-
 export function assertNoSensitiveIdentifiers(text: string, fieldLabel = 'Text'): void {
   for (const rule of SENSITIVE_PHI_PATTERNS) {
     if (rule.pattern.test(text || '')) {
