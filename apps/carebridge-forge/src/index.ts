@@ -35,19 +35,23 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     kvsGet: <T>(key: string) => kvs.get<T>(key),
     kvsSet: (key: string, value: unknown) => kvs.set(key, value),
     // Custom Entity Store supplies atomic FAIL_IF_EXISTS claims and durable records.
-    kvsSetApproval: async (key: string, value: unknown) => {
-      const entity = (kvs as any).entity('carebridge-approval-claims');
-      await entity.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS' });
+    kvsSetApproval: async (key: string, value: unknown, ttlSeconds: number) => {
+      await kvs.entity('carebridge-approval-claims').set(key, value, {
+        ttl: { unit: 'SECONDS', value: ttlSeconds },
+        keyPolicy: 'FAIL_IF_EXISTS',
+      });
     },
     kvsGetApproval: async <T>(key: string) => {
-      const entity = (kvs as any).entity('carebridge-approval-claims');
-      const value = await entity.get(key);
+      const value = await kvs.entity('carebridge-approval-claims').get(key);
       return (value === undefined || value === null ? undefined : value) as T | undefined;
     },
-    kvsSetIfAbsent: async (key: string, value: unknown) => {
-      const entity = (kvs as any).entity('carebridge-approval-claims');
+    kvsSetIfAbsent: async (key: string, value: unknown, ttlSeconds: number) => {
+      const entity = kvs.entity('carebridge-approval-claims');
       try {
-        await entity.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS' });
+        await entity.set(key, value, {
+          ttl: { unit: 'SECONDS', value: ttlSeconds },
+          keyPolicy: 'FAIL_IF_EXISTS',
+        });
         return true;
       } catch (error) {
         const existing = await entity.get(key).catch(() => undefined);
