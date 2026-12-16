@@ -28,4 +28,15 @@
 
 **Reported in Google AI Studio Build (/app/applet):** CareBridge 15/15; HatBridge 12/12; Firestore security 33/33; TypeScript lint, Forge UI build (232.9kb), Forge typecheck and manifest validation passed. Atlassian read-only verifier reported Connected (5/5), and synthetic request CR2-1 remained To Do. These results are environment-specific and are not Codespaces or live Forge deployment evidence.
 
-**Release gates still open:** The seven-file Forge schema/doc changes must be pushed on a focused branch and reviewed in a PR. Forge registration, authenticated `forge lint`, development deployment, and Jira/Confluence installations remain pending. Production build remains fail-closed until approved non-development Firebase configuration is supplied. Do not mark the Forge app deployed or installed based on local manifest checks.
+**Release gates still open (post-PR #14):** The Forge security hardening is merged to `main`; PR #14 was merged at `28cbbc53390481e5f52d3985309d971200f736c3`, and CareBridge Forge Verification run #32 passed. The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. Distinct CareBridge registration, authenticated `forge lint`, development deployment, Jira/JSM/Confluence installation, live Custom Entity Store behavior, signed-in browser acceptance, and judge-facing demo evidence remain pending. Production Dr. T build remains fail-closed until approved non-development Firebase configuration is supplied. Do not claim the Forge app deployed or installed based on local manifest checks.
+
+
+## CareBridge post-merge release gate — 2026-12-16
+
+- PR #14 merged to `main`: `28cbbc53390481e5f52d3985309d971200f736c3`.
+- CareBridge Forge Verification run #32 passed on the merge commit. This is CI evidence, not an authenticated Forge deployment.
+- PR #15 contains the submission-status addendum. This checklist is updated here as well so the main release checklist no longer describes the merged Forge changes as an unpushed seven-file patch.
+- Manifest app ID is still the literal `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. Do not deploy until a distinct CareBridge ID is registered; never reuse HatBridge's ID.
+- Required before public submission: authenticated Forge lint; development deployment; Jira/JSM and Confluence installation; live validation of Custom Entity Store TTL and `FAIL_IF_EXISTS`; read-only Rovo checks; explicit approval for one synthetic JSM create/read-back test; signed-in browser screenshots; public demo video under five minutes; working judge installation link.
+- Preserve synthetic-only testing. Do not modify CR2-1 or other existing CareBridge requests as a release test.
+- Production Dr. T web build remains blocked until approved non-development Firebase configuration is provided; do not substitute the development Firebase project.
