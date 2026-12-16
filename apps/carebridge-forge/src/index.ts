@@ -34,21 +34,41 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     getUserAccountId: () => accountId,
     kvsGet: <T>(key: string) => kvs.get<T>(key),
     kvsSet: (key: string, value: unknown) => kvs.set(key, value),
-    // Custom Entity Store supplies atomic FAIL_IF_EXISTS claims and durable records.
+    // The installed SDK's KVS root declaration omits the documented Custom Entity
+    // Store member. Keep the compatibility boundary narrow and typed rather than using any.
     kvsSetApproval: async (key: string, value: unknown, ttlSeconds: number) => {
-      await kvs.entity('carebridge-approval-claims').set(key, value, {
+      const entity = (kvs as unknown as {
+        entity: (name: string) => {
+          set: (entityKey: string, record: object, options: {
+            ttl: { unit: 'SECONDS'; value: number };
+            keyPolicy: 'FAIL_IF_EXISTS';
+          }) => Promise<void>;
+        };
+      }).entity('carebridge-approval-claims');
+      await entity.set(key, value as object, {
         ttl: { unit: 'SECONDS', value: ttlSeconds },
         keyPolicy: 'FAIL_IF_EXISTS',
       });
     },
     kvsGetApproval: async <T>(key: string) => {
-      const value = await kvs.entity('carebridge-approval-claims').get(key);
+      const entity = (kvs as unknown as {
+        entity: (name: string) => { get: (entityKey: string) => Promise<unknown> };
+      }).entity('carebridge-approval-claims');
+      const value = await entity.get(key);
       return (value === undefined || value === null ? undefined : value) as T | undefined;
     },
     kvsSetIfAbsent: async (key: string, value: unknown, ttlSeconds: number) => {
-      const entity = kvs.entity('carebridge-approval-claims');
+      const entity = (kvs as unknown as {
+        entity: (name: string) => {
+          set: (entityKey: string, record: object, options: {
+            ttl: { unit: 'SECONDS'; value: number };
+            keyPolicy: 'FAIL_IF_EXISTS';
+          }) => Promise<void>;
+          get: (entityKey: string) => Promise<unknown>;
+        };
+      }).entity('carebridge-approval-claims');
       try {
-        await entity.set(key, value, {
+        await entity.set(key, value as object, {
           ttl: { unit: 'SECONDS', value: ttlSeconds },
           keyPolicy: 'FAIL_IF_EXISTS',
         });
@@ -60,7 +80,9 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
       }
     },
     kvsDelete: async (key: string) => {
-      const entity = (kvs as any).entity('carebridge-approval-claims');
+      const entity = (kvs as unknown as {
+        entity: (name: string) => { delete: (entityKey: string) => Promise<void> };
+      }).entity('carebridge-approval-claims');
       await entity.delete(key);
     },
 
