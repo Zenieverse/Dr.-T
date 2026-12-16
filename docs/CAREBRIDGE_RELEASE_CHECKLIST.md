@@ -46,6 +46,6 @@
 
 - Merged PR #16 corrected the manifest registration-gate workflow; merged PR #17 fixed the app ID matcher and CareBridge Forge Verification run #35 passed all nine steps.
 - The manifest still contains the CareBridge-only placeholder. The app is not registered, linted by an authenticated Forge CLI, deployed, or installed.
-- PR #20 is merged. Its Codex review completed with no major findings. The Vercel preview failures were caused by the account's daily deployment quota and are not CareBridge Forge CI failures.
+- PRs #20 and #21 are merged; PR #21 refreshed the README and release handoff. PR #22 is merged with passing CareBridge Forge Verification run #41 and no major Codex findings. PR #23 adds email-address data minimization; run #43 passed, with review pending at this refresh. The Vercel preview failures were caused by the account's daily deployment quota and are not CareBridge Forge CI failures.
 - The next live milestone requires a signed-in Codespaces/local CLI session: inspect Developer Console for an existing CareBridge registration, recover its App ID if present, otherwise register once; then run `npm ci`, UI build, typecheck, strict manifest validation, authenticated `forge lint`, and only then deploy/install to the development Jira and Confluence products.
 - After installation: validate live Custom Entity Store TTL/`FAIL_IF_EXISTS`, Rovo visibility/actions, a separately approved synthetic JSM write/read-back, signed-in screenshots, public demo under five minutes, and Devpost submission.
