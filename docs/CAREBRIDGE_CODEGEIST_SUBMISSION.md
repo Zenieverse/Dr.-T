@@ -105,3 +105,10 @@ References:
 - CI run #32: https://github.com/Zenieverse/Dr.-T/actions/runs/49732697154
 - Official rules: https://codegeist2026.devpost.com/rules
 - Official challenge page: https://codegeist2026.devpost.com/
+
+
+## Engineering evidence update — 2026-12-16
+
+PR #17 is merged to `main` at `2f8dc223c49628af3dd559ba44327eaa6ed487b2`. It repairs the manifest app ID regular expression so the validator correctly recognizes `app.id` and enforces the unregistered-app gate. CareBridge Forge Verification run #35 passed all workflow steps, including type-checking, backend/security tests, Custom UI build, manifest validation, and Rovo validation. Codex review completed with no findings.
+
+This is repository CI evidence only. The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. CareBridge is not yet registered, deployed, or installed on the Atlassian site, and no judge installation link is available yet. Authenticated Forge lifecycle steps and live acceptance remain mandatory before claiming submission readiness.
