@@ -281,6 +281,7 @@ interface JsmFollowUpApprovalPayload {
 
 interface StoredJsmFollowUpApproval {
   accountId: string;
+  claimedAt: number;
   payloadDigest: string;
   expiresAt: number;
 }
@@ -315,6 +316,7 @@ export async function prepareJsmFollowUpApprovalInForge(
   const expiresAt = Date.now() + JSM_APPROVAL_TTL_SECONDS * 1000;
   const record: StoredJsmFollowUpApproval = {
     accountId,
+    claimedAt: 0,
     payloadDigest: jsmApprovalDigest(payload),
     expiresAt,
   };
@@ -355,7 +357,12 @@ async function consumeJsmFollowUpApproval(
   // a replay tombstone even if the upstream write outcome is uncertain.
   const claimed = await adapters.kvsSetIfAbsent(
     `${challengeKey}:consumed`,
-    { consumedAt: Date.now() },
+    {
+      accountId,
+      claimedAt: Date.now(),
+      payloadDigest: record.payloadDigest,
+      expiresAt: record.expiresAt,
+    },
   );
   if (!claimed) {
     throw new CareBridgeForgeError('APPROVAL_ALREADY_USED', 'This approval has already been used. Prepare a new confirmation.');
