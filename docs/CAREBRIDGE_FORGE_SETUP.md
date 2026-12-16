@@ -74,7 +74,7 @@ forge whoami
 4. Only if no CareBridge app exists and this manifest still contains the CareBridge placeholder, run the registration command exactly once from the CareBridge Forge app directory.
 
 ```bash
-cd /workspaces/Dr.-T/apps/carebridge-forge
+cd apps/carebridge-forge
 # Run this ONLY after confirming in Developer Console that no CareBridge app exists.
 # This command writes the newly assigned App ID into this app's manifest.
 forge register
