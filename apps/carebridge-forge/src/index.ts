@@ -12,6 +12,7 @@ import {
   buildCareReentryBriefInForge,
   CareBridgeForgeAdapters,
   createJsmFollowUpConfirmedInForge,
+  prepareJsmFollowUpApprovalInForge,
   ForgeConfluencePageSummary,
   ForgeJsmRequestSummary,
   ForgeJsmServiceDeskSummary,
@@ -33,6 +34,17 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     getUserAccountId: () => accountId,
     kvsGet: <T>(key: string) => kvs.get<T>(key),
     kvsSet: (key: string, value: unknown) => kvs.set(key, value),
+    kvsSetApproval: (key: string, value: unknown, ttlSeconds: number) =>
+      kvs.set(key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' }),
+    kvsSetIfAbsent: async (key: string, value: unknown, ttlSeconds: number) => {
+      try {
+        await kvs.set(key, value, { ttl: { unit: 'SECONDS', value: ttlSeconds }, keyPolicy: 'FAIL_IF_EXISTS' });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    kvsDelete: (key: string) => kvs.delete(key),
 
     fetchJsmServiceDesks: async (): Promise<ForgeJsmServiceDeskSummary[]> => {
       const resp = await api
@@ -251,6 +263,19 @@ resolver.define(
 );
 
 resolver.define(
+  'prepareJsmFollowUpApproval',
+  sanitizeResolverCall(async (req) => {
+    return prepareJsmFollowUpApprovalInForge(adaptersFromReq(req), {
+      serviceDeskId: String(req.payload?.serviceDeskId || ''),
+      requestTypeId: String(req.payload?.requestTypeId || ''),
+      summary: String(req.payload?.summary || ''),
+      description: String(req.payload?.description || ''),
+      taskIdToLink: req.payload?.taskIdToLink ? String(req.payload.taskIdToLink) : undefined,
+    });
+  })
+);
+
+resolver.define(
   'createJsmFollowUpConfirmed',
   sanitizeResolverCall(async (req) => {
     return createJsmFollowUpConfirmedInForge(adaptersFromReq(req), {
@@ -258,7 +283,7 @@ resolver.define(
       requestTypeId: String(req.payload?.requestTypeId || ''),
       summary: String(req.payload?.summary || ''),
       description: String(req.payload?.description || ''),
-      confirmedByUser: Boolean(req.payload?.confirmedByUser),
+      approvalToken: String(req.payload?.approvalToken || ''),
       taskIdToLink: req.payload?.taskIdToLink ? String(req.payload.taskIdToLink) : undefined,
     });
   })
