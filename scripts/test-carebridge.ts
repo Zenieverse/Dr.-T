@@ -515,7 +515,7 @@ async function main() {
     const expiringApproval = await prepareJsmFollowUpApprovalInForge(adapters, requestPayload);
     const expiringKey = [...store.keys()].find((key) => key.endsWith(expiringApproval.approvalToken));
     assert.ok(expiringKey, 'expiry challenge is stored');
-    store.set(expiringKey!, { ...store.get(expiringKey!), expiresAt: Date.now() - 1 });
+    store.set(expiringKey!, { ...store.get(expiringKey!), expiresAt: new Date(Date.now() - 1).toISOString() });
     await assert.rejects(
       () => createJsmFollowUpConfirmedInForge(adapters, { ...requestPayload, approvalToken: expiringApproval.approvalToken }),
       (err: any) => err instanceof CareBridgeForgeError && err.code === 'APPROVAL_EXPIRED_OR_INVALID'
