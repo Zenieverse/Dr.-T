@@ -49,7 +49,7 @@ export function validateNumericId(raw: string, label = 'ID'): string {
 }
 
 export function sanitizeSearchQuery(raw: string): string {
-  const query = (raw || '').replace(/["\\;{}[\\]]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 120);
+  const query = (raw || '').replace(/["\\;{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   assertNoSensitiveIdentifiers(query, 'Knowledge search query');
   return query;
 }
@@ -64,6 +64,7 @@ export function assertNoSensitiveIdentifiers(text: string, fieldLabel = 'Text'):
     }
   }
 }
+
 export function sanitizeAtlassianOpenUrl(raw?: string): string | undefined {
   const val = (raw || '').trim();
   if (!val) return undefined;
