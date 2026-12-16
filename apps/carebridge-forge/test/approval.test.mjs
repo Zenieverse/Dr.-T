@@ -178,3 +178,26 @@ test('blocks email addresses from minimized follow-up text', () => {
     'Confirm the appointment window with the care coordinator.'
   );
 });
+
+test('blocks email addresses in responsible assignee before saving task', async () => {
+  const f = makeAdapters();
+  await assert.rejects(
+    recordCareTaskInForge(f.adapters, {
+      contextRef: 'Post-visit scheduling',
+      description: 'Confirm appointment transport window',
+      responsibleAssignee: 'patient@example.com',
+    }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'DATA_MINIMIZATION_BLOCKED'
+  );
+  assert.equal(f.store.size, 0);
+});
+
+test('accepts a non-sensitive responsible team name', async () => {
+  const f = makeAdapters();
+  const task = await recordCareTaskInForge(f.adapters, {
+    contextRef: 'Post-visit scheduling',
+    description: 'Confirm appointment transport window',
+    responsibleAssignee: 'Care Navigation Team',
+  });
+  assert.equal(task.responsibleAssignee, 'Care Navigation Team');
+});
