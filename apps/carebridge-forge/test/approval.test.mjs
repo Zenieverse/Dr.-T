@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createJsmFollowUpConfirmedInForge,
+  prepareJsmFollowUpApprovalInForge,
+} from '../dist/coreService.js';
+import { CareBridgeForgeError } from '../dist/privacyGuard.js';
+
+function makeAdapters() {
+  const store = new Map();
+  let createCalls = 0;
+  let accountId = 'atlassian-account-1';
+  const adapters = {
+    getUserAccountId: () => accountId,
+    kvsGet: async (key) => store.get(key),
+    kvsSet: async (key, value) => { store.set(key, value); },
+    kvsSetApproval: async (key, value) => {
+      if (store.has(key)) throw new Error('duplicate approval key');
+      store.set(key, value);
+    },
+    kvsGetApproval: async (key) => store.get(key),
+    kvsSetIfAbsent: async (key, value) => {
+      if (store.has(key)) return false;
+      store.set(key, value);
+      return true;
+    },
+    kvsDelete: async (key) => { store.delete(key); },
+    fetchJsmServiceDesks: async () => [],
+    fetchJsmRequests: async () => [],
+    fetchJsmRequestByKey: async () => null,
+    createJsmRequest: async (payload) => {
+      createCalls += 1;
+      return {
+        issueId: String(createCalls),
+        issueKey: `CARE-${createCalls}`,
+        serviceDeskId: payload.serviceDeskId,
+        requestTypeId: payload.requestTypeId,
+        summary: payload.summary,
+        status: 'Waiting for support',
+        createdDate: new Date().toISOString(),
+        openUrl: '/servicedesk/customer/portal/1/CARE-1',
+      };
+    },
+    searchConfluencePages: async () => [],
+    fetchConfluencePageById: async () => null,
+  };
+  return {
+    adapters,
+    store,
+    getCreateCalls: () => createCalls,
+    setAccountId: (value) => { accountId = value; },
+  };
+}
+
+const payload = {
+  serviceDeskId: '1',
+  requestTypeId: '10',
+  summary: 'Confirm clinic transport window',
+  description: 'Administrative follow-up only. No patient data.',
+};
+
+test('rejects missing or forged approval tokens without a JSM write', async () => {
+  const f = makeAdapters();
+  await assert.rejects(
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: '' }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'APPROVAL_REQUIRED'
+  );
+  await assert.rejects(
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: '00000000-0000-4000-8000-000000000000' }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'APPROVAL_EXPIRED_OR_INVALID'
+  );
+  assert.equal(f.getCreateCalls(), 0);
+});
+
+test('binds approval to the exact payload and permits the approved payload once', async () => {
+  const f = makeAdapters();
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, payload);
+  await assert.rejects(
+    createJsmFollowUpConfirmedInForge(f.adapters, {
+      ...payload,
+      description: 'Altered after approval',
+      approvalToken: approval.approvalToken,
+    }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'APPROVAL_PAYLOAD_MISMATCH'
+  );
+  const created = await createJsmFollowUpConfirmedInForge(f.adapters, {
+    ...payload,
+    approvalToken: approval.approvalToken,
+  });
+  assert.equal(created.issueKey, 'CARE-1');
+  assert.equal(f.getCreateCalls(), 1);
+});
+
+test('rejects replay and cross-account redemption', async () => {
+  const f = makeAdapters();
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, payload);
+  f.setAccountId('different-atlassian-account');
+  await assert.rejects(
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'APPROVAL_EXPIRED_OR_INVALID'
+  );
+  f.setAccountId('atlassian-account-1');
+  await createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken });
+  await assert.rejects(
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'APPROVAL_EXPIRED_OR_INVALID'
+  );
+  assert.equal(f.getCreateCalls(), 1);
+});
+
+test('rejects expired challenges and removes their stored record', async () => {
+  const f = makeAdapters();
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, payload);
+  const key = [...f.store.keys()].find((candidate) => candidate.endsWith(approval.approvalToken));
+  assert.ok(key);
+  f.store.set(key, { ...f.store.get(key), expiresAt: new Date(Date.now() - 1000).toISOString() });
+  await assert.rejects(
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'APPROVAL_EXPIRED_OR_INVALID'
+  );
+  assert.equal(f.store.has(key), false);
+  assert.equal(f.getCreateCalls(), 0);
+});
+
+test('allows only one concurrent redemption for a challenge', async () => {
+  const f = makeAdapters();
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, payload);
+  const results = await Promise.allSettled([
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken }),
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken }),
+  ]);
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  assert.equal(results.filter((result) => result.status === 'rejected').length, 1);
+  assert.equal(f.getCreateCalls(), 1);
+});

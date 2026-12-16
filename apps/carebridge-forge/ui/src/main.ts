@@ -278,12 +278,30 @@ function wireCareBridgeHandlers(root: HTMLElement, snapshot: SnapshotPayload) {
   root.querySelector<HTMLFormElement>('#cb-jsm-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const created = await invoke<ForgeJsmRequest>('createJsmFollowUpConfirmed', {
+      const payload = {
         serviceDeskId: root.querySelector<HTMLInputElement>('#cb-jsm-desk')?.value || '',
         requestTypeId: root.querySelector<HTMLInputElement>('#cb-jsm-type')?.value || '',
         summary: root.querySelector<HTMLInputElement>('#cb-jsm-summary')?.value || '',
         description: root.querySelector<HTMLTextAreaElement>('#cb-jsm-desc')?.value || '',
-        confirmedByUser: Boolean(root.querySelector<HTMLInputElement>('#cb-jsm-confirm')?.checked),
+      };
+      if (!root.querySelector<HTMLInputElement>('#cb-jsm-confirm')?.checked) {
+        throw new Error('Tick the confirmation box after reviewing the request details.');
+      }
+      const approval = await invoke<{ approvalToken: string; expiresAt: string; requestPreview: { summary: string; description: string; serviceDeskId: string; requestTypeId: string } }>(
+        'prepareJsmFollowUpApproval',
+        payload
+      );
+      const approved = window.confirm(
+        `Review JSM request before creation:\\n\\nDesk: ${approval.requestPreview.serviceDeskId}\\nType: ${approval.requestPreview.requestTypeId}\\nSummary: ${approval.requestPreview.summary}\\nDescription: ${approval.requestPreview.description}\\n\\nThis approval expires at ${new Date(approval.expiresAt).toLocaleTimeString()}. Create this request?`
+      );
+      if (!approved) {
+        statusNotice = 'Request not created. Approval was not submitted.';
+        await renderCareBridgeForgeUi();
+        return;
+      }
+      const created = await invoke<ForgeJsmRequest>('createJsmFollowUpConfirmed', {
+        ...payload,
+        approvalToken: approval.approvalToken,
       });
       statusNotice = `Created JSM follow-up request ${created.issueKey}.`;
     } catch (err: any) {

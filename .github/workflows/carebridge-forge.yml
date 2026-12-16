@@ -42,6 +42,9 @@ jobs:
       - name: Type-check Forge handlers
         run: npm run typecheck
 
+      - name: Build Forge backend and run approval security tests
+        run: npm run test:approval
+
       - name: Build Forge Custom UI bundle
         run: npm run build:ui
 

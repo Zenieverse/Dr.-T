@@ -168,6 +168,18 @@ app:
   runtime:
     name: nodejs22.x
   id: ari:cloud:ecosystem::app/REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID
+  storage:
+    entities:
+      - name: carebridge-approval-claims
+        attributes:
+          accountId:
+            type: string
+          claimedAt:
+            type: string
+          payloadDigest:
+            type: string
+          expiresAt:
+            type: string
 
 permissions:
   scopes:

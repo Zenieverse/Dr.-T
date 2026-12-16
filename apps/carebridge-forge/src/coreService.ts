@@ -4,9 +4,10 @@
 // Never shares identifiers or storage keys with HatBridge.
 // ============================================================================
 
+import { createHash, randomUUID } from 'node:crypto';
+
 import {
   assertMinimizedFollowUpText,
-  assertUserConfirmedWrite,
   CareBridgeForgeError,
   sanitizeAtlassianOpenUrl,
   sanitizeSearchQuery,
@@ -76,6 +77,10 @@ export interface CareBridgeForgeAdapters {
   getUserAccountId: () => string;
   kvsGet: <T = unknown>(key: string) => Promise<T | undefined>;
   kvsSet: (key: string, value: unknown) => Promise<void>;
+  kvsSetApproval: (key: string, value: unknown, ttlSeconds: number) => Promise<void>;
+  kvsGetApproval: <T = unknown>(key: string) => Promise<T | undefined>;
+  kvsSetIfAbsent: (key: string, value: unknown, ttlSeconds: number) => Promise<boolean>;
+  kvsDelete: (key: string) => Promise<void>;
   fetchJsmServiceDesks: () => Promise<ForgeJsmServiceDeskSummary[]>;
   fetchJsmRequests: () => Promise<ForgeJsmRequestSummary[]>;
   fetchJsmRequestByKey: (issueKey: string) => Promise<ForgeJsmRequestSummary | null>;
@@ -266,28 +271,122 @@ export async function linkConfluencePageInForge(
   return page;
 }
 
+interface JsmFollowUpApprovalPayload {
+  serviceDeskId: string;
+  requestTypeId: string;
+  summary: string;
+  description: string;
+  taskIdToLink?: string;
+}
+
+interface StoredJsmFollowUpApproval {
+  accountId: string;
+  claimedAt: string;
+  payloadDigest: string;
+  expiresAt: string;
+}
+
+const JSM_APPROVAL_TTL_SECONDS = 300;
+const JSM_APPROVAL_TOMBSTONE_TTL_SECONDS = 600;
+
+function normalizeJsmApprovalPayload(input: JsmFollowUpApprovalPayload): JsmFollowUpApprovalPayload {
+  return {
+    serviceDeskId: validateNumericId(input.serviceDeskId, 'Service Desk ID'),
+    requestTypeId: validateNumericId(input.requestTypeId, 'Request Type ID'),
+    summary: assertMinimizedFollowUpText(input.summary, 'JSM Request Summary'),
+    description: assertMinimizedFollowUpText(input.description, 'JSM Request Description'),
+    taskIdToLink: input.taskIdToLink ? String(input.taskIdToLink).slice(0, 100) : undefined,
+  };
+}
+
+function jsmApprovalDigest(input: JsmFollowUpApprovalPayload): string {
+  return createHash('sha256').update(JSON.stringify(input)).digest('hex');
+}
+
+function jsmApprovalStorageKey(accountId: string, token: string): string {
+  return `${vaultKeyForUser(accountId)}:approval:${token}`;
+}
+
+export async function prepareJsmFollowUpApprovalInForge(
+  adapters: CareBridgeForgeAdapters,
+  input: JsmFollowUpApprovalPayload
+): Promise<{ approvalToken: string; expiresAt: string; requestPreview: { serviceDeskId: string; requestTypeId: string; summary: string; description: string } }> {
+  const payload = normalizeJsmApprovalPayload(input);
+  const accountId = adapters.getUserAccountId();
+  const approvalToken = randomUUID();
+  const expiresAt = Date.now() + JSM_APPROVAL_TTL_SECONDS * 1000;
+  const record: StoredJsmFollowUpApproval = {
+    accountId,
+    claimedAt: new Date(0).toISOString(),
+    payloadDigest: jsmApprovalDigest(payload),
+    expiresAt: new Date(expiresAt).toISOString(),
+  };
+  await adapters.kvsSetApproval(jsmApprovalStorageKey(accountId, approvalToken), record, JSM_APPROVAL_TTL_SECONDS);
+  return {
+    approvalToken,
+    expiresAt: record.expiresAt,
+    requestPreview: {
+      serviceDeskId: payload.serviceDeskId,
+      requestTypeId: payload.requestTypeId,
+      summary: payload.summary,
+      description: payload.description,
+    },
+  };
+}
+
+async function consumeJsmFollowUpApproval(
+  adapters: CareBridgeForgeAdapters,
+  token: string,
+  payload: JsmFollowUpApprovalPayload
+): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(token || '')) {
+    throw new CareBridgeForgeError('APPROVAL_REQUIRED', 'A valid server-issued approval token is required.');
+  }
+  const accountId = adapters.getUserAccountId();
+  const challengeKey = jsmApprovalStorageKey(accountId, token);
+  const record = await adapters.kvsGetApproval<StoredJsmFollowUpApproval>(challengeKey);
+  const expiresAtMs = record ? Date.parse(record.expiresAt) : Number.NaN;
+  if (!record || record.accountId !== accountId || !Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
+    if (record && (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now())) {
+      await adapters.kvsDelete(challengeKey).catch(() => undefined);
+    }
+    throw new CareBridgeForgeError('APPROVAL_EXPIRED_OR_INVALID', 'The approval has expired or is invalid. Review the request again.');
+  }
+  if (record.payloadDigest !== jsmApprovalDigest(payload)) {
+    throw new CareBridgeForgeError('APPROVAL_PAYLOAD_MISMATCH', 'The request changed after approval. Review it again before creating it.');
+  }
+
+  // The Forge Custom Entity Store's FAIL_IF_EXISTS conditional create is atomic:
+  // only one concurrent invocation can claim this token. The claim is retained as
+  // a replay tombstone even if the upstream write outcome is uncertain.
+  const claimed = await adapters.kvsSetIfAbsent(
+    `${challengeKey}:consumed`,
+    {
+      accountId,
+      claimedAt: new Date().toISOString(),
+      payloadDigest: record.payloadDigest,
+      expiresAt: record.expiresAt,
+    },
+    JSM_APPROVAL_TOMBSTONE_TTL_SECONDS,
+  );
+  if (!claimed) {
+    throw new CareBridgeForgeError('APPROVAL_ALREADY_USED', 'This approval has already been used. Prepare a new confirmation.');
+  }
+  await adapters.kvsDelete(challengeKey);
+}
+
 export async function createJsmFollowUpConfirmedInForge(
   adapters: CareBridgeForgeAdapters,
-  input: {
-    serviceDeskId: string;
-    requestTypeId: string;
-    summary: string;
-    description: string;
-    confirmedByUser: boolean;
-    taskIdToLink?: string;
-  }
+  input: JsmFollowUpApprovalPayload & { approvalToken: string }
 ): Promise<ForgeJsmRequestSummary> {
-  assertUserConfirmedWrite(input.confirmedByUser, 'creating a Jira Service Management follow-up request');
-  const serviceDeskId = validateNumericId(input.serviceDeskId, 'Service Desk ID');
-  const requestTypeId = validateNumericId(input.requestTypeId, 'Request Type ID');
-  const summary = assertMinimizedFollowUpText(input.summary, 'JSM Request Summary');
-  const description = assertMinimizedFollowUpText(input.description, 'JSM Request Description');
+  const payload = normalizeJsmApprovalPayload(input);
+  await consumeJsmFollowUpApproval(adapters, input.approvalToken, payload);
 
   const created = await adapters.createJsmRequest({
-    serviceDeskId,
-    requestTypeId,
-    summary,
-    description,
+    serviceDeskId: payload.serviceDeskId,
+    requestTypeId: payload.requestTypeId,
+    summary: payload.summary,
+    description: payload.description,
   });
 
   const vault = await loadCareVault(adapters);

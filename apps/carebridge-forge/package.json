@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "build:ui": "npx esbuild ui/src/main.ts --bundle --format=esm --outfile=static/carebridge-ui/app.js",
-    "validate:manifest": "node scripts/validate-manifest.mjs"
+    "validate:manifest": "node scripts/validate-manifest.mjs",
+    "test:approval": "npm run build && node --test test/approval.test.mjs"
   },
   "dependencies": {
     "@forge/api": "^8.5.0",

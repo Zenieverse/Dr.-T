@@ -12,6 +12,7 @@ import {
   buildCareReentryBriefInForge,
   CareBridgeForgeAdapters,
   createJsmFollowUpConfirmedInForge,
+  prepareJsmFollowUpApprovalInForge,
   ForgeConfluencePageSummary,
   ForgeJsmRequestSummary,
   ForgeJsmServiceDeskSummary,
@@ -33,6 +34,57 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     getUserAccountId: () => accountId,
     kvsGet: <T>(key: string) => kvs.get<T>(key),
     kvsSet: (key: string, value: unknown) => kvs.set(key, value),
+    // The installed SDK's KVS root declaration omits the documented Custom Entity
+    // Store member. Keep the compatibility boundary narrow and typed rather than using any.
+    kvsSetApproval: async (key: string, value: unknown, ttlSeconds: number) => {
+      const entity = (kvs as unknown as {
+        entity: (name: string) => {
+          set: (entityKey: string, record: object, options: {
+            ttl: { unit: 'SECONDS'; value: number };
+            keyPolicy: 'FAIL_IF_EXISTS';
+          }) => Promise<void>;
+        };
+      }).entity('carebridge-approval-claims');
+      await entity.set(key, value as object, {
+        ttl: { unit: 'SECONDS', value: ttlSeconds },
+        keyPolicy: 'FAIL_IF_EXISTS',
+      });
+    },
+    kvsGetApproval: async <T>(key: string) => {
+      const entity = (kvs as unknown as {
+        entity: (name: string) => { get: (entityKey: string) => Promise<unknown> };
+      }).entity('carebridge-approval-claims');
+      const value = await entity.get(key);
+      return (value === undefined || value === null ? undefined : value) as T | undefined;
+    },
+    kvsSetIfAbsent: async (key: string, value: unknown, ttlSeconds: number) => {
+      const entity = (kvs as unknown as {
+        entity: (name: string) => {
+          set: (entityKey: string, record: object, options: {
+            ttl: { unit: 'SECONDS'; value: number };
+            keyPolicy: 'FAIL_IF_EXISTS';
+          }) => Promise<void>;
+          get: (entityKey: string) => Promise<unknown>;
+        };
+      }).entity('carebridge-approval-claims');
+      try {
+        await entity.set(key, value as object, {
+          ttl: { unit: 'SECONDS', value: ttlSeconds },
+          keyPolicy: 'FAIL_IF_EXISTS',
+        });
+        return true;
+      } catch (error) {
+        const existing = await entity.get(key).catch(() => undefined);
+        if (existing !== undefined && existing !== null) return false;
+        throw error;
+      }
+    },
+    kvsDelete: async (key: string) => {
+      const entity = (kvs as unknown as {
+        entity: (name: string) => { delete: (entityKey: string) => Promise<void> };
+      }).entity('carebridge-approval-claims');
+      await entity.delete(key);
+    },
 
     fetchJsmServiceDesks: async (): Promise<ForgeJsmServiceDeskSummary[]> => {
       const resp = await api
@@ -251,6 +303,19 @@ resolver.define(
 );
 
 resolver.define(
+  'prepareJsmFollowUpApproval',
+  sanitizeResolverCall(async (req) => {
+    return prepareJsmFollowUpApprovalInForge(adaptersFromReq(req), {
+      serviceDeskId: String(req.payload?.serviceDeskId || ''),
+      requestTypeId: String(req.payload?.requestTypeId || ''),
+      summary: String(req.payload?.summary || ''),
+      description: String(req.payload?.description || ''),
+      taskIdToLink: req.payload?.taskIdToLink ? String(req.payload.taskIdToLink) : undefined,
+    });
+  })
+);
+
+resolver.define(
   'createJsmFollowUpConfirmed',
   sanitizeResolverCall(async (req) => {
     return createJsmFollowUpConfirmedInForge(adaptersFromReq(req), {
@@ -258,7 +323,7 @@ resolver.define(
       requestTypeId: String(req.payload?.requestTypeId || ''),
       summary: String(req.payload?.summary || ''),
       description: String(req.payload?.description || ''),
-      confirmedByUser: Boolean(req.payload?.confirmedByUser),
+      approvalToken: String(req.payload?.approvalToken || ''),
       taskIdToLink: req.payload?.taskIdToLink ? String(req.payload.taskIdToLink) : undefined,
     });
   })
