@@ -45,36 +45,65 @@ git push origin HEAD
 
 ## 3. Register & Deploy CareBridge Forge (Distinct App ID)
 
-**Never reuse HatBridge's Forge App ID.** CareBridge lives in `apps/carebridge-forge/` (`REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`), strictly separate from `apps/hatbridge-forge/` (`REPLACE_WITH_FORGE_REGISTER_APP_ID`).
+**Never reuse HatBridge's Forge App ID. Never run `forge register` twice for an already-registered CareBridge app.** Atlassian documents that each repeated registration creates a new App ID and disconnects the previous app ID from its environments, stored variables, provider client secrets, and storage. Treat registration as a one-time identity operation.
+
+CareBridge lives in `apps/carebridge-forge/` and currently has the explicit placeholder `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`; HatBridge is separate in `apps/hatbridge-forge/`.
+
+### 3.1 Prepare an authenticated Codespace
+
+Use Node.js 22 and install the current Forge CLI (the official CLI documentation lists 16.1.0 as the current performance release on 2026-12-16):
 
 ```bash
-# 1. Confirm Forge identity and verify no existing CareBridge registration conflicts
-forge whoami
+node --version
+npm install -g @forge/cli@latest
+forge --version
+```
 
-# 2. Install Node dependencies inside CareBridge Forge
-cd apps/carebridge-forge
-npm install
+Create an Atlassian **API token with scopes**, selecting Forge in the token-creation flow. Run `forge login` and enter the Atlassian account email and scoped token only at the CLI's secure prompts. Do not paste tokens into chat, commit them, put them in shell command arguments, or add them to repository files.
 
-# 3. Authenticate Forge CLI if needed (Atlassian email + API token)
+```bash
 forge login
+forge whoami
+```
 
-# 4. Register a brand-new CareBridge Forge App ID in apps/carebridge-forge/manifest.yml
+### 3.2 Check registration before changing the manifest
+
+1. Open the Atlassian Developer Console while signed in to the same Atlassian account.
+2. Check whether a CareBridge app already exists under that account. If one exists, recover its existing App ID and place that exact ID in this manifest; **do not register another app**.
+3. Compare the CareBridge App ID against HatBridge's App ID. They must be different.
+4. Only if no CareBridge app exists and this manifest still contains the CareBridge placeholder, run the registration command exactly once from the CareBridge Forge app directory.
+
+```bash
+cd /workspaces/Dr.-T/apps/carebridge-forge
+# Run this ONLY after confirming in Developer Console that no CareBridge app exists.
+# This command writes the newly assigned App ID into this app's manifest.
 forge register
-# Verify apps/carebridge-forge/manifest.yml now has a real UUID app.id (not HatBridge's)
+```
 
-# 5. Build Custom UI bundle + validate TypeScript, manifest & Forge lint
+Immediately inspect `manifest.yml` and confirm `app.id` is a real Forge ARI, not a placeholder and not HatBridge's ID. Preserve the resulting App ID in the repository. If registration reports an error or the result is uncertain, stop and inspect Developer Console before retrying.
+
+### 3.3 Deterministic build, lint, deploy and install
+
+The repository includes `package-lock.json`; use `npm ci` for a reproducible dependency install.
+
+```bash
+cd /workspaces/Dr.-T/apps/carebridge-forge
+npm ci
 npm run build:ui
 npm run typecheck
 npm run validate:manifest
 forge lint
+```
 
-# 6. Deploy to Atlassian Forge development environment
+Do not deploy if any validation fails or if the manifest still contains a placeholder. After all checks pass:
+
+```bash
 forge deploy -e development
-
-# 7. Install onto Jira Service Management & Confluence on https://zenieverse.atlassian.net
 forge install --product jira -e development --site zenieverse.atlassian.net
 forge install --product confluence -e development --site zenieverse.atlassian.net
 ```
+
+Installation may require Atlassian admin approval and requested scopes. Confirm the exact target site and environment before accepting. Do not install to production or grant broader permissions as a workaround.
 
 To enable Atlassian Rovo testing, ensure `https://zenieverse.atlassian.net` has Rovo activated and verify the `CareBridge Care Navigator` agent (`carebridge-navigator`) appears in Rovo Chat.
 
