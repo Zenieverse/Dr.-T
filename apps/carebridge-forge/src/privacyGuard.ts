@@ -49,9 +49,21 @@ export function validateNumericId(raw: string, label = 'ID'): string {
 }
 
 export function sanitizeSearchQuery(raw: string): string {
-  return (raw || '').replace(/["\\;{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const query = (raw || '').replace(/["\\;{}[\\]]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 120);
+  assertNoSensitiveIdentifiers(query, 'Knowledge search query');
+  return query;
 }
 
+export function assertNoSensitiveIdentifiers(text: string, fieldLabel = 'Text'): void {
+  for (const rule of SENSITIVE_PHI_PATTERNS) {
+    if (rule.pattern.test(text || '')) {
+      throw new CareBridgeForgeError(
+        'DATA_MINIMIZATION_BLOCKED',
+        `${fieldLabel} blocked by CareBridge data minimization: ${rule.reason}. Remove personal identifiers and try again.`
+      );
+    }
+  }
+}
 export function sanitizeAtlassianOpenUrl(raw?: string): string | undefined {
   const val = (raw || '').trim();
   if (!val) return undefined;
@@ -65,22 +77,7 @@ export function assertMinimizedFollowUpText(text: string, fieldLabel = 'Text'): 
   if (!trimmed) {
     throw new CareBridgeForgeError('EMPTY_FIELD', `${fieldLabel} is required.`);
   }
-  for (const rule of SENSITIVE_PHI_PATTERNS) {
-    if (rule.pattern.test(trimmed)) {
-      throw new CareBridgeForgeError(
-        'DATA_MINIMIZATION_BLOCKED',
-        `${fieldLabel} blocked by CareBridge data minimization: ${rule.reason}. Use non-sensitive administrative wording instead.`
-      );
-    }
-  }
-  for (const diag of DIAGNOSTIC_CLAIM_PATTERNS) {
-    if (diag.test(trimmed)) {
-      throw new CareBridgeForgeError(
-        'NON_DIAGNOSTIC_POLICY_BLOCKED',
-        `${fieldLabel} cannot contain medical diagnoses or medication instructions.`
-      );
-    }
-  }
+  assertNoSensitiveIdentifiers(trimmed, fieldLabel);
   return trimmed.slice(0, 400);
 }
 
