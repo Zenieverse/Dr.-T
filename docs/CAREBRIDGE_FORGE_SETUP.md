@@ -45,36 +45,65 @@ git push origin HEAD
 
 ## 3. Register & Deploy CareBridge Forge (Distinct App ID)
 
-**Never reuse HatBridge's Forge App ID.** CareBridge lives in `apps/carebridge-forge/` (`REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`), strictly separate from `apps/hatbridge-forge/` (`REPLACE_WITH_FORGE_REGISTER_APP_ID`).
+**Never reuse HatBridge's Forge App ID. Never run `forge register` twice for an already-registered CareBridge app.** Atlassian documents that each repeated registration creates a new App ID and disconnects the previous app ID from its environments, stored variables, provider client secrets, and storage. Treat registration as a one-time identity operation.
+
+CareBridge lives in `apps/carebridge-forge/` and currently has the explicit placeholder `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`; HatBridge is separate in `apps/hatbridge-forge/`.
+
+### 3.1 Prepare an authenticated Codespace
+
+Use Node.js 22 and install the latest stable Forge CLI using Atlassian's official installation instructions:
 
 ```bash
-# 1. Confirm Forge identity and verify no existing CareBridge registration conflicts
-forge whoami
+node --version
+npm install -g @forge/cli@latest
+forge --version
+```
 
-# 2. Install Node dependencies inside CareBridge Forge
-cd apps/carebridge-forge
-npm install
+Create an Atlassian **API token with scopes**, selecting Forge in the token-creation flow. Run `forge login` and enter the Atlassian account email and scoped token only at the CLI's secure prompts. Do not paste tokens into chat, commit them, put them in shell command arguments, or add them to repository files.
 
-# 3. Authenticate Forge CLI if needed (Atlassian email + API token)
+```bash
 forge login
+forge whoami
+```
 
-# 4. Register a brand-new CareBridge Forge App ID in apps/carebridge-forge/manifest.yml
+### 3.2 Check registration before changing the manifest
+
+1. Open the Atlassian Developer Console while signed in to the same Atlassian account.
+2. Check whether a CareBridge app already exists under that account. If one exists, recover its existing App ID and place that exact ID in this manifest; **do not register another app**.
+3. Compare the CareBridge App ID against HatBridge's App ID. They must be different.
+4. Only if no CareBridge app exists and this manifest still contains the CareBridge placeholder, run the registration command exactly once from the CareBridge Forge app directory.
+
+```bash
+cd apps/carebridge-forge
+# Run this ONLY after confirming in Developer Console that no CareBridge app exists.
+# This command writes the newly assigned App ID into this app's manifest.
 forge register
-# Verify apps/carebridge-forge/manifest.yml now has a real UUID app.id (not HatBridge's)
+```
 
-# 5. Build Custom UI bundle + validate TypeScript, manifest & Forge lint
+Immediately inspect `manifest.yml` and confirm `app.id` is a real Forge ARI, not a placeholder and not HatBridge's ID. Preserve the resulting App ID in the repository. If registration reports an error or the result is uncertain, stop and inspect Developer Console before retrying.
+
+### 3.3 Deterministic build, lint, deploy and install
+
+The repository includes `package-lock.json`; use `npm ci` for a reproducible dependency install.
+
+```bash
+cd apps/carebridge-forge
+npm ci
 npm run build:ui
 npm run typecheck
 npm run validate:manifest
 forge lint
+```
 
-# 6. Deploy to Atlassian Forge development environment
+Do not deploy if any validation fails or if the manifest still contains a placeholder. After all checks pass:
+
+```bash
 forge deploy -e development
-
-# 7. Install onto Jira Service Management & Confluence on https://zenieverse.atlassian.net
 forge install --product jira -e development --site zenieverse.atlassian.net
 forge install --product confluence -e development --site zenieverse.atlassian.net
 ```
+
+Installation may require Atlassian admin approval and requested scopes. Confirm the exact target site and environment before accepting. Do not install to production or grant broader permissions as a workaround.
 
 To enable Atlassian Rovo testing, ensure `https://zenieverse.atlassian.net` has Rovo activated and verify the `CareBridge Care Navigator` agent (`carebridge-navigator`) appears in Rovo Chat.
 
@@ -111,16 +140,14 @@ firebase deploy --only firestore:rules --project gen-lang-client-0611153209
 
 
 
-## Post-Merge Codespaces Handoff — 2026-11-26
+## Current Codespaces Handoff — 2026-12-16
 
-The Google AI Studio Build runtime used for recent checks is `/app/applet`, which has no `.git` directory and no `@forge/cli`. Do not attempt Git pushes or Forge lifecycle commands from that container.
+The repository baseline includes merged CareBridge PRs #14, #15, #16, and #17. PR #17 corrected the manifest app ID matcher; CareBridge Forge Verification run #35 passed all workflow steps. PR #19 records that evidence in the release checklist and submission notes but remains a separate open documentation PR. PR #20 updates this Forge setup guide.
 
-The verified remote baseline is `main` at `f5c8f132f411aa38800bab6cd549a0d247c7da03` (PR #5 + PR #6 merged). Official `@forge/cli@16.0.0` validation required the 25-character agent name `CareBridge Care Navigator`, four function keys no longer than 23 characters, and the supported install flag `--product jira`.
+The Forge app is **not registered, deployed, or installed**. The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. Do not infer registration from the passing CI structural validator. Before running `forge register`, inspect the signed-in Atlassian Developer Console for an existing CareBridge app and recover its existing ID if present. Repeated registration can create a new app identity and disconnect existing environments, variables, provider secrets, and storage. Never reuse HatBridge's App ID.
 
-The seven-file schema/doc patch is prepared for branch `chore/carebridge-forge-schema-fixes`. Review and push it as a focused PR. After merge, authenticate with `forge login`, inspect registrations/installations, register CareBridge only if needed, preserve HatBridge's app ID, validate, lint, deploy to development and install with `--product jira` and `--product confluence`.
+The AI Studio Build sandbox does not have the authenticated Forge CLI session or Git credentials needed for these lifecycle steps. Use GitHub Codespaces or a trusted local clone, Node.js 22, `npm ci`, `npm run build:ui`, `npm run typecheck`, `npm run validate:manifest`, and `forge lint` before any development deployment. Follow Section 3 above for the guarded registration/deploy/install sequence.
 
-Do not claim the patch is pushed or merged until GitHub confirms it.
+After development installation, complete live Custom Entity Store TTL/`FAIL_IF_EXISTS` checks, read-only Rovo acceptance, and one explicitly approved synthetic JSM create/read-back test. Preserve CR2-1 and all existing JSM records unchanged. Capture signed-in browser screenshots and a public demo under five minutes; submit only after a working judge installation path is available.
 
-Production build is blocked until the deployment platform provides explicit `VITE_RUNTIME_ENV=production` and approved non-development `VITE_FIREBASE_PROJECT_ID`, `VITE_FIRESTORE_DATABASE_ID`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, and `VITE_FIREBASE_MESSAGING_SENDER_ID`. Never use the development Firestore database as production configuration or bypass the fail-closed validator.
-
-The server status field `githubTokenConfigured` is a boolean readiness indicator only. The real `GITHUB_TOKEN`, if used, must be injected through the server runtime's supported secret mechanism; a readiness flag alone does not establish that authenticated GitHub operations have been tested.
+Production Dr. T web build remains blocked until approved non-development Firebase configuration is supplied. Do not substitute the development Firebase project or bypass the fail-closed production configuration validator.
