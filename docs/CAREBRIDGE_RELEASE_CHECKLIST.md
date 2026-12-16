@@ -40,3 +40,14 @@
 - Required before public submission: authenticated Forge lint; development deployment; Jira/JSM and Confluence installation; live validation of Custom Entity Store TTL and `FAIL_IF_EXISTS`; read-only Rovo checks; explicit approval for one synthetic JSM create/read-back test; signed-in browser screenshots; public demo video under five minutes; working judge installation link.
 - Preserve synthetic-only testing. Do not modify CR2-1 or other existing CareBridge requests as a release test.
 - Production Dr. T web build remains blocked until approved non-development Firebase configuration is provided; do not substitute the development Firebase project.
+
+
+## Validator repair verification — 2026-12-16
+
+- PR #16's merged manifest validator contained an over-escaped regular expression for the `app.id` line. It searched for literal backslash sequences rather than whitespace and therefore failed to recognize the manifest declaration.
+- PR #17 corrected the matcher in `apps/carebridge-forge/scripts/validate-manifest.mjs` and was merged to `main` after CareBridge Forge Verification run #35 passed.
+- Repair commit: `ea3c5bae234a8d47b8f95bc1b2411b6a1d7ef74d`; merge commit: `2f8dc223c49628af3dd559ba44327eaa6ed487b2`.
+- Run #35 verified locked dependency installation, TypeScript handlers, backend build and approval-security tests, Custom UI bundle, structural and strict registration-gate behavior, and Rovo/function-key constraints.
+- The Vercel preview deployment checks were rate-limited by the Vercel free-tier daily deployment quota. This is separate from CareBridge Forge Verification and does not indicate a Forge deployment.
+- The manifest still contains the unregistered CareBridge app ID placeholder. Passing CI proves the registration gate behaves as intended; it does not register, lint, deploy, or install the app.
+- Outstanding live gates remain unchanged: authenticated Forge registration/lint/deployment, Jira/JSM and Confluence installation, Custom Entity Store runtime acceptance, Rovo visibility, signed-in browser walkthrough, public demo video, judge installation link, and Devpost submission.
