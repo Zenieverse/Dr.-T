@@ -190,7 +190,7 @@ function validateTaskPriority(value?: string): ForgeCareTask['priority'] {
 function validateTaskDueDate(value?: string): string | undefined {
   if (value === undefined || value === '') return undefined;
   const raw = String(value);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     throw new CareBridgeForgeError('INVALID_TASK_DUE_DATE', 'Due date must use YYYY-MM-DD format.');
   }
   const parsed = new Date(`${raw}T00:00:00.000Z`);
