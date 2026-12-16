@@ -5,7 +5,7 @@ import {
   prepareJsmFollowUpApprovalInForge,
   recordCareTaskInForge,
 } from '../dist/coreService.js';
-import { CareBridgeForgeError } from '../dist/privacyGuard.js';
+import { CareBridgeForgeError, assertMinimizedFollowUpText } from '../dist/privacyGuard.js';
 
 function makeAdapters() {
   const store = new Map();
@@ -166,4 +166,15 @@ test('accepts valid task priority and calendar date', async () => {
   });
   assert.equal(task.priority, 'soon');
   assert.equal(task.dueDate, '2026-12-22');
+});
+
+test('blocks email addresses from minimized follow-up text', () => {
+  assert.throws(
+    () => assertMinimizedFollowUpText('Contact the patient at patient@example.com to confirm the visit.'),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'DATA_MINIMIZATION_BLOCKED'
+  );
+  assert.equal(
+    assertMinimizedFollowUpText('Confirm the appointment window with the care coordinator.'),
+    'Confirm the appointment window with the care coordinator.'
+  );
 });

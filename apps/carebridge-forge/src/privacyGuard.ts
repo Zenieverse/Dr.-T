@@ -17,6 +17,7 @@ export class CareBridgeForgeError extends Error {
 }
 
 const SENSITIVE_PHI_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
+  { pattern: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i, reason: 'Email address detected' },
   { pattern: /\b\d{3}-\d{2}-\d{4}\b/, reason: 'Social Security Number pattern detected' },
   { pattern: /\b(?:mrn|medical record number)\s*[:#-]?\s*[a-z0-9-]{3,}/i, reason: 'Medical Record Number (MRN) detected' },
   { pattern: /\b(?:dob|date of birth|born on)\s*[:#-]?\s*\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/i, reason: 'Date of Birth (DOB) identifier detected' },
