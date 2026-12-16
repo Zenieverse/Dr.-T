@@ -40,3 +40,14 @@
 - Required before public submission: authenticated Forge lint; development deployment; Jira/JSM and Confluence installation; live validation of Custom Entity Store TTL and `FAIL_IF_EXISTS`; read-only Rovo checks; explicit approval for one synthetic JSM create/read-back test; signed-in browser screenshots; public demo video under five minutes; working judge installation link.
 - Preserve synthetic-only testing. Do not modify CR2-1 or other existing CareBridge requests as a release test.
 - Production Dr. T web build remains blocked until approved non-development Firebase configuration is provided; do not substitute the development Firebase project.
+
+
+## Manifest validator correction — 2026-12-16
+
+- PR #17 merged to `main`: `2f8dc223c49628af3dd559ba44327eaa6ed487b2`.
+- Root cause corrected: the app ID matcher now uses actual regular-expression whitespace/non-whitespace tokens and recognizes the `app.id` line.
+- CareBridge Forge Verification run #35 passed all workflow steps, including TypeScript, backend build and approval security tests, Custom UI bundle build, manifest structural/registration-gate validation, and Rovo key/name validation.
+- Codex code review completed with no findings.
+- The manifest still contains the explicit CareBridge registration placeholder. CI structural validation is not Forge registration, lint, deployment, installation, or live runtime acceptance.
+- Vercel preview deployment was separately rate-limited by the account's free deployment quota; this is not a failure of the CareBridge Forge Verification workflow.
+- Next release gates remain: register a distinct CareBridge Forge app ID, run authenticated `forge lint`, deploy to development, install Jira/JSM and Confluence modules, validate live Custom Entity Store TTL/`FAIL_IF_EXISTS`, verify Rovo in the signed-in site, capture screenshots, publish a public demo under five minutes, and submit the Devpost entry.
