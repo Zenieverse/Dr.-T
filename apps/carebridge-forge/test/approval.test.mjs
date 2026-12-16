@@ -196,3 +196,14 @@ test('blocks personal identifiers in task assignee and knowledge search inputs',
   assert.equal(sanitizeSearchQuery('appointment coordination guidance'), 'appointment coordination guidance');
   assert.equal(f.store.size, 0);
 });
+
+test('continues blocking diagnostic claims in task and JSM text', () => {
+  assert.throws(
+    () => assertMinimizedFollowUpText('You have diabetes and should start taking medication.'),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'NON_DIAGNOSTIC_POLICY_BLOCKED'
+  );
+  assert.throws(
+    () => assertMinimizedFollowUpText('Please prescribe a dosage for the patient.'),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'NON_DIAGNOSTIC_POLICY_BLOCKED'
+  );
+});
