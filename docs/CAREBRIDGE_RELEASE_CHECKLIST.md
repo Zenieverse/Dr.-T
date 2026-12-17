@@ -79,3 +79,17 @@
 - The new script requires fresh connection verification, synthetic-only test inputs, no credentials/PII on screen, honest disconnected states, and a verified Forge installation before showing live Forge/Rovo functionality.
 - The script is a plan, not evidence that screenshots or a video have been captured or uploaded.
 - GitHub Actions ChatQuest Live CI run #94 was triggered by this docs commit and was in progress at the time of the check: https://github.com/Zenieverse/Dr.-T/actions/runs/50035850578. Do not report it as passed until it completes.
+
+
+## Post-merge privacy regression closure — 2026-12-17
+
+- PR #27 added source-data minimization and legacy vault sanitization.
+- PR #28 corrected the sanitizer whitespace normalization and regression-test email matcher.
+- PR #29 closed the remaining Jira list-summary bypass by routing the list-based re-entry brief summary through `privacySafeSourceText`.
+- PR #29 merged to `main` at `5ef83de068013b0aae458b99fcd93e164229135a`.
+- CareBridge Forge Verification run #57 passed on that exact merge commit. All ten named workflow steps completed successfully: locked dependency installation, TypeScript typecheck, backend build and approval/security tests, Custom UI bundle build, manifest structural/registration-gate validation, Rovo limits, and registration-gate explanation.
+- Verified source contains privacy filtering on both Jira summary output paths (current-request and list-based re-entry brief).
+
+**Next blocking milestone is external and interactive, not another source-code fix:** the manifest still intentionally contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. An authorized owner must inspect the Atlassian Developer Console for an existing CareBridge app, recover its App ID if present, or register once only if absent. Then run authenticated `forge lint`, deploy to development, and install Jira and Confluence. Do not claim registration, deployment, installation, or Rovo availability from CI success.
+
+Preserve the existing JSM request `CR2-1` unchanged. Use synthetic test data only. After installation, validate all five Atlassian surfaces and all four Rovo actions, then capture genuine screenshots, a demo under five minutes, and submit the Devpost entry before the recorded deadline of December 22, 2026, 12:00 PM Pacific Time.
