@@ -125,3 +125,13 @@ This is repository CI evidence only. The manifest still contains `REPLACE_WITH_C
 **Submission-critical gates remain external and incomplete:** the manifest still has the CareBridge App ID placeholder; authenticated Developer Console identity inspection/recovery or one-time registration, authenticated `forge lint`, development deployment, Jira/JSM and Confluence installation, live Custom Entity Store and Rovo acceptance, judge sharing/installation link, real screenshots, public YouTube demo under five minutes, and Devpost submission remain outstanding. Do not claim Best Agents eligibility until the deployed and installed Rovo agent is visible and tested. CI success is not deployment evidence.
 
 **Deadline:** December 22, 2026 at 12:00 PM Pacific Time (December 23 at 3:00 AM Vietnam time). Official rules require a working judge installation path and a public YouTube demonstration under five minutes.
+
+
+## Current verified release checkpoint — 2026-12-17 (PR #30 / run #59)
+
+- Main commit: `862bdee208699489e8596363b5cd4e50e70093ae` (PR #30 merged).
+- CareBridge Forge Verification run #59 passed on the exact main commit, including backend approval/security tests, TypeScript, Custom UI build, manifest structural/registration-gate validation, and Rovo limits.
+- Connected Atlassian site access is confirmed. Read-only check confirms synthetic request `CR2-1` exists and remains `To Do`; it was not changed.
+- **Still not submission-ready:** the CareBridge Forge App ID placeholder remains in the manifest. Registration, authenticated `forge lint`, deployment, Jira/Confluence installation, live Rovo testing, five real screenshots, and the public demo video are outstanding.
+- Best Agents eligibility must not be claimed until the deployed and installed Rovo agent is visible and tested.
+- Continue with the authenticated Codespaces sequence in [CAREBRIDGE_CODESPACES_HANDOFF.md](CAREBRIDGE_CODESPACES_HANDOFF.md). Do not reuse HatBridge's App ID or register a duplicate. Keep all test data synthetic and preserve `CR2-1`.
