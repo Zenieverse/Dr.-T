@@ -151,3 +151,10 @@ Use GitHub Codespaces or a trusted local clone with Node.js 22 and an authentica
 After development installation, complete live Custom Entity Store TTL/`FAIL_IF_EXISTS` checks, read-only Rovo acceptance, and one explicitly approved synthetic JSM create/read-back test. Preserve CR2-1 and all existing JSM records unchanged. Capture signed-in browser screenshots and a public demo under five minutes; submit only after a working judge installation path is available.
 
 Production Dr. T web build remains blocked until approved non-development Firebase configuration is provided. Do not substitute the development Firebase project or bypass the fail-closed production configuration validator.
+
+
+## Latest engineering update — 2026-12-17
+
+PR #22, #23, and #24 are merged. PR #24 merge commit: `8272b38c49a12a0733c43cb892f1b7cff6eef67a`. CareBridge Forge Verification run #51 passed on the merge commit. The release checklist and Devpost dossier were refreshed, and the [Google AI Studio final acceptance prompt](CAREBRIDGE_AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md) now provides the full repository audit, testing, product acceptance, evidence, and submission workflow.
+
+**Unchanged external gate:** CareBridge is not confirmed registered, deployed, or installed. The manifest placeholder remains intentional until the existing Developer Console identity is recovered or a one-time registration is performed by an authenticated owner. Never invent an App ID, bypass strict manifest validation, or reuse HatBridge identity.
