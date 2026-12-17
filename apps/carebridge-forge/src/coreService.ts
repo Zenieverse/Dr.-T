@@ -489,7 +489,7 @@ export async function buildCareReentryBriefInForge(
     for (const req of requests.slice(0, 4)) {
       verifiedSourceInformation.push({
         label: `JSM ${req.issueKey} (${req.status})`,
-        detail: req.summary,
+        detail: privacySafeSourceText(req.summary, 'Request summary withheld by CareBridge privacy guard.'),
         openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
       });
     }
