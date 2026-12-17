@@ -93,3 +93,15 @@
 **Next blocking milestone is external and interactive, not another source-code fix:** the manifest still intentionally contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. An authorized owner must inspect the Atlassian Developer Console for an existing CareBridge app, recover its App ID if present, or register once only if absent. Then run authenticated `forge lint`, deploy to development, and install Jira and Confluence. Do not claim registration, deployment, installation, or Rovo availability from CI success.
 
 Preserve the existing JSM request `CR2-1` unchanged. Use synthetic test data only. After installation, validate all five Atlassian surfaces and all four Rovo actions, then capture genuine screenshots, a demo under five minutes, and submit the Devpost entry before the recorded deadline of December 22, 2026, 12:00 PM Pacific Time.
+
+
+## Latest main verification — PR #30 / run #59 (2026-12-17)
+
+- PR #30 merged to main at `862bdee208699489e8596363b5cd4e50e70093ae`.
+- CareBridge Forge Verification run #59 passed on that exact commit; every job step completed successfully.
+- Passed steps: locked dependency install, TypeScript, backend build and approval/security tests, Custom UI bundle, manifest structural and expected registration-gate validation, Rovo limits, and registration-gate explanation.
+- Read-only Atlassian check confirms `CR2-1` is the synthetic CareBridge integration test request and remains `To Do`; no edit or transition was performed.
+- Target Atlassian site connection is accessible through the connected Atlassian account.
+- The Forge manifest still contains the App ID placeholder. Registration, `forge lint`, deployment, Jira/Confluence installation, and live Rovo actions remain unverified.
+
+**Next release gate:** authenticated Codespaces session; inspect existing Developer Console app identity before any one-time registration; strict manifest validation; `forge lint`; development deployment; Jira and Confluence installation; five-surface and four-action live acceptance. Do not alter `CR2-1`. Use synthetic-only data for any new write test. Evidence and Devpost submission remain outstanding.
