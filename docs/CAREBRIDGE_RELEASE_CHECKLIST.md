@@ -49,3 +49,24 @@
 - PRs #20 and #21 are merged; PR #21 refreshed the README and release handoff. PR #22 is merged with passing CareBridge Forge Verification run #41 and no major Codex findings. PR #23 adds email-address data minimization; run #43 passed, with review pending at this refresh. The Vercel preview failures were caused by the account's daily deployment quota and are not CareBridge Forge CI failures.
 - The next live milestone requires a signed-in Codespaces/local CLI session: inspect Developer Console for an existing CareBridge registration, recover its App ID if present, otherwise register once; then run `npm ci`, UI build, typecheck, strict manifest validation, authenticated `forge lint`, and only then deploy/install to the development Jira and Confluence products.
 - After installation: validate live Custom Entity Store TTL/`FAIL_IF_EXISTS`, Rovo visibility/actions, a separately approved synthetic JSM write/read-back, signed-in screenshots, public demo under five minutes, and Devpost submission.
+
+
+## CareBridge privacy hardening update — 2026-12-17
+
+- PR #22 task priority/date validation and account-display minimization remains merged.
+- PR #23 email-address blocking remains merged.
+- PR #24 is now merged to `main` at merge commit `8272b38c49a12a0733c43cb892f1b7cff6eef67a`.
+- PR #24 applies the existing server-side minimized-text guard to optional responsible-assignee values and reuses the PHI identifier detector before Confluence knowledge searches. Regression coverage checks sensitive assignee/search inputs, safe administrative search, and continued blocking of diagnostic claims.
+- CareBridge Forge Verification run #50 completed successfully on PR #24 head `b475230bb45907a6289701ac57eaab4e31d075df`. All workflow steps passed: locked dependency install, TypeScript type-check, backend build and approval security tests, Custom UI bundle build, manifest structural/registration-gate validation, Rovo agent/function-key limits, and registration-gate explanation.
+- The PR #24 Codex review thread about preserving diagnostic-claim blocking is resolved; the regression test explicitly verifies diagnostic claims remain blocked.
+- These are source/CI verification results only. They do not establish a registered, deployed, installed, or live-tested Forge app.
+
+### Critical external release gates — unchanged
+
+1. Sign in to the intended Atlassian account in GitHub Codespaces or a trusted local environment; inspect Developer Console for an existing CareBridge app and recover its exact App ID. Register exactly once only if no existing app exists. Never reuse HatBridge's App ID.
+2. Run `npm ci`, `npm run build:ui`, `npm run typecheck`, strict `npm run validate:manifest`, and authenticated `forge lint` from `apps/carebridge-forge/`.
+3. Only after all gates pass, deploy to the development environment and install for Jira and Confluence on `zenieverse.atlassian.net`; verify administrator approval and requested scopes.
+4. Live-test Custom Entity Store TTL and atomic `FAIL_IF_EXISTS`, Rovo agent visibility and four actions, and one separately approved synthetic JSM create/read-back. Preserve existing request `CR2-1` unchanged.
+5. Complete signed-in browser acceptance, at least five genuine screenshots, a public/unlisted demo under five minutes, a working judge installation path, and the Devpost submission.
+
+**Deadline recorded in the submission dossier:** December 22, 2026, 12:00 PM Pacific Time. Do not claim submission or Best Agents bonus eligibility until the live Forge installation and Rovo acceptance are evidenced.
