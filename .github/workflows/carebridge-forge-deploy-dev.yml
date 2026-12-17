@@ -66,7 +66,7 @@ jobs:
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
         run: |
           npm install --global @forge/cli@latest
-          forge whoami --non-interactive
+          forge whoami
 
       - name: Run Forge lint
         run: forge lint --non-interactive
@@ -79,5 +79,5 @@ jobs:
         run: |
           echo "Development deployment completed."
           echo "After reviewing requested scopes, an Atlassian site admin may install using:"
-          echo "forge install --site zენი"
+          echo "forge install --site zenieverse.atlassian.net --product Jira --environment development --non-interactive"\n          echo "forge install --site zenieverse.atlassian.net --product Confluence --environment development --non-interactive"
           echo "Use the Forge CLI install command for Jira and Confluence after deployment; do not install until scope approval is reviewed."
