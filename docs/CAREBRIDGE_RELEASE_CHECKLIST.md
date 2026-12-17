@@ -70,3 +70,12 @@
 5. Complete signed-in browser acceptance, at least five genuine screenshots, a public/unlisted demo under five minutes, a working judge installation path, and the Devpost submission.
 
 **Deadline recorded in the submission dossier:** December 22, 2026, 12:00 PM Pacific Time. Do not claim submission or Best Agents bonus eligibility until the live Forge installation and Rovo acceptance are evidenced.
+
+
+## Demo evidence safety update — 2026-12-17
+
+- Replaced the previous demo script with an evidence-gated narration and recording plan in commit `4b2ddc9ba833de31eb3cacc4a120a30331d90f77`.
+- Removed instructions that treated existing request `CR2-1` as a synthetic demo fixture or assumed a live `Connected` state. Preserve CR2-1 unchanged.
+- The new script requires fresh connection verification, synthetic-only test inputs, no credentials/PII on screen, honest disconnected states, and a verified Forge installation before showing live Forge/Rovo functionality.
+- The script is a plan, not evidence that screenshots or a video have been captured or uploaded.
+- GitHub Actions ChatQuest Live CI run #94 was triggered by this docs commit and was in progress at the time of the check: https://github.com/Zenieverse/Dr.-T/actions/runs/50035850578. Do not report it as passed until it completes.
