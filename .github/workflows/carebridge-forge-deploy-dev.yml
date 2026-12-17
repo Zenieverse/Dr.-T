@@ -1,0 +1,83 @@
+name: CareBridge Forge Manual Development Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_development_deploy:
+        description: "Confirm deployment of CareBridge to the DEVELOPMENT environment"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carebridge-forge-development-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-development:
+    if: inputs.confirm_development_deploy == true
+    runs-on: ubuntu-latest
+    environment: carebridge-development
+    defaults:
+      run:
+        working-directory: apps/carebridge-forge
+    steps:
+      - name: Check out main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/carebridge-forge/package-lock.json
+
+      - name: Require deployment credentials without printing them
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          test -n "$FORGE_EMAIL" || { echo "::error::Missing FORGE_EMAIL in GitHub environment carebridge-development"; exit 1; }
+          test -n "$FORGE_API_TOKEN" || { echo "::error::Missing FORGE_API_TOKEN in GitHub environment carebridge-development"; exit 1; }
+          echo "Forge credentials are present (values are not displayed)."
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Type-check and run approval/security tests
+        run: |
+          npm run typecheck
+          npm run test:approval
+
+      - name: Build Custom UI
+        run: npm run build:ui
+
+      - name: Require registered CareBridge App ID
+        run: npm run validate:manifest
+
+      - name: Authenticate Forge CLI
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          npm install --global @forge/cli@latest
+          forge whoami --non-interactive
+
+      - name: Run Forge lint
+        run: forge lint --non-interactive
+
+      - name: Deploy to development only
+        run: forge deploy --environment development --non-interactive
+
+      - name: Print safe next-step installation commands
+        if: success()
+        run: |
+          echo "Development deployment completed."
+          echo "After reviewing requested scopes, an Atlassian site admin may install using:"
+          echo "forge install --site zენი"
+          echo "Use the Forge CLI install command for Jira and Confluence after deployment; do not install until scope approval is reviewed."
