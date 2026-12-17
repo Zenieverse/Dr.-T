@@ -57,7 +57,16 @@ forge install --product confluence -e development --site zenieverse.atlassian.ne
 
 Do not deploy if any validation or lint step fails. Installation may require administrator approval. Confirm the intended site and development environment before accepting scopes.
 
-## Release status
+## Release status — verified 2026-12-17
+
+- PR #29 merged to `main` at `5ef83de068013b0aae458b99fcd93e164229135a`, closing the Jira list-summary privacy bypass.
+- CareBridge Forge Verification run #57 passed on that exact merge commit, including TypeScript, backend approval/security tests, Custom UI build, manifest structural/registration-gate validation, and Rovo limits.
+- The manifest still contains the intentional CareBridge App ID placeholder. The Forge app is **not yet confirmed registered, deployed, or installed**.
+- The next step requires an authenticated owner session in GitHub Codespaces or a trusted local environment: inspect Atlassian Developer Console for an existing CareBridge app; recover its App ID if present, otherwise register exactly once. Then run strict manifest validation, `forge lint`, deploy to development, and install Jira and Confluence.
+- After installation, verify the Jira issue panel/global page, JSM portal panel, Confluence global page/content action, and all four Rovo actions with authorized synthetic data. Capture real evidence and submit only after the judge-facing installation path works.
+
+See [the detailed setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md), [Codespaces release handoff](../../docs/CAREBRIDGE_CODESPACES_HANDOFF.md), and [release checklist](../../docs/CAREBRIDGE_RELEASE_CHECKLIST.md). Never use real patient data in tests or demos. Preserve existing request `CR2-1` unchanged.
+
 
 As of 2026-12-16, the repository CI and release documentation are merged, but the Forge app remains **unregistered, undeployed, and uninstalled**. Authenticated Forge lifecycle steps, live Custom Entity Store TTL/`FAIL_IF_EXISTS` checks, Rovo acceptance, synthetic JSM write/read-back, judge screenshots, public demo, and Devpost submission remain outstanding.
 
