@@ -112,3 +112,16 @@ References:
 PR #17 is merged to `main` at `2f8dc223c49628af3dd559ba44327eaa6ed487b2`. It repairs the manifest app ID regular expression so the validator correctly recognizes `app.id` and enforces the unregistered-app gate. CareBridge Forge Verification run #35 passed all workflow steps, including type-checking, backend/security tests, Custom UI build, manifest validation, and Rovo validation. Codex review completed with no findings.
 
 This is repository CI evidence only. The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. CareBridge is not yet registered, deployed, or installed on the Atlassian site, and no judge installation link is available yet. Authenticated Forge lifecycle steps and live acceptance remain mandatory before claiming submission readiness.
+
+
+## Engineering status update — 2026-12-17
+
+- PR #22 (task priority/date validation and removal of raw account ID from the UI), PR #23 (email-address blocking), and PR #24 (assignee and Confluence search data minimization) are merged.
+- PR #24 merge commit: `8272b38c49a12a0733c43cb892f1b7cff6eef67a`.
+- CareBridge Forge Verification run #51 passed on the merge commit: locked dependency install, Forge TypeScript type-check, backend build and approval security tests, Custom UI bundle build, manifest structure/registration gate, and Rovo agent/function-key limits.
+- The PR #24 privacy review thread was resolved and diagnostic-claim regression coverage remains present.
+- The release checklist was refreshed in commit `cc80c70d469329b2b9c9c4413064e90afacd322b`.
+
+**Submission-critical gates remain external and incomplete:** the manifest still has the CareBridge App ID placeholder; authenticated Developer Console identity inspection/recovery or one-time registration, authenticated `forge lint`, development deployment, Jira/JSM and Confluence installation, live Custom Entity Store and Rovo acceptance, judge sharing/installation link, real screenshots, public YouTube demo under five minutes, and Devpost submission remain outstanding. Do not claim Best Agents eligibility until the deployed and installed Rovo agent is visible and tested. CI success is not deployment evidence.
+
+**Deadline:** December 22, 2026 at 12:00 PM Pacific Time (December 23 at 3:00 AM Vietnam time). Official rules require a working judge installation path and a public YouTube demonstration under five minutes.
