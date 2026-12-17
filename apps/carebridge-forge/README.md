@@ -71,3 +71,10 @@ See [the detailed setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md), [Codespace
 As of 2026-12-16, the repository CI and release documentation are merged, but the Forge app remains **unregistered, undeployed, and uninstalled**. Authenticated Forge lifecycle steps, live Custom Entity Store TTL/`FAIL_IF_EXISTS` checks, Rovo acceptance, synthetic JSM write/read-back, judge screenshots, public demo, and Devpost submission remain outstanding.
 
 See [the detailed setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md) and [release checklist](../../docs/CAREBRIDGE_RELEASE_CHECKLIST.md). Never use real patient data in tests or demos.
+
+
+## Manual development deployment
+
+A guarded GitHub Actions workflow is available at `.github/workflows/carebridge-forge-deploy-dev.yml`. It runs only by explicit manual dispatch with the confirmation input enabled and deploys to the Forge **development** environment only. It requires GitHub environment `carebridge-development` with secrets `FORGE_EMAIL` and `FORGE_API_TOKEN`; never put credentials in source or workflow inputs.
+
+Before dispatching, an authorized owner must register the CareBridge app exactly once (only if no existing CareBridge app is found) and commit the real App ID to `manifest.yml`. The workflow runs the strict manifest validator, TypeScript/security tests, Custom UI build, Forge authentication and `forge lint` before `forge deploy`. It does not install the app automatically; site admins must review scopes and explicitly install Jira and Confluence after deployment.
