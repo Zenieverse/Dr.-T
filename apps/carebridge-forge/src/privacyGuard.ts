@@ -54,7 +54,7 @@ export function sanitizeSearchQuery(raw: string): string {
   return source.replace(/["\\;{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 export function privacySafeSourceText(raw: unknown, fallback = 'Content withheld by CareBridge privacy guard.'): string {
-  const value = String(raw ?? '').replace(/\\s+/g, ' ').trim().slice(0, 400);
+  const value = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
   if (!value) return fallback;
   try {
     assertNoSensitiveIdentifiers(value, 'Authorized source content');
