@@ -231,7 +231,7 @@ test('withholds sensitive text in authorized source records and legacy stored ta
   assert.equal(snapshot.recentPages[0].excerpt, 'Page excerpt withheld by CareBridge privacy guard.');
 
   const brief = await buildCareReentryBriefInForge(f.adapters);
-  assert.ok(brief.verifiedSourceInformation.every((item) => !/SYNTHETIC-99812|person@example\\.invalid/i.test(item.detail + item.label)));
+  assert.ok(brief.verifiedSourceInformation.every((item) => !/SYNTHETIC-99812|person@example\.invalid/i.test(item.detail + item.label)));
   assert.ok(brief.verifiedSourceInformation.some((item) => item.detail.includes('withheld by CareBridge privacy guard')));
   assert.equal(privacySafeSourceText('Safe scheduling note'), 'Safe scheduling note');
   assert.equal(privacySafeSourceText('DOB: 01/02/1980'), 'Content withheld by CareBridge privacy guard.');
