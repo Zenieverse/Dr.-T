@@ -177587,24 +177587,39 @@ function createEmptyPipelineDiagnostics() {
     stages,
     counts: {
       capturedFrames: 0,
+      queuedFrames: 0,
+      dispatchedFrames: 0,
+      dispatchedBatches: 0,
+      failedBatches: 0,
       sentFrames: 0,
       clientDroppedFrames: 0,
+      blankOrInvalidFrames: 0,
       serverReceivedFrames: 0,
+      validatedOkFrames: 0,
+      submittedToSdkFrames: 0,
       sdkAcceptedFrames: 0,
       sdkDroppedFrames: 0,
       sdkRejectedFrames: 0,
-      decodedPackets: 0
+      decodedPackets: 0,
+      timestampGapEvents: 0
     },
     fps: {
       captureFps: 0,
       transportFps: 0,
+      serverReceiptFps: 0,
       sdkInputFps: 0
     },
     timestamps: {
       lastClientFrameTsUs: null,
       lastServerFrameTsUs: null,
       lastFrameSentThroughTsUs: null,
-      lastMetricsReceivedAtIso: null
+      lastMetricsReceivedAtIso: null,
+      oldestQueuedFrameAgeMs: null,
+      lastBatchLatencyMs: null,
+      lastRequestId: null,
+      captureClockSource: "none",
+      lastGapDeltaUs: null,
+      lastGapOffendingTsUs: null
     },
     frameSentThroughCount: 0,
     frameDroppedThroughCount: 0,
@@ -177621,7 +177636,11 @@ function createEmptyPipelineDiagnostics() {
         minDeltaUs: null,
         maxDeltaUs: null,
         lastDeltaUs: null,
-        monotonicViolations: 0
+        monotonicViolations: 0,
+        gapViolations: 0,
+        lastGapDeltaUs: null,
+        lastGapReason: null,
+        maxAllowedGapUs: 2e6
       },
       nativeLifecycle: {
         preSubmitStatus: null,
@@ -177631,7 +177650,16 @@ function createEmptyPipelineDiagnostics() {
         lastValidationCode: null,
         lastValidationLabel: null,
         originalSdkMessage: null,
-        retryable: null
+        retryable: null,
+        recoveryAttempts: 0,
+        recoveryReason: null
+      },
+      faceValidation: {
+        consecutiveNoFaceCount: 0,
+        lastValidFaceAtIso: null,
+        lowLightFrames: 0,
+        blankFrames: 0,
+        guidanceHint: null
       }
     }
   };
@@ -177668,6 +177696,87 @@ function mapSmartSpectraErrorCategory(code, label) {
     return "INVALID_STATE";
   }
   return "NONE";
+}
+
+// src/services/vitalGardenPipelineUtils.ts
+var SMARTSPECTRA_NATIVE_MAX_TIMESTAMP_GAP_US = 2e6;
+var RollingFrameRateCounter = class {
+  samples = [];
+  windowMs;
+  constructor(windowMs = 3e3) {
+    this.windowMs = windowMs;
+  }
+  reset() {
+    this.samples = [];
+  }
+  record(count = 1, nowMs = Date.now()) {
+    if (count <= 0 || !Number.isFinite(nowMs)) return;
+    this.samples.push({ atMs: nowMs, count });
+    this.prune(nowMs);
+  }
+  computeFps(nowMs = Date.now()) {
+    this.prune(nowMs);
+    if (this.samples.length === 0) return 0;
+    const totalCount = this.samples.reduce((sum, s30) => sum + s30.count, 0);
+    if (this.samples.length === 1) {
+      return 0;
+    }
+    const spanMs = Math.max(500, nowMs - this.samples[0].atMs);
+    const intervalCount = this.samples[0].count === 1 && totalCount > 1 ? totalCount - 1 : totalCount;
+    return Math.round(intervalCount / (spanMs / 1e3) * 10) / 10;
+  }
+  prune(nowMs) {
+    const cutoff = nowMs - this.windowMs;
+    while (this.samples.length > 0 && this.samples[0].atMs < cutoff) {
+      this.samples.shift();
+    }
+  }
+};
+function analyzeRgbFrameQuality(rgb, width, height, stride = width * 3) {
+  if (width <= 0 || height <= 0 || stride < width * 3 || rgb.byteLength < stride * height) {
+    return {
+      meanLuma: 0,
+      lumaSpread: 0,
+      minLuma: 0,
+      maxLuma: 0,
+      isBlankOrCorrupt: true,
+      isLowLight: true,
+      reason: "Frame byte length does not match declared RGB dimensions/stride."
+    };
+  }
+  const cols = Math.min(12, width);
+  const rows = Math.min(12, height);
+  let sumLuma = 0;
+  let samples = 0;
+  let minLuma = 255;
+  let maxLuma = 0;
+  for (let r45 = 0; r45 < rows; r45++) {
+    const y5 = Math.min(height - 1, Math.floor((r45 + 0.5) * height / rows));
+    const rowOffset = y5 * stride;
+    for (let c21 = 0; c21 < cols; c21++) {
+      const x3 = Math.min(width - 1, Math.floor((c21 + 0.5) * width / cols));
+      const idx = rowOffset + x3 * 3;
+      const luma = 0.299 * rgb[idx] + 0.587 * rgb[idx + 1] + 0.114 * rgb[idx + 2];
+      sumLuma += luma;
+      if (luma < minLuma) minLuma = luma;
+      if (luma > maxLuma) maxLuma = luma;
+      samples += 1;
+    }
+  }
+  const meanLuma = samples > 0 ? Math.round(sumLuma / samples * 10) / 10 : 0;
+  const lumaSpread = Math.round((maxLuma - minLuma) * 10) / 10;
+  const isBlankOrCorrupt = samples === 0 || maxLuma < 2 && minLuma < 2 || lumaSpread < 1 && (meanLuma < 2 || meanLuma > 253);
+  const isLowLight = meanLuma < 28;
+  const reason = isBlankOrCorrupt ? "Camera frame appears blank or completely occluded (zero luminance variance)." : isLowLight ? `Low frame brightness (mean luma ${meanLuma}/255); increase soft front lighting.` : null;
+  return {
+    meanLuma,
+    lumaSpread,
+    minLuma: Math.round(minLuma * 10) / 10,
+    maxLuma: Math.round(maxLuma * 10) / 10,
+    isBlankOrCorrupt,
+    isLowLight,
+    reason
+  };
 }
 
 // src/server/vitalGardenServerService.ts
@@ -178206,6 +178315,20 @@ var VitalGardenServerService = class _VitalGardenServerService {
   maxTimestampDeltaUs = null;
   lastTimestampDeltaUs = null;
   monotonicViolations = 0;
+  gapViolations = 0;
+  lastGapDeltaUs = null;
+  lastGapOffendingTsUs = null;
+  lastGapReason = null;
+  consecutiveTimestampGapCount = 0;
+  lastRequestId = null;
+  lastBatchLatencyMs = null;
+  validatedOkFrames = 0;
+  submittedToSdkFrames = 0;
+  consecutiveNoFaceCount = 0;
+  lastValidFaceAtIso = null;
+  lowLightFrames = 0;
+  blankFrames = 0;
+  serverReceiptRate = new RollingFrameRateCounter(3e3);
   preSubmitStatus = null;
   postSubmitStatus = null;
   failureStage = null;
@@ -178260,6 +178383,20 @@ var VitalGardenServerService = class _VitalGardenServerService {
     this.maxTimestampDeltaUs = null;
     this.lastTimestampDeltaUs = null;
     this.monotonicViolations = 0;
+    this.gapViolations = 0;
+    this.lastGapDeltaUs = null;
+    this.lastGapOffendingTsUs = null;
+    this.lastGapReason = null;
+    this.consecutiveTimestampGapCount = 0;
+    this.lastRequestId = null;
+    this.lastBatchLatencyMs = null;
+    this.validatedOkFrames = 0;
+    this.submittedToSdkFrames = 0;
+    this.consecutiveNoFaceCount = 0;
+    this.lastValidFaceAtIso = null;
+    this.lowLightFrames = 0;
+    this.blankFrames = 0;
+    this.serverReceiptRate.reset();
     this.preSubmitStatus = null;
     this.postSubmitStatus = null;
     this.failureStage = null;
@@ -178283,14 +178420,23 @@ var VitalGardenServerService = class _VitalGardenServerService {
     const category = errorObj ? mapSmartSpectraErrorCategory(errorObj.code, errorObj.label) : "NONE";
     diag.sessionIdRedacted = redactSessionId(this.activeSessionId);
     diag.counts.serverReceivedFrames = this.serverReceivedFrames;
+    diag.counts.validatedOkFrames = this.validatedOkFrames;
+    diag.counts.submittedToSdkFrames = this.submittedToSdkFrames;
     diag.counts.sdkAcceptedFrames = this.sdkAcceptedFrames;
     diag.counts.sdkDroppedFrames = this.sdkDroppedFrames;
     diag.counts.sdkRejectedFrames = this.sdkRejectedFrames;
     diag.counts.decodedPackets = this.decodedPacketsCount;
+    diag.counts.timestampGapEvents = this.gapViolations;
+    diag.counts.blankOrInvalidFrames = this.blankFrames;
+    diag.fps.serverReceiptFps = this.serverReceiptRate.computeFps();
     diag.fps.sdkInputFps = this.computeSdkInputFps();
     diag.timestamps.lastServerFrameTsUs = this.lastSentTimestampUs > 0 ? this.lastSentTimestampUs : null;
     diag.timestamps.lastFrameSentThroughTsUs = this.lastFrameSentThroughTsUs;
     diag.timestamps.lastMetricsReceivedAtIso = this.lastMetricsReceivedAtMs > 0 ? new Date(this.lastMetricsReceivedAtMs).toISOString() : null;
+    diag.timestamps.lastRequestId = this.lastRequestId;
+    diag.timestamps.lastBatchLatencyMs = this.lastBatchLatencyMs;
+    diag.timestamps.lastGapDeltaUs = this.lastGapDeltaUs;
+    diag.timestamps.lastGapOffendingTsUs = this.lastGapOffendingTsUs;
     diag.frameSentThroughCount = this.frameSentThroughCount;
     diag.frameDroppedThroughCount = this.frameDroppedThroughCount;
     diag.authVerified = this.authVerifiedInActiveSession;
@@ -178308,7 +178454,11 @@ var VitalGardenServerService = class _VitalGardenServerService {
         minDeltaUs: this.minTimestampDeltaUs,
         maxDeltaUs: this.maxTimestampDeltaUs,
         lastDeltaUs: this.lastTimestampDeltaUs,
-        monotonicViolations: this.monotonicViolations
+        monotonicViolations: this.monotonicViolations,
+        gapViolations: this.gapViolations,
+        lastGapDeltaUs: this.lastGapDeltaUs,
+        lastGapReason: this.lastGapReason,
+        maxAllowedGapUs: SMARTSPECTRA_NATIVE_MAX_TIMESTAMP_GAP_US
       },
       nativeLifecycle: {
         preSubmitStatus: preLabel,
@@ -178319,6 +178469,13 @@ var VitalGardenServerService = class _VitalGardenServerService {
         lastValidationLabel: this.lastValidation?.label ?? null,
         originalSdkMessage: this.originalSdkErrorMessage ? sanitizeDiagnosticText(this.originalSdkErrorMessage, this.getConfiguredApiKey()) : null,
         retryable: errorObj ? errorObj.retryable : null
+      },
+      faceValidation: {
+        consecutiveNoFaceCount: this.consecutiveNoFaceCount,
+        lastValidFaceAtIso: this.lastValidFaceAtIso,
+        lowLightFrames: this.lowLightFrames,
+        blankFrames: this.blankFrames,
+        guidanceHint: this.lastValidation?.hint || null
       }
     };
     diag.stages.FRAME_RECEIVED_SERVER = {
@@ -178593,6 +178750,13 @@ var VitalGardenServerService = class _VitalGardenServerService {
             hint: hint && hint.trim() ? sanitizeDiagnosticText(hint, apiKey) : meta.hint,
             timestampUs: Number(timestampUs) || 0
           };
+          if (code === 0) {
+            this.validatedOkFrames += 1;
+            this.consecutiveNoFaceCount = 0;
+            this.lastValidFaceAtIso = (/* @__PURE__ */ new Date()).toISOString();
+          } else if (code === 1) {
+            this.consecutiveNoFaceCount += 1;
+          }
           this.recordStageTs("FRAME_VALIDATION");
         });
         sdk.on("frameSentThrough", (sent, timestampUs) => {
@@ -178752,6 +178916,8 @@ var VitalGardenServerService = class _VitalGardenServerService {
     };
   }
   async processFrameBatch(params) {
+    const batchStartMs = Date.now();
+    const requestId = params.requestId ? params.requestId.slice(0, 64) : void 0;
     const apiKey = this.getConfiguredApiKey();
     if (!apiKey) {
       const errObj = {
@@ -178769,6 +178935,8 @@ var VitalGardenServerService = class _VitalGardenServerService {
         acceptedCount: 0,
         droppedCount: 0,
         rejectedCount: params.frames.length,
+        serverReceivedCount: 0,
+        ...requestId ? { requestId } : {},
         status: 503,
         signals: errSignals,
         errorMessage: errObj.message
@@ -178791,6 +178959,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
           acceptedCount: 0,
           droppedCount: 0,
           rejectedCount: params.frames.length,
+          serverReceivedCount: 0,
+          ...requestId ? { requestId } : {},
+          requiresSessionRestart: true,
           status: 410,
           signals: expiredSignals,
           errorMessage: errObj.message
@@ -178812,6 +178983,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
           acceptedCount: 0,
           droppedCount: 0,
           rejectedCount: params.frames.length,
+          serverReceivedCount: 0,
+          ...requestId ? { requestId } : {},
+          requiresSessionRestart: true,
           status: 404,
           signals: errSignals,
           errorMessage: errObj.message
@@ -178836,6 +179010,8 @@ var VitalGardenServerService = class _VitalGardenServerService {
           acceptedCount: 0,
           droppedCount: 0,
           rejectedCount: params.frames.length,
+          serverReceivedCount: 0,
+          ...requestId ? { requestId } : {},
           status: 403,
           signals: consentSignals,
           errorMessage: errObj.message
@@ -178857,12 +179033,17 @@ var VitalGardenServerService = class _VitalGardenServerService {
           acceptedCount: 0,
           droppedCount: 0,
           rejectedCount: params.frames.length,
+          serverReceivedCount: 0,
+          ...requestId ? { requestId } : {},
           status: 403,
           signals: forbiddenSignals,
           errorMessage: errObj.message
         };
       }
       this.sessionLastActivityAtMs = Date.now();
+      if (requestId) {
+        this.lastRequestId = requestId;
+      }
       if (this.lastSdkError && (this.lastSdkError.code === 2 || this.lastSdkError.code === 4)) {
         const authErr = enrichSdkError(this.lastSdkError, apiKey);
         const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, authErr);
@@ -178879,6 +179060,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
           acceptedCount: 0,
           droppedCount: 0,
           rejectedCount: params.frames.length,
+          serverReceivedCount: 0,
+          ...requestId ? { requestId } : {},
+          requiresSessionRestart: true,
           status: 401,
           signals: authSignals,
           errorMessage: authErr.message
@@ -178901,6 +179085,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
           acceptedCount: 0,
           droppedCount: 0,
           rejectedCount: params.frames.length,
+          serverReceivedCount: 0,
+          ...requestId ? { requestId } : {},
+          requiresSessionRestart: true,
           status: fatalErr.code === 1 ? 409 : 503,
           signals: fatalSignals,
           errorMessage: fatalErr.message
@@ -178931,6 +179118,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
           acceptedCount: 0,
           droppedCount: 0,
           rejectedCount: params.frames.length,
+          serverReceivedCount: 0,
+          ...requestId ? { requestId } : {},
+          requiresSessionRestart: true,
           status: 409,
           signals: errSignals,
           errorMessage: stateErr.message
@@ -178941,20 +179131,47 @@ var VitalGardenServerService = class _VitalGardenServerService {
       let acceptedCount = 0;
       let droppedCount = 0;
       let rejectedCount = 0;
+      let serverReceivedInBatch = 0;
+      let requiresSessionRestart = false;
       let lastFrameError = null;
       let lastDropMessage = null;
-      for (const frame of params.frames) {
+      this.serverReceiptRate.record(params.frames.length, Date.now());
+      for (let i19 = 0; i19 < params.frames.length; i19++) {
+        const frame = params.frames[i19];
         this.serverReceivedFrames += 1;
+        serverReceivedInBatch += 1;
         this.recordStageTs("FRAME_RECEIVED_SERVER");
+        const expectedMinBytes = frame.stride * frame.height;
+        const dimensionsValid = frame.width > 0 && frame.height > 0 && frame.width <= 1280 && frame.height <= 960 && frame.stride >= frame.width * 3 && frame.frameBuffer.length >= expectedMinBytes;
+        const quality = dimensionsValid ? analyzeRgbFrameQuality(frame.frameBuffer, frame.width, frame.height, frame.stride) : {
+          meanLuma: 0,
+          lumaSpread: 0,
+          minLuma: 0,
+          maxLuma: 0,
+          isBlankOrCorrupt: true,
+          isLowLight: true,
+          reason: "Invalid RGB dimensions or byte length."
+        };
+        if (quality.isBlankOrCorrupt) {
+          this.blankFrames += 1;
+        }
+        if (quality.isLowLight) {
+          this.lowLightFrames += 1;
+        }
         this.lastFrameSpec = {
           width: frame.width,
           height: frame.height,
           stride: frame.stride,
-          byteLength: frame.frameBuffer.length
+          byteLength: frame.frameBuffer.length,
+          pixelFormat: "RGB",
+          meanLuma: quality.meanLuma,
+          lumaSpread: quality.lumaSpread,
+          frameValid: dimensionsValid && !quality.isBlankOrCorrupt
         };
         if (!Number.isFinite(frame.timestampUs) || frame.timestampUs <= 0) {
           this.sdkRejectedFrames += 1;
           this.monotonicViolations += 1;
+          this.failureStage = "timestamp_monotonic_check";
           rejectedCount += 1;
           lastFrameError = {
             code: 10,
@@ -178968,6 +179185,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
         if (this.lastSentTimestampUs > 0 && frame.timestampUs <= this.lastSentTimestampUs) {
           this.sdkRejectedFrames += 1;
           this.monotonicViolations += 1;
+          this.failureStage = "timestamp_monotonic_check";
           rejectedCount += 1;
           lastFrameError = {
             code: 10,
@@ -178978,9 +179196,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
           };
           continue;
         }
-        const expectedMinBytes = frame.stride * frame.height;
-        if (frame.width <= 0 || frame.height <= 0 || frame.width > 1280 || frame.height > 960 || frame.stride < frame.width * 3 || frame.frameBuffer.length < expectedMinBytes) {
+        if (!dimensionsValid) {
           this.sdkRejectedFrames += 1;
+          this.failureStage = "frame_conversion_check";
           rejectedCount += 1;
           lastFrameError = {
             code: 9,
@@ -178993,6 +179211,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
         }
         const deltaUs = this.lastSentTimestampUs > 0 ? frame.timestampUs - this.lastSentTimestampUs : null;
         this.preSubmitStatus = typeof this.sdk.processingStatus === "number" ? this.sdk.processingStatus : this.lastProcessingStatus;
+        this.submittedToSdkFrames += 1;
         try {
           const accepted = this.sdk.sendFrame(
             frame.frameBuffer,
@@ -179012,6 +179231,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
           if (accepted) {
             acceptedCount += 1;
             this.sdkAcceptedFrames += 1;
+            this.consecutiveTimestampGapCount = 0;
             this.recentSdkFrameTimesMs.push(Date.now());
             this.recordStageTs("SDK_INPUT_ACCEPTED");
             if (this.lastSdkError && (this.lastSdkError.code === 9 || this.lastSdkError.code === 10 || this.lastSdkError.code === 11)) {
@@ -179032,7 +179252,6 @@ var VitalGardenServerService = class _VitalGardenServerService {
             apiKey
           );
           this.originalSdkErrorMessage = rawErrMsg;
-          this.failureStage = "sendFrame";
           const inputFps = this.computeSdkInputFps();
           const enrichedMsg = code === 8 && (this.lastValidation?.code === 11 || this.sdkAcceptedFrames > 0 && inputFps < 20) ? `SmartSpectra processing failed (kProcessingFailed, code 8): effective frame rate dropped below 20 FPS (observed ${inputFps} FPS, validation=${this.lastValidation?.label || "none"}).` : rawErrMsg;
           const sdkError = {
@@ -179045,8 +179264,27 @@ var VitalGardenServerService = class _VitalGardenServerService {
           this.sdkRejectedFrames += 1;
           rejectedCount += 1;
           lastFrameError = sdkError;
+          if (code === 11) {
+            const remaining = Math.max(0, params.frames.length - 1 - i19);
+            this.gapViolations += 1;
+            this.consecutiveTimestampGapCount += 1 + remaining;
+            this.lastGapDeltaUs = deltaUs;
+            this.lastGapOffendingTsUs = frame.timestampUs;
+            this.lastGapReason = enrichedMsg;
+            this.failureStage = this.consecutiveTimestampGapCount >= 2 ? "timestamp_gap_cascade" : "sendFrame_timestamp_gap";
+            requiresSessionRestart = true;
+            if (remaining > 0) {
+              this.serverReceivedFrames += remaining;
+              serverReceivedInBatch += remaining;
+              this.sdkRejectedFrames += remaining;
+              rejectedCount += remaining;
+            }
+          } else {
+            this.failureStage = "sendFrame";
+          }
           console.error("[VitalGardenServerService] sendFrame failure:", JSON.stringify({
             sessionId: redactSessionId(this.activeSessionId),
+            requestId: requestId || null,
             runtimeMode: this.activeRuntimeMode,
             requestedMetrics: this.activeRequestedMetrics,
             code,
@@ -179055,12 +179293,15 @@ var VitalGardenServerService = class _VitalGardenServerService {
             retryable: sdkError.retryable,
             preSubmitStatus: this.preSubmitStatus,
             postSubmitStatus: this.postSubmitStatus,
+            failureStage: this.failureStage,
             lastFrameSpec: this.lastFrameSpec,
             deltaUs,
+            consecutiveTimestampGapCount: this.consecutiveTimestampGapCount,
             sdkInputFps: inputFps,
             message: enrichedMsg
           }));
-          if (!isFrameLevelOnly) {
+          if (!isFrameLevelOnly || code === 11 && this.consecutiveTimestampGapCount >= 2) {
+            this.lastBatchLatencyMs = Math.max(0, Date.now() - batchStartMs);
             const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, sdkError, false, true);
             const signals2 = decodeMetricsToVitalGardenSignals(null, {
               processingStatus: this.lastProcessingStatus,
@@ -179075,14 +179316,21 @@ var VitalGardenServerService = class _VitalGardenServerService {
               acceptedCount,
               droppedCount,
               rejectedCount,
-              status: code === 2 || code === 4 ? 401 : code === 1 ? 409 : 503,
+              serverReceivedCount: serverReceivedInBatch,
+              ...requestId ? { requestId } : {},
+              requiresSessionRestart: true,
+              status: code === 2 || code === 4 ? 401 : code === 1 || code === 11 ? 409 : 503,
               signals: signals2,
               errorMessage: sdkError.message
             };
           }
           this.lastSdkError = sdkError;
+          if (code === 11) {
+            break;
+          }
         }
       }
+      this.lastBatchLatencyMs = Math.max(0, Date.now() - batchStartMs);
       const fresh = this.getFreshDecodedMetrics();
       const effectiveError = lastFrameError || this.lastSdkError;
       const preliminary = decodeMetricsToVitalGardenSignals(fresh.metrics, {
@@ -179117,6 +179365,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
         acceptedCount,
         droppedCount,
         rejectedCount,
+        serverReceivedCount: serverReceivedInBatch,
+        ...requestId ? { requestId } : {},
+        ...requiresSessionRestart ? { requiresSessionRestart: true } : {},
         status,
         signals,
         ...dropOrErrorMessage ? { errorMessage: dropOrErrorMessage } : {}
@@ -201314,8 +201565,10 @@ app.post("/api/vitalgarden/session/frames", async (req, res) => {
     enforceVitalGardenMaxBytes(req, 8e6);
     const actor = await resolveVitalGardenActor(req);
     checkRateLimit(`vg-frames:${actor.ownerScope}`, 600, 6e4);
-    const { sessionId, sessionToken: bodyToken, frames } = req.body || {};
+    const { sessionId, sessionToken: bodyToken, requestId: bodyRequestId, frames } = req.body || {};
     const headerToken = typeof req.headers["x-vitalgarden-session-token"] === "string" ? req.headers["x-vitalgarden-session-token"].trim() : void 0;
+    const headerRequestId = typeof req.headers["x-vitalgarden-request-id"] === "string" ? req.headers["x-vitalgarden-request-id"].trim().slice(0, 64) : void 0;
+    const requestId = headerRequestId || (typeof bodyRequestId === "string" ? bodyRequestId.trim().slice(0, 64) : void 0);
     const sessionToken = headerToken || (typeof bodyToken === "string" ? bodyToken.trim() : void 0);
     if (!sessionId || typeof sessionId !== "string" || sessionId.length > 96) {
       return res.status(400).json({
@@ -201373,6 +201626,7 @@ app.post("/api/vitalgarden/session/frames", async (req, res) => {
       sessionId,
       sessionToken,
       ownerScope: actor.ownerScope,
+      ...requestId ? { requestId } : {},
       frames: decodedFrames
     });
     return res.status(result.status || 200).json(result);
@@ -201403,6 +201657,7 @@ app.post(
       checkRateLimit(`vg-frames:${actor.ownerScope}`, 600, 6e4);
       const sessionId = typeof req.headers["x-vitalgarden-session-id"] === "string" ? req.headers["x-vitalgarden-session-id"].trim() : "";
       const sessionToken = typeof req.headers["x-vitalgarden-session-token"] === "string" ? req.headers["x-vitalgarden-session-token"].trim() : "";
+      const requestId = typeof req.headers["x-vitalgarden-request-id"] === "string" ? req.headers["x-vitalgarden-request-id"].trim().slice(0, 64) : void 0;
       if (!sessionId || sessionId.length > 96) {
         return res.status(400).json({
           accepted: false,
@@ -201491,6 +201746,7 @@ app.post(
         sessionId,
         sessionToken,
         ownerScope: actor.ownerScope,
+        ...requestId ? { requestId } : {},
         frames: decodedFrames
       });
       return res.status(result.status || 200).json(result);

@@ -383,6 +383,43 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
       {/* End-to-End 12-Stage Sensing Pipeline Diagnostics (zero secret values / zero raw frames) */}
       {signals.mode === 'live' && diag && (
         <div className="rounded-xl border border-white/10 bg-black/25 p-4 space-y-3">
+          {(() => {
+            const firstProblemStage = PIPELINE_STAGE_ORDER
+              .map((item) => diag.stages[item.key])
+              .find((entry) => entry.status === 'failed' || entry.status === 'degraded');
+
+            if (!firstProblemStage && diag.errorCategory === 'NONE') return null;
+
+            const isFailed = firstProblemStage?.status === 'failed' || diag.errorCategory !== 'NONE';
+            return (
+              <div
+                className={`rounded-lg border px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+                  isFailed
+                    ? 'border-rose-400/40 bg-rose-950/35 text-rose-100'
+                    : 'border-amber-400/40 bg-amber-950/30 text-amber-100'
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Pipeline Bottleneck:{' '}
+                      {firstProblemStage ? `${firstProblemStage.label} (${firstProblemStage.status.toUpperCase()})` : diag.errorCategory}
+                    </span>
+                  </div>
+                  <div className="opacity-90">
+                    {firstProblemStage?.detail || runtimeDetails?.timestampStats.lastGapReason || 'See stage trace below.'}
+                  </div>
+                </div>
+                {diag.timestamps.lastRequestId && (
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/35 border border-white/10">
+                    req: {diag.timestamps.lastRequestId}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-bold text-slate-100">
@@ -396,6 +433,11 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
               <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40 border border-white/10 text-emerald-200">
                 SDK Status: {signals.processingStatusLabel}
               </span>
+              {diag.timestamps.captureClockSource && diag.timestamps.captureClockSource !== 'none' && (
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40 border border-white/10 text-sky-200">
+                  Clock: {diag.timestamps.captureClockSource === 'rvfc' ? 'rVFC' : 'rAF fallback'}
+                </span>
+              )}
               {diag.errorCategory !== 'NONE' && (
                 <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400/35 text-rose-200">
                   Error: {diag.errorCategory}
@@ -418,28 +460,30 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
               <div className="text-white">{diag.fps.captureFps} / {diag.fps.transportFps} FPS</div>
             </div>
             <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
-              <div className="text-slate-400">SDK Input Rate</div>
-              <div className="text-white">{diag.fps.sdkInputFps} FPS</div>
+              <div className="text-slate-400">Server Rx / SDK Input</div>
+              <div className="text-white">{diag.fps.serverReceiptFps ?? 0} / {diag.fps.sdkInputFps} FPS</div>
             </div>
             <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
-              <div className="text-slate-400">Frames Cap / Sent</div>
-              <div className="text-white">{diag.counts.capturedFrames} / {diag.counts.sentFrames}</div>
+              <div className="text-slate-400">Cap / Sent / Server Rx</div>
+              <div className="text-white">
+                {diag.counts.capturedFrames} / {diag.counts.sentFrames} / {diag.counts.serverReceivedFrames}
+              </div>
             </div>
             <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
-              <div className="text-slate-400">SDK Accepted / Drop</div>
-              <div className="text-white">{diag.counts.sdkAcceptedFrames} / {diag.counts.sdkDroppedFrames + diag.counts.sdkRejectedFrames}</div>
+              <div className="text-slate-400">SDK Accept / Drop / Rej</div>
+              <div className="text-white">
+                {diag.counts.sdkAcceptedFrames} / {diag.counts.sdkDroppedFrames} / {diag.counts.sdkRejectedFrames}
+              </div>
+            </div>
+            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+              <div className="text-slate-400">Queue / Oldest / RTT</div>
+              <div className="text-white truncate">
+                {diag.counts.queuedFrames ?? 0}f · {diag.timestamps.oldestQueuedFrameAgeMs !== null && diag.timestamps.oldestQueuedFrameAgeMs !== undefined ? `${diag.timestamps.oldestQueuedFrameAgeMs}ms` : '0ms'} · {diag.timestamps.lastBatchLatencyMs !== null && diag.timestamps.lastBatchLatencyMs !== undefined ? `${diag.timestamps.lastBatchLatencyMs}ms` : '—'}
+              </div>
             </div>
             <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
               <div className="text-slate-400">SentThrough / Decoded</div>
               <div className="text-white">{diag.frameSentThroughCount} / {diag.counts.decodedPackets}</div>
-            </div>
-            <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
-              <div className="text-slate-400">Last Frame ts (ms)</div>
-              <div className="text-white truncate">
-                {diag.timestamps.lastServerFrameTsUs
-                  ? Math.round(diag.timestamps.lastServerFrameTsUs / 1000)
-                  : '—'}
-              </div>
             </div>
           </div>
 
@@ -452,27 +496,31 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
                 </div>
               </div>
               <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
-                <div className="text-slate-400">Frame Spec</div>
+                <div className="text-slate-400">Pixel Spec &amp; Luma</div>
                 <div className="text-white truncate">
                   {runtimeDetails.lastFrameSpec
-                    ? `${runtimeDetails.lastFrameSpec.width}x${runtimeDetails.lastFrameSpec.height} (stride ${runtimeDetails.lastFrameSpec.stride})`
+                    ? `${runtimeDetails.lastFrameSpec.width}x${runtimeDetails.lastFrameSpec.height} ${runtimeDetails.lastFrameSpec.pixelFormat || 'RGB'} · Luma ${runtimeDetails.lastFrameSpec.meanLuma ?? '—'}`
                     : '—'}
                 </div>
               </div>
               <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
-                <div className="text-slate-400">Frame Delta (ms)</div>
+                <div className="text-slate-400">Timestamp Deltas &amp; Gaps</div>
                 <div className="text-white truncate">
                   {runtimeDetails.timestampStats.minDeltaUs !== null && runtimeDetails.timestampStats.maxDeltaUs !== null
-                    ? `${Math.round(runtimeDetails.timestampStats.minDeltaUs / 1000)}–${Math.round(runtimeDetails.timestampStats.maxDeltaUs / 1000)} ms`
-                    : '—'}
+                    ? `${Math.round(runtimeDetails.timestampStats.minDeltaUs / 1000)}–${Math.round(runtimeDetails.timestampStats.maxDeltaUs / 1000)} ms (gaps: ${runtimeDetails.timestampStats.gapViolations ?? diag.counts.timestampGapEvents ?? 0}, mono: ${runtimeDetails.timestampStats.monotonicViolations})`
+                    : `gaps: ${runtimeDetails.timestampStats.gapViolations ?? 0}, mono: ${runtimeDetails.timestampStats.monotonicViolations}`}
                 </div>
               </div>
               <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
-                <div className="text-slate-400">Native Lifecycle</div>
+                <div className="text-slate-400">Face Validation &amp; Lifecycle</div>
                 <div className="text-white truncate">
-                  {runtimeDetails.nativeLifecycle.failureStage
-                    ? `${runtimeDetails.nativeLifecycle.failureStage}${runtimeDetails.nativeLifecycle.stoppedOrDestroyed ? ' (cleaned)' : ''}`
-                    : runtimeDetails.nativeLifecycle.postSubmitStatus || 'Active'}
+                  {runtimeDetails.faceValidation && runtimeDetails.faceValidation.consecutiveNoFaceCount > 0
+                    ? `NoFace streak: ${runtimeDetails.faceValidation.consecutiveNoFaceCount} (dark: ${runtimeDetails.faceValidation.lowLightFrames}, blank: ${runtimeDetails.faceValidation.blankFrames})`
+                    : runtimeDetails.nativeLifecycle.failureStage
+                      ? `${runtimeDetails.nativeLifecycle.failureStage}${runtimeDetails.nativeLifecycle.stoppedOrDestroyed ? ' (cleaned)' : ''}`
+                      : runtimeDetails.nativeLifecycle.recoveryAttempts && runtimeDetails.nativeLifecycle.recoveryAttempts > 0
+                        ? `Recovered (${runtimeDetails.nativeLifecycle.recoveryAttempts}x)`
+                        : runtimeDetails.nativeLifecycle.postSubmitStatus || 'Active'}
                 </div>
               </div>
             </div>

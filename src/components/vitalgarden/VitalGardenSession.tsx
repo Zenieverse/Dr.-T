@@ -24,6 +24,14 @@ import { VitalGardenControls } from './VitalGardenControls';
 import { VitalGardenLiveSignalsPanel } from './VitalGardenLiveSignals';
 import { VitalGardenConsent } from './VitalGardenConsent';
 import {
+  BACKPRESSURE_CAPTURE_WIDTH,
+  DEFAULT_CAPTURE_TARGET_WIDTH,
+  RollingFrameRateCounter,
+  VitalGardenFrameQueue,
+  VitalGardenTimestampTracker,
+  type CaptureClockSource,
+} from '../../services/vitalGardenPipelineUtils';
+import {
   createEmptyPipelineDiagnostics,
   mapSmartSpectraErrorCategory,
   type GardenProgressionSnapshot,
@@ -105,32 +113,77 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const sdkSessionTokenRef = useRef<string | null>(null);
   const frameIntervalRef = useRef<number | null>(null);
   const captureRafRef = useRef<number | null>(null);
+  const captureRvfcHandleRef = useRef<number | null>(null);
   const clockIntervalRef = useRef<number | null>(null);
   const startedAtIsoRef = useRef<string | null>(null);
   const activeElapsedMsRef = useRef<number>(0);
   const resumePerfMsRef = useRef<number>(0);
+  const pausedAtMsRef = useRef<number>(0);
   const isPausedRef = useRef<boolean>(false);
   const isStartingRef = useRef<boolean>(false);
   const frameInFlightRef = useRef<boolean>(false);
+  const activeAbortControllersRef = useRef<Set<AbortController>>(new Set());
   const sessionGenerationRef = useRef<number>(0);
   const mountedRef = useRef<boolean>(true);
-  const lastTimestampUsRef = useRef<number>(0);
+  const timestampTrackerRef = useRef<VitalGardenTimestampTracker>(new VitalGardenTimestampTracker());
+  const frameQueueRef = useRef<VitalGardenFrameQueue>(new VitalGardenFrameQueue());
+  const captureRateCounterRef = useRef<RollingFrameRateCounter>(new RollingFrameRateCounter());
+  const transportRateCounterRef = useRef<RollingFrameRateCounter>(new RollingFrameRateCounter());
+  const smoothedLatencyMsRef = useRef<number | null>(null);
+  const lastBatchLatencyMsRef = useRef<number | null>(null);
+  const lastRequestIdRef = useRef<string | null>(null);
+  const captureClockSourceRef = useRef<CaptureClockSource | 'none'>('none');
+  const lastFrameQualityRef = useRef<{
+    width: number;
+    height: number;
+    stride: number;
+    byteLength: number;
+    meanLuma: number;
+    lumaSpread: number;
+    frameValid: boolean;
+    captureSource: CaptureClockSource;
+  } | null>(null);
+  const lowLightFramesRef = useRef<number>(0);
+  const blankFramesRef = useRef<number>(0);
+  const gapRecoveryAttemptsRef = useRef<number>(0);
+  const isRecoveringGapRef = useRef<boolean>(false);
   const availableTypesSetRef = useRef<Set<string>>(new Set());
   const lastQualityRef = useRef<VitalGardenLiveSignals['signalQualityStatus']>('unavailable');
   const lastSyncedReadinessKeyRef = useRef<string>('');
   const clientDiagRef = useRef<VitalGardenPipelineDiagnostics>(createEmptyPipelineDiagnostics());
-  const queuedFramesRef = useRef<
-    Array<{ rgb: Uint8Array; width: number; height: number; stride: number; timestampUs: number }>
-  >([]);
-  const recentCaptureTimesRef = useRef<number[]>([]);
-  const recentTransportTimesRef = useRef<number[]>([]);
 
-  const computeRollingFps = useCallback((arrRef: React.MutableRefObject<number[]>, nowMs = Date.now()) => {
-    const filtered = arrRef.current.filter((t) => nowMs - t <= 3000);
-    arrRef.current = filtered;
-    if (filtered.length < 2) return filtered.length;
-    const spanMs = Math.max(250, nowMs - filtered[0]);
-    return Math.round(((filtered.length - 1) / (spanMs / 1000)) * 10) / 10;
+  const cancelCaptureCallbacks = useCallback(() => {
+    if (captureRafRef.current !== null) {
+      window.cancelAnimationFrame(captureRafRef.current);
+      captureRafRef.current = null;
+    }
+    const video = videoRef.current as (HTMLVideoElement & {
+      cancelVideoFrameCallback?: (handle: number) => void;
+    }) | null;
+    if (
+      captureRvfcHandleRef.current !== null &&
+      video &&
+      typeof video.cancelVideoFrameCallback === 'function'
+    ) {
+      try {
+        video.cancelVideoFrameCallback(captureRvfcHandleRef.current);
+      } catch {
+        // ignore if already fired
+      }
+      captureRvfcHandleRef.current = null;
+    }
+  }, []);
+
+  const abortInFlightBatches = useCallback(() => {
+    for (const controller of activeAbortControllersRef.current) {
+      try {
+        controller.abort();
+      } catch {
+        // ignore
+      }
+    }
+    activeAbortControllersRef.current.clear();
+    frameInFlightRef.current = false;
   }, []);
 
   const updateClientStage = useCallback(
@@ -162,82 +215,161 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
     (serverDiag?: VitalGardenPipelineDiagnostics | null): VitalGardenPipelineDiagnostics => {
       const client = clientDiagRef.current;
       const nowMs = Date.now();
-      const captureFps = computeRollingFps(recentCaptureTimesRef, nowMs);
-      const transportFps = computeRollingFps(recentTransportTimesRef, nowMs);
+      const captureFps = captureRateCounterRef.current.computeFps(nowMs);
+      const transportFps = transportRateCounterRef.current.computeFps(nowMs);
+      const trackerStats = timestampTrackerRef.current.getStats();
+      const queueDepth = frameQueueRef.current.length;
+      const oldestQueuedFrameAgeMs = frameQueueRef.current.getOldestAgeMs(nowMs);
+      const lastSpec = lastFrameQualityRef.current;
 
-      if (!serverDiag) {
-        return {
-          ...client,
-          fps: {
-            ...client.fps,
-            captureFps,
-            transportFps,
-          },
-          lastUpdatedIso: new Date().toISOString(),
-        };
-      }
+      const base = serverDiag ? { ...serverDiag } : { ...client };
+      const mergedCounts = {
+        ...base.counts,
+        capturedFrames: client.counts.capturedFrames,
+        queuedFrames: queueDepth,
+        dispatchedFrames: client.counts.dispatchedFrames ?? 0,
+        dispatchedBatches: client.counts.dispatchedBatches ?? 0,
+        failedBatches: client.counts.failedBatches ?? 0,
+        sentFrames: serverDiag
+          ? Math.max(client.counts.sentFrames, serverDiag.counts.serverReceivedFrames)
+          : client.counts.sentFrames,
+        clientDroppedFrames: client.counts.clientDroppedFrames,
+        blankOrInvalidFrames: blankFramesRef.current,
+      };
+
+      const mergedTimestamps = {
+        ...base.timestamps,
+        lastClientFrameTsUs: trackerStats.lastTimestampUs ?? client.timestamps.lastClientFrameTsUs,
+        oldestQueuedFrameAgeMs,
+        lastBatchLatencyMs: lastBatchLatencyMsRef.current,
+        lastRequestId: lastRequestIdRef.current ?? base.timestamps.lastRequestId ?? null,
+        captureClockSource: captureClockSourceRef.current,
+        lastGapDeltaUs:
+          base.timestamps.lastGapDeltaUs ?? trackerStats.lastGapDeltaUs ?? null,
+        lastGapOffendingTsUs:
+          base.timestamps.lastGapOffendingTsUs ?? trackerStats.lastGapOffendingTsUs ?? null,
+      };
+
+      const mergedRuntimeDetails = base.runtimeDetails
+        ? {
+            ...base.runtimeDetails,
+            lastFrameSpec: base.runtimeDetails.lastFrameSpec
+              ? {
+                  ...base.runtimeDetails.lastFrameSpec,
+                  pixelFormat: 'RGB' as const,
+                  mirroredPreviewOnly: true,
+                  ...(lastSpec
+                    ? {
+                        meanLuma: lastSpec.meanLuma,
+                        lumaSpread: lastSpec.lumaSpread,
+                        frameValid: lastSpec.frameValid,
+                        captureSource: lastSpec.captureSource,
+                      }
+                    : {}),
+                }
+              : lastSpec
+                ? {
+                    ...lastSpec,
+                    pixelFormat: 'RGB' as const,
+                    mirroredPreviewOnly: true,
+                  }
+                : null,
+            timestampStats: {
+              ...base.runtimeDetails.timestampStats,
+              minDeltaUs:
+                base.runtimeDetails.timestampStats.minDeltaUs ?? trackerStats.minDeltaUs,
+              maxDeltaUs:
+                base.runtimeDetails.timestampStats.maxDeltaUs ?? trackerStats.maxDeltaUs,
+              lastDeltaUs:
+                base.runtimeDetails.timestampStats.lastDeltaUs ?? trackerStats.lastDeltaUs,
+              monotonicViolations: Math.max(
+                base.runtimeDetails.timestampStats.monotonicViolations,
+                trackerStats.monotonicViolations
+              ),
+              gapViolations: Math.max(
+                base.runtimeDetails.timestampStats.gapViolations ?? 0,
+                trackerStats.gapViolations
+              ),
+              lastGapDeltaUs:
+                base.runtimeDetails.timestampStats.lastGapDeltaUs ?? trackerStats.lastGapDeltaUs,
+              lastGapReason:
+                base.runtimeDetails.timestampStats.lastGapReason ?? trackerStats.lastGapReason,
+              maxAllowedGapUs:
+                base.runtimeDetails.timestampStats.maxAllowedGapUs ?? 2_000_000,
+            },
+            nativeLifecycle: {
+              ...base.runtimeDetails.nativeLifecycle,
+              recoveryAttempts: gapRecoveryAttemptsRef.current,
+            },
+            faceValidation: {
+              consecutiveNoFaceCount:
+                base.runtimeDetails.faceValidation?.consecutiveNoFaceCount ?? 0,
+              lastValidFaceAtIso:
+                base.runtimeDetails.faceValidation?.lastValidFaceAtIso ?? null,
+              lowLightFrames: lowLightFramesRef.current,
+              blankFrames: blankFramesRef.current,
+              guidanceHint: base.runtimeDetails.faceValidation?.guidanceHint ?? null,
+            },
+          }
+        : undefined;
 
       return {
-        ...serverDiag,
-        stages: {
-          ...serverDiag.stages,
-          CAMERA_PERMISSION: client.stages.CAMERA_PERMISSION,
-          CAMERA_STREAM_ACTIVE: client.stages.CAMERA_STREAM_ACTIVE,
-          FRAME_CAPTURE_ACTIVE: client.stages.FRAME_CAPTURE_ACTIVE,
-          FRAME_TRANSPORT_ACTIVE: client.stages.FRAME_TRANSPORT_ACTIVE,
-        },
-        counts: {
-          ...serverDiag.counts,
-          capturedFrames: client.counts.capturedFrames,
-          sentFrames: client.counts.sentFrames,
-          clientDroppedFrames: client.counts.clientDroppedFrames,
-        },
+        ...base,
+        stages: serverDiag
+          ? {
+              ...serverDiag.stages,
+              CAMERA_PERMISSION: client.stages.CAMERA_PERMISSION,
+              CAMERA_STREAM_ACTIVE: client.stages.CAMERA_STREAM_ACTIVE,
+              FRAME_CAPTURE_ACTIVE: client.stages.FRAME_CAPTURE_ACTIVE,
+              FRAME_TRANSPORT_ACTIVE: client.stages.FRAME_TRANSPORT_ACTIVE,
+            }
+          : client.stages,
+        counts: mergedCounts,
         fps: {
           captureFps,
           transportFps,
-          sdkInputFps: serverDiag.fps.sdkInputFps,
+          serverReceiptFps: serverDiag?.fps.serverReceiptFps ?? 0,
+          sdkInputFps: serverDiag?.fps.sdkInputFps ?? 0,
         },
-        timestamps: {
-          ...serverDiag.timestamps,
-          lastClientFrameTsUs: client.timestamps.lastClientFrameTsUs,
-        },
+        timestamps: mergedTimestamps,
+        ...(mergedRuntimeDetails ? { runtimeDetails: mergedRuntimeDetails } : {}),
         lastUpdatedIso: new Date().toISOString(),
       };
     },
-    [computeRollingFps]
+    []
   );
 
-  const cleanupHardwareAndSdk = useCallback(async (consentWithdrawn = false) => {
-    sessionGenerationRef.current += 1;
-    if (captureRafRef.current !== null) {
-      window.cancelAnimationFrame(captureRafRef.current);
-      captureRafRef.current = null;
-    }
-    if (frameIntervalRef.current !== null) {
-      window.clearInterval(frameIntervalRef.current);
-      frameIntervalRef.current = null;
-    }
-    if (clockIntervalRef.current !== null) {
-      window.clearInterval(clockIntervalRef.current);
-      clockIntervalRef.current = null;
-    }
+  const cleanupHardwareAndSdk = useCallback(
+    async (consentWithdrawn = false) => {
+      sessionGenerationRef.current += 1;
+      cancelCaptureCallbacks();
+      if (frameIntervalRef.current !== null) {
+        window.clearInterval(frameIntervalRef.current);
+        frameIntervalRef.current = null;
+      }
+      if (clockIntervalRef.current !== null) {
+        window.clearInterval(clockIntervalRef.current);
+        clockIntervalRef.current = null;
+      }
 
-    queuedFramesRef.current = [];
-    VitalGardenClientService.stopMediaStream(streamRef.current, videoRef.current);
-    streamRef.current = null;
-    frameInFlightRef.current = false;
-    if (mountedRef.current) {
-      setCameraActive(false);
-    }
+      abortInFlightBatches();
+      frameQueueRef.current.clear();
+      VitalGardenClientService.stopMediaStream(streamRef.current, videoRef.current);
+      streamRef.current = null;
+      if (mountedRef.current) {
+        setCameraActive(false);
+      }
 
-    const activeId = sdkSessionIdRef.current;
-    const activeToken = sdkSessionTokenRef.current;
-    sdkSessionIdRef.current = null;
-    sdkSessionTokenRef.current = null;
-    if (activeId) {
-      await VitalGardenClientService.stopLiveSdkSession(activeId, activeToken, consentWithdrawn);
-    }
-  }, []);
+      const activeId = sdkSessionIdRef.current;
+      const activeToken = sdkSessionTokenRef.current;
+      sdkSessionIdRef.current = null;
+      sdkSessionTokenRef.current = null;
+      if (activeId) {
+        await VitalGardenClientService.stopLiveSdkSession(activeId, activeToken, consentWithdrawn);
+      }
+    },
+    [abortInFlightBatches, cancelCaptureCallbacks]
+  );
 
   // Guarantee immediate camera & SDK shutdown on unmount
   useEffect(() => {
@@ -254,18 +386,66 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       activeElapsedMsRef.current += Math.max(0, performance.now() - resumePerfMsRef.current);
       resumePerfMsRef.current = 0;
     }
+    pausedAtMsRef.current = Date.now();
     isPausedRef.current = true;
+    abortInFlightBatches();
+    frameQueueRef.current.clear();
+    updateClientStage(
+      'FRAME_CAPTURE_ACTIVE',
+      'active',
+      'Session paused; capture & transport halted cleanly.'
+    );
     setIsPaused(true);
-    setSignals((prev) => ({ ...prev, state: 'PAUSED' }));
-  }, [isActive]);
+    setSignals((prev) => ({
+      ...prev,
+      state: 'PAUSED',
+      diagnostics: mergeServerDiagnostics(prev.diagnostics),
+    }));
+  }, [abortInFlightBatches, isActive, mergeServerDiagnostics, updateClientStage]);
 
   const resumeSession = useCallback(() => {
     if (!isActive || !isPausedRef.current) return;
+    const pausedDurationMs = pausedAtMsRef.current > 0 ? Date.now() - pausedAtMsRef.current : 0;
+    pausedAtMsRef.current = 0;
     resumePerfMsRef.current = performance.now();
     isPausedRef.current = false;
     setIsPaused(false);
-    setSignals((prev) => ({ ...prev, state: 'SIGNAL_ACQUIRING' }));
-  }, [isActive]);
+    // If paused longer than 1.5s, re-sync native session cleanly rather than feeding a >2s gap
+    if (pausedDurationMs >= 1500 && sdkSessionIdRef.current && streamRef.current) {
+      const oldId = sdkSessionIdRef.current;
+      const oldTok = sdkSessionTokenRef.current;
+      sdkSessionIdRef.current = null;
+      sdkSessionTokenRef.current = null;
+      frameQueueRef.current.clear();
+      timestampTrackerRef.current.reset();
+      void (async () => {
+        if (oldId) {
+          await VitalGardenClientService.stopLiveSdkSession(oldId, oldTok, false);
+        }
+        if (!mountedRef.current || isPausedRef.current) return;
+        const restarted = await VitalGardenClientService.startLiveSdkSession({
+          telemetryEnabled: consent.telemetryEnabled,
+          consentGranted: consent.cameraConsentGranted,
+          consentVersion: consent.consentVersion || VITALGARDEN_CONSENT_VERSION,
+        });
+        if (mountedRef.current && restarted.ok && restarted.sessionId) {
+          sdkSessionIdRef.current = restarted.sessionId;
+          sdkSessionTokenRef.current = restarted.sessionToken || null;
+          setSignals((prev) => ({
+            ...prev,
+            state: 'SIGNAL_ACQUIRING',
+            diagnostics: mergeServerDiagnostics(prev.diagnostics),
+          }));
+        }
+      })();
+      return;
+    }
+    setSignals((prev) => ({
+      ...prev,
+      state: 'SIGNAL_ACQUIRING',
+      diagnostics: mergeServerDiagnostics(prev.diagnostics),
+    }));
+  }, [consent.cameraConsentGranted, consent.consentVersion, consent.telemetryEnabled, isActive, mergeServerDiagnostics]);
 
   // Automatically pause live frame capture when the browser tab becomes hidden
   useEffect(() => {
@@ -337,16 +517,26 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
 
       const runGeneration = ++sessionGenerationRef.current;
       isPausedRef.current = false;
+      pausedAtMsRef.current = 0;
       activeElapsedMsRef.current = 0;
       resumePerfMsRef.current = 0;
-      lastTimestampUsRef.current = 0;
+      timestampTrackerRef.current.reset();
+      frameQueueRef.current.resetAll();
+      captureRateCounterRef.current.reset();
+      transportRateCounterRef.current.reset();
+      smoothedLatencyMsRef.current = null;
+      lastBatchLatencyMsRef.current = null;
+      lastRequestIdRef.current = null;
+      captureClockSourceRef.current = 'none';
+      lastFrameQualityRef.current = null;
+      lowLightFramesRef.current = 0;
+      blankFramesRef.current = 0;
+      gapRecoveryAttemptsRef.current = 0;
+      isRecoveringGapRef.current = false;
       availableTypesSetRef.current = new Set();
       lastQualityRef.current = 'unavailable';
       lastSyncedReadinessKeyRef.current = '';
       clientDiagRef.current = createEmptyPipelineDiagnostics();
-      queuedFramesRef.current = [];
-      recentCaptureTimesRef.current = [];
-      recentTransportTimesRef.current = [];
 
       setIsPaused(false);
       setIsActive(false);
@@ -542,7 +732,8 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       resumePerfMsRef.current = performance.now();
       isPausedRef.current = false;
       setIsPaused(false);
-      lastTimestampUsRef.current = Math.round(performance.now() * 1000);
+      timestampTrackerRef.current.reset();
+      frameQueueRef.current.resetAll();
       availableTypesSetRef.current = new Set();
       lastQualityRef.current = 'acquiring';
       setElapsedSeconds(0);
@@ -568,89 +759,158 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         setElapsedSeconds(Math.floor(elapsed));
       }, 1000);
 
-      // Step 7a: ~28-30 FPS visible-video capture loop via requestAnimationFrame
-      // SmartSpectra native FPS_NR_EFF enforces >= 20.0 FPS effective input rate; keeping capture >= 25 FPS avoids kProcessingFailed.
-      let lastCapturePerfMs = 0;
-      let lastCapturedVideoTime = -1;
-      const captureLoop = (nowPerfMs: number) => {
-        if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) {
-          return;
-        }
-        captureRafRef.current = window.requestAnimationFrame(captureLoop);
-
-        if (isPausedRef.current) return;
-        if (nowPerfMs - lastCapturePerfMs < 29) return;
-
-        const video = videoRef.current;
-        const canvas = canvasRef.current;
-        if (!video || !canvas || !sdkSessionIdRef.current) return;
-
-        // Avoid tight spin on identical video.currentTime while never skipping 60Hz ticks into a >=50ms (<=20 FPS) stall
+      // Clean bounded recovery when a real-time >1.8s / 2.0s timestamp gap happens
+      const recoverSessionAfterTimestampGap = async (gapReason: string) => {
         if (
-          video.currentTime === lastCapturedVideoTime &&
-          nowPerfMs - lastCapturePerfMs < 36
+          isRecoveringGapRef.current ||
+          runGeneration !== sessionGenerationRef.current ||
+          !mountedRef.current ||
+          isPausedRef.current
         ) {
           return;
         }
+        isRecoveringGapRef.current = true;
+        const staleSessionId = sdkSessionIdRef.current;
+        const staleSessionToken = sdkSessionTokenRef.current;
+        sdkSessionIdRef.current = null;
+        sdkSessionTokenRef.current = null;
+        abortInFlightBatches();
+        frameQueueRef.current.clear();
 
-        const packed = VitalGardenClientService.extractRgbBytesFromVideo(video, canvas, 192);
-        if (!packed) {
-          clientDiagRef.current.counts.clientDroppedFrames += 1;
+        try {
+          if (staleSessionId) {
+            await VitalGardenClientService.stopLiveSdkSession(
+              staleSessionId,
+              staleSessionToken,
+              false
+            );
+          }
+          if (
+            runGeneration !== sessionGenerationRef.current ||
+            !mountedRef.current ||
+            isPausedRef.current
+          ) {
+            return;
+          }
+
+          if (gapRecoveryAttemptsRef.current >= 2) {
+            await cleanupHardwareAndSdk();
+            const gapErrSignals = createUnavailableLiveSignals('ERROR');
+            gapErrSignals.sdkError = {
+              code: 11,
+              label: 'kTimestampGap',
+              category: 'TIMESTAMP_GAP',
+              message: `${gapReason} Persistent transport/capture stall blocked live continuity.`,
+              retryable: true,
+            };
+            clientDiagRef.current.errorCategory = 'TIMESTAMP_GAP';
+            clientDiagRef.current.errorCode = 11;
+            updateClientStage('FRAME_TRANSPORT_ACTIVE', 'failed', gapErrSignals.sdkError.message);
+            gapErrSignals.diagnostics = mergeServerDiagnostics(null);
+            setIsActive(false);
+            setIsPaused(false);
+            setSignals(gapErrSignals);
+            return;
+          }
+
+          gapRecoveryAttemptsRef.current += 1;
           updateClientStage(
-            'FRAME_CAPTURE_ACTIVE',
+            'SDK_INPUT_ACCEPTED',
             'degraded',
-            `Waiting for active decoded video frame (readyState=${video.readyState}, ${video.videoWidth}x${video.videoHeight}).`
+            `Resynchronizing SmartSpectra stream cleanly after gap (${gapReason}).`
           );
+
+          const restarted = await VitalGardenClientService.startLiveSdkSession({
+            telemetryEnabled: consent.telemetryEnabled,
+            consentGranted: consent.cameraConsentGranted,
+            consentVersion: consent.consentVersion || VITALGARDEN_CONSENT_VERSION,
+          });
+          if (
+            runGeneration !== sessionGenerationRef.current ||
+            !mountedRef.current ||
+            isPausedRef.current
+          ) {
+            if (restarted.ok && restarted.sessionId) {
+              void VitalGardenClientService.stopLiveSdkSession(
+                restarted.sessionId,
+                restarted.sessionToken,
+                false
+              );
+            }
+            return;
+          }
+          if (!restarted.ok || !restarted.sessionId) {
+            await cleanupHardwareAndSdk();
+            const errSig = createUnavailableLiveSignals(restarted.state);
+            errSig.sdkError = {
+              code: 11,
+              label: 'kTimestampGap',
+              category: 'TIMESTAMP_GAP',
+              message: restarted.diagnosticMessage,
+              retryable: true,
+            };
+            errSig.diagnostics = mergeServerDiagnostics(null);
+            setIsActive(false);
+            setSignals(errSig);
+            return;
+          }
+
+          sdkSessionIdRef.current = restarted.sessionId;
+          sdkSessionTokenRef.current = restarted.sessionToken || null;
+          timestampTrackerRef.current.reset();
+          frameQueueRef.current.resetAll();
+          updateClientStage(
+            'SDK_PROCESSING',
+            'active',
+            `Cleanly recovered SmartSpectra stream (attempt ${gapRecoveryAttemptsRef.current}).`
+          );
+          setSignals((prev) => ({
+            ...createUnavailableLiveSignals('SIGNAL_ACQUIRING'),
+            diagnostics: mergeServerDiagnostics(prev.diagnostics),
+          }));
+        } finally {
+          isRecoveringGapRef.current = false;
+        }
+      };
+
+      // Step 7b: Low-overhead binary micro-batch server transport with Request ID, AbortController & truthful counters
+      const flushQueue = async () => {
+        if (
+          isPausedRef.current ||
+          isRecoveringGapRef.current ||
+          frameInFlightRef.current
+        ) {
           return;
         }
-
-        lastCapturePerfMs = nowPerfMs;
-        lastCapturedVideoTime = video.currentTime;
-
-        const nextTs = Math.max(
-          lastTimestampUsRef.current + 16667,
-          Math.round(nowPerfMs * 1000)
-        );
-        lastTimestampUsRef.current = nextTs;
-
-        if (queuedFramesRef.current.length >= 45) {
-          queuedFramesRef.current.shift();
-          clientDiagRef.current.counts.clientDroppedFrames += 1;
-        }
-        queuedFramesRef.current.push({
-          ...packed,
-          timestampUs: nextTs,
-        });
-
-        clientDiagRef.current.counts.capturedFrames += 1;
-        clientDiagRef.current.timestamps.lastClientFrameTsUs = nextTs;
-        recentCaptureTimesRef.current.push(Date.now());
-        updateClientStage(
-          'FRAME_CAPTURE_ACTIVE',
-          'passed',
-          `Capturing ${packed.width}x${packed.height} RGB frames at ${computeRollingFps(recentCaptureTimesRef)} FPS.`
-        );
-      };
-      captureRafRef.current = window.requestAnimationFrame(captureLoop);
-
-      // Step 7b: Low-overhead binary micro-batch server transport (flushes up to 6 frames continuously -> sustained >25 FPS)
-      const flushQueue = async () => {
-        if (isPausedRef.current || frameInFlightRef.current) return;
         const sessionId = sdkSessionIdRef.current;
-        if (!sessionId || queuedFramesRef.current.length === 0) return;
+        if (!sessionId || frameQueueRef.current.length === 0) return;
 
-        const batch = queuedFramesRef.current.splice(0, 6);
+        const batch = frameQueueRef.current.dequeueBatch(10);
+        if (batch.length === 0) return;
+
         const dispatchGeneration = runGeneration;
+        const controller = new AbortController();
+        activeAbortControllersRef.current.add(controller);
         frameInFlightRef.current = true;
+        const requestId = `vgbin_${Date.now().toString(36)}_${batch[0].seq}_${batch[batch.length - 1].seq}`;
+        lastRequestIdRef.current = requestId;
+        clientDiagRef.current.counts.dispatchedFrames =
+          (clientDiagRef.current.counts.dispatchedFrames ?? 0) + batch.length;
+        clientDiagRef.current.counts.dispatchedBatches =
+          (clientDiagRef.current.counts.dispatchedBatches ?? 0) + 1;
+
         let shouldContinue = false;
         try {
           const resp = await VitalGardenClientService.sendLiveFrameBinaryBatch({
             sessionId,
             sessionToken: sdkSessionTokenRef.current,
+            requestId,
+            signal: controller.signal,
             frames: batch,
           });
 
           if (
+            resp.aborted ||
             dispatchGeneration !== sessionGenerationRef.current ||
             sdkSessionIdRef.current !== sessionId ||
             !mountedRef.current ||
@@ -659,23 +919,34 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
             return;
           }
 
-          clientDiagRef.current.counts.sentFrames += batch.length;
-          const nowTransportMs = Date.now();
-          for (let k = 0; k < batch.length; k++) {
-            recentTransportTimesRef.current.push(nowTransportMs);
+          lastBatchLatencyMsRef.current = resp.latencyMs;
+          smoothedLatencyMsRef.current =
+            smoothedLatencyMsRef.current === null
+              ? resp.latencyMs
+              : Math.round(smoothedLatencyMsRef.current * 0.65 + resp.latencyMs * 0.35);
+
+          if (resp.httpStatus >= 200 && resp.httpStatus < 500 && resp.serverReceivedCount > 0) {
+            clientDiagRef.current.counts.sentFrames += resp.serverReceivedCount;
+            if (resp.acceptedCount > 0) {
+              transportRateCounterRef.current.record(resp.acceptedCount, Date.now());
+            }
+          } else {
+            clientDiagRef.current.counts.failedBatches =
+              (clientDiagRef.current.counts.failedBatches ?? 0) + 1;
+            clientDiagRef.current.counts.clientDroppedFrames += batch.length;
           }
 
           if (resp.acceptedCount > 0) {
             updateClientStage(
               'FRAME_TRANSPORT_ACTIVE',
               resp.droppedCount > 0 || resp.rejectedCount > 0 ? 'degraded' : 'passed',
-              `Sent ${clientDiagRef.current.counts.sentFrames} frames (${computeRollingFps(recentTransportTimesRef, nowTransportMs)} FPS binary)`
+              `Batch ${resp.requestId || requestId}: ${resp.acceptedCount}/${batch.length} accepted (${resp.latencyMs}ms, ${transportRateCounterRef.current.computeFps()} FPS)`
             );
           } else {
             updateClientStage(
               'FRAME_TRANSPORT_ACTIVE',
               resp.httpStatus === 400 ? 'degraded' : 'failed',
-              resp.errorMessage || `Batch transport returned HTTP ${resp.httpStatus}`
+              resp.errorMessage || `Batch ${requestId} failed (HTTP ${resp.httpStatus})`
             );
           }
 
@@ -687,15 +958,27 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
             };
 
             const st = enrichedSignals.state;
+            const errCode = enrichedSignals.sdkError?.code;
             const lbl = enrichedSignals.sdkError?.label || '';
-            const isRecoverableFrameNotice =
-              resp.httpStatus === 400 &&
-              (enrichedSignals.sdkError?.code === 9 ||
-                enrichedSignals.sdkError?.code === 10 ||
-                enrichedSignals.sdkError?.code === 11);
+
+            // Timestamp gap on server: NEVER hammer a wedged session with 180 more failing frames; recover cleanly
+            if (
+              errCode === 11 ||
+              lbl === 'kTimestampGap' ||
+              resp.requiresSessionRestart
+            ) {
+              setSignals(enrichedSignals);
+              void recoverSessionAfterTimestampGap(
+                enrichedSignals.sdkError?.message || 'Server reported TIMESTAMP_GAP'
+              );
+              return;
+            }
+
+            const isTransientNonGapFrameNotice =
+              resp.httpStatus === 400 && (errCode === 9 || errCode === 10);
 
             if (
-              !isRecoverableFrameNotice &&
+              !isTransientNonGapFrameNotice &&
               (st === 'AUTHENTICATION_FAILED' ||
                 st === 'CREDENTIAL_NOT_CONFIGURED' ||
                 st === 'SDK_UNAVAILABLE' ||
@@ -746,20 +1029,202 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
             setSignals(enrichedSignals);
           }
 
-          shouldContinue = queuedFramesRef.current.length >= 2;
+          shouldContinue = frameQueueRef.current.length >= 1;
         } finally {
+          activeAbortControllersRef.current.delete(controller);
           if (dispatchGeneration === sessionGenerationRef.current) {
             frameInFlightRef.current = false;
-            if (shouldContinue && !isPausedRef.current && sdkSessionIdRef.current === sessionId) {
+            if (
+              shouldContinue &&
+              !isPausedRef.current &&
+              !isRecoveringGapRef.current &&
+              sdkSessionIdRef.current === sessionId
+            ) {
               void flushQueue();
             }
           }
         }
       };
 
+      // Step 7a: Actual video-frame capture via requestVideoFrameCallback (primary) + rAF fallback.
+      // Never duplicates identical frames with synthetic timestamps; enforces backpressure BEFORE queuing.
+      let lastCapturePerfMs = 0;
+      let lastCapturedVideoTime = -1;
+      let lastPresentedFrames = -1;
+
+      const processCapturedVideoTick = (
+        captureClockMs: number,
+        source: CaptureClockSource,
+        presentedFrames?: number
+      ) => {
+        if (
+          runGeneration !== sessionGenerationRef.current ||
+          !mountedRef.current ||
+          isPausedRef.current ||
+          isRecoveringGapRef.current
+        ) {
+          return;
+        }
+
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (!video || !canvas || !sdkSessionIdRef.current) return;
+
+        // Avoid re-capturing identical paused/unadvanced video frames
+        if (typeof presentedFrames === 'number' && presentedFrames === lastPresentedFrames) {
+          return;
+        }
+        if (source === 'raf_fallback' && video.currentTime === lastCapturedVideoTime) {
+          return;
+        }
+
+        const guidance = frameQueueRef.current.getBackpressureGuidance(
+          smoothedLatencyMsRef.current,
+          Date.now()
+        );
+        if (guidance.requiresStreamReset) {
+          void recoverSessionAfterTimestampGap(guidance.reason || 'Queue age approached 2s ceiling');
+          return;
+        }
+        if (guidance.pauseCapture) {
+          updateClientStage(
+            'FRAME_TRANSPORT_ACTIVE',
+            'degraded',
+            guidance.reason || 'Upload backpressure paused capture cleanly.'
+          );
+          return;
+        }
+
+        if (lastCapturePerfMs > 0 && captureClockMs - lastCapturePerfMs < guidance.targetIntervalMs) {
+          return;
+        }
+
+        const targetWidth =
+          guidance.targetWidth === BACKPRESSURE_CAPTURE_WIDTH
+            ? BACKPRESSURE_CAPTURE_WIDTH
+            : DEFAULT_CAPTURE_TARGET_WIDTH;
+        const packed = VitalGardenClientService.extractRgbBytesFromVideo(video, canvas, targetWidth);
+        if (!packed) {
+          clientDiagRef.current.counts.clientDroppedFrames += 1;
+          updateClientStage(
+            'FRAME_CAPTURE_ACTIVE',
+            'degraded',
+            `Waiting for decoded video frame (readyState=${video.readyState}, ${video.videoWidth}x${video.videoHeight}).`
+          );
+          return;
+        }
+
+        lastCapturePerfMs = captureClockMs;
+        lastCapturedVideoTime = video.currentTime;
+        if (typeof presentedFrames === 'number') {
+          lastPresentedFrames = presentedFrames;
+        }
+        captureClockSourceRef.current = source;
+
+        if (packed.isBlankOrCorrupt) {
+          blankFramesRef.current += 1;
+          clientDiagRef.current.counts.clientDroppedFrames += 1;
+          lastFrameQualityRef.current = {
+            width: packed.width,
+            height: packed.height,
+            stride: packed.stride,
+            byteLength: packed.rgb.byteLength,
+            meanLuma: packed.meanLuma,
+            lumaSpread: packed.lumaSpread,
+            frameValid: false,
+            captureSource: source,
+          };
+          updateClientStage(
+            'FRAME_CAPTURE_ACTIVE',
+            'degraded',
+            packed.qualityReason || 'Camera frame appears blank or occluded.'
+          );
+          return;
+        }
+
+        if (packed.isLowLight) {
+          lowLightFramesRef.current += 1;
+        }
+
+        const tsEval = timestampTrackerRef.current.nextFromMonotonicMs(captureClockMs, Date.now());
+        if (!tsEval.ok) {
+          clientDiagRef.current.counts.clientDroppedFrames += 1;
+          if (tsEval.reason === 'TIMESTAMP_GAP') {
+            void recoverSessionAfterTimestampGap(
+              tsEval.detail || 'Capture timestamp gap exceeded safe threshold'
+            );
+          }
+          return;
+        }
+
+        const enqueued = frameQueueRef.current.enqueue({
+          rgb: packed.rgb,
+          width: packed.width,
+          height: packed.height,
+          stride: packed.stride,
+          timestampUs: tsEval.timestampUs,
+          enqueuedAtMs: Date.now(),
+          meanLuma: packed.meanLuma,
+          lumaSpread: packed.lumaSpread,
+          captureSource: source,
+        });
+        if (!enqueued) {
+          clientDiagRef.current.counts.clientDroppedFrames += 1;
+          return;
+        }
+
+        lastFrameQualityRef.current = {
+          width: packed.width,
+          height: packed.height,
+          stride: packed.stride,
+          byteLength: packed.rgb.byteLength,
+          meanLuma: packed.meanLuma,
+          lumaSpread: packed.lumaSpread,
+          frameValid: true,
+          captureSource: source,
+        };
+        clientDiagRef.current.counts.capturedFrames += 1;
+        clientDiagRef.current.timestamps.lastClientFrameTsUs = tsEval.timestampUs;
+        captureRateCounterRef.current.record(1, Date.now());
+        updateClientStage(
+          'FRAME_CAPTURE_ACTIVE',
+          'passed',
+          `Capturing ${packed.width}x${packed.height} RGB (${source}, luma ${packed.meanLuma}) at ${captureRateCounterRef.current.computeFps()} FPS.`
+        );
+
+        if (!frameInFlightRef.current && frameQueueRef.current.length >= 2) {
+          void flushQueue();
+        }
+      };
+
+      const rvfcVideo = videoRef.current as (HTMLVideoElement & {
+        requestVideoFrameCallback?: (
+          cb: (now: number, metadata: { presentedFrames?: number; expectedDisplayTime?: number }) => void
+        ) => number;
+      }) | null;
+
+      if (rvfcVideo && typeof rvfcVideo.requestVideoFrameCallback === 'function') {
+        const onRvfcFrame = (
+          nowPerfMs: number,
+          metadata: { presentedFrames?: number; expectedDisplayTime?: number }
+        ) => {
+          if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) return;
+          captureRvfcHandleRef.current = rvfcVideo.requestVideoFrameCallback!(onRvfcFrame);
+          processCapturedVideoTick(nowPerfMs, 'rvfc', metadata?.presentedFrames);
+        };
+        captureRvfcHandleRef.current = rvfcVideo.requestVideoFrameCallback(onRvfcFrame);
+      } else {
+        const captureLoop = (nowPerfMs: number) => {
+          if (runGeneration !== sessionGenerationRef.current || !mountedRef.current) return;
+          captureRafRef.current = window.requestAnimationFrame(captureLoop);
+          processCapturedVideoTick(nowPerfMs, 'raf_fallback');
+        };
+        captureRafRef.current = window.requestAnimationFrame(captureLoop);
+      }
+
       frameIntervalRef.current = window.setInterval(() => {
         void flushQueue();
-      }, 90);
+      }, 45);
     } finally {
       isStartingRef.current = false;
       if (mountedRef.current) {
@@ -767,8 +1232,8 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       }
     }
   }, [
+    abortInFlightBatches,
     cleanupHardwareAndSdk,
-    computeRollingFps,
     consent.cameraConsentGranted,
     consent.consentVersion,
     consent.telemetryEnabled,

@@ -18,6 +18,10 @@ import {
   type VitalGardenSdkReadiness,
   type VitalGardenSessionMode,
 } from '../types/vitalGarden';
+import {
+  DEFAULT_CAPTURE_TARGET_WIDTH,
+  analyzeRgbFrameQuality,
+} from './vitalGardenPipelineUtils';
 
 export type CameraAcquisitionResult =
   | { ok: true; stream: MediaStream }
@@ -181,6 +185,44 @@ export function buildDemoSimulationSignals(elapsedSeconds: number): VitalGardenL
 }
 
 let cachedTokenProvider: (() => Promise<string | null>) | null = null;
+let cachedTokenValue: string | null = null;
+let cachedTokenFetchedAtMs = 0;
+let inFlightTokenPromise: Promise<string | null> | null = null;
+const TOKEN_CACHE_TTL_MS = 25_000;
+
+export function invalidateVitalGardenAuthCache(): void {
+  cachedTokenValue = null;
+  cachedTokenFetchedAtMs = 0;
+}
+
+async function resolveCachedFirebaseToken(): Promise<string | null> {
+  const now = Date.now();
+  if (cachedTokenFetchedAtMs > 0 && now - cachedTokenFetchedAtMs < TOKEN_CACHE_TTL_MS) {
+    return cachedTokenValue;
+  }
+  if (inFlightTokenPromise) {
+    return inFlightTokenPromise;
+  }
+  inFlightTokenPromise = (async () => {
+    try {
+      if (!cachedTokenProvider) {
+        const mod = await import('./firebase');
+        cachedTokenProvider = mod.getFirebaseIdToken;
+      }
+      const token = await cachedTokenProvider();
+      cachedTokenValue = token || null;
+      cachedTokenFetchedAtMs = Date.now();
+      return cachedTokenValue;
+    } catch {
+      cachedTokenValue = null;
+      cachedTokenFetchedAtMs = Date.now();
+      return null;
+    } finally {
+      inFlightTokenPromise = null;
+    }
+  })();
+  return inFlightTokenPromise;
+}
 
 async function buildVitalGardenHeaders(
   sessionToken?: string | null,
@@ -191,17 +233,9 @@ async function buildVitalGardenHeaders(
     headers['X-VitalGarden-Session-Token'] = sessionToken;
   }
   if (typeof window === 'undefined') return headers;
-  try {
-    if (!cachedTokenProvider) {
-      const mod = await import('./firebase');
-      cachedTokenProvider = mod.getFirebaseIdToken;
-    }
-    const token = await cachedTokenProvider();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-  } catch {
-    // Guest sandbox mode (no Firebase user signed in)
+  const token = await resolveCachedFirebaseToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   return headers;
 }
@@ -275,9 +309,19 @@ export class VitalGardenClientService {
   public static extractRgbBytesFromVideo(
     video: HTMLVideoElement,
     canvas: HTMLCanvasElement,
-    targetWidth = 192,
+    targetWidth = DEFAULT_CAPTURE_TARGET_WIDTH,
     explicitHeight?: number
-  ): { rgb: Uint8Array; width: number; height: number; stride: number } | null {
+  ): {
+    rgb: Uint8Array;
+    width: number;
+    height: number;
+    stride: number;
+    meanLuma: number;
+    lumaSpread: number;
+    isBlankOrCorrupt: boolean;
+    isLowLight: boolean;
+    qualityReason: string | null;
+  } | null {
     if (
       video.readyState < 2 ||
       video.paused ||
@@ -288,11 +332,12 @@ export class VitalGardenClientService {
       return null;
     }
 
+    const boundedTargetWidth = Math.min(targetWidth, Math.max(160, video.videoWidth));
     const rawHeight =
       explicitHeight ||
-      Math.round((video.videoHeight / Math.max(1, video.videoWidth)) * targetWidth);
+      Math.round((video.videoHeight / Math.max(1, video.videoWidth)) * boundedTargetWidth);
     // Keep even integer dimensions bounded to safe SmartSpectra frame ceiling
-    const width = Math.max(160, Math.min(640, targetWidth - (targetWidth % 2)));
+    const width = Math.max(160, Math.min(640, boundedTargetWidth - (boundedTargetWidth % 2)));
     const height = Math.max(120, Math.min(480, rawHeight - (rawHeight % 2)));
 
     if (canvas.width !== width) canvas.width = width;
@@ -311,11 +356,18 @@ export class VitalGardenClientService {
       rgb[j++] = rgba[i + 2];
     }
 
+    const quality = analyzeRgbFrameQuality(rgb, width, height, width * 3);
+
     return {
       rgb,
       width,
       height,
       stride: width * 3,
+      meanLuma: quality.meanLuma,
+      lumaSpread: quality.lumaSpread,
+      isBlankOrCorrupt: quality.isBlankOrCorrupt,
+      isLowLight: quality.isLowLight,
+      qualityReason: quality.reason,
     };
   }
 
@@ -400,6 +452,8 @@ export class VitalGardenClientService {
   public static async sendLiveFrameBatch(params: {
     sessionId: string;
     sessionToken?: string | null;
+    requestId?: string;
+    signal?: AbortSignal;
     frames: Array<{
       frameBase64: string;
       width: number;
@@ -412,27 +466,52 @@ export class VitalGardenClientService {
     acceptedCount: number;
     droppedCount: number;
     rejectedCount: number;
+    serverReceivedCount: number;
     httpStatus: number;
+    requestId?: string;
+    latencyMs: number;
+    aborted?: boolean;
+    requiresSessionRestart?: boolean;
     signals: VitalGardenLiveSignals;
     errorMessage?: string;
   }> {
+    const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const requestId = params.requestId || `vgb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     try {
+      const headers = await buildVitalGardenHeaders(params.sessionToken);
+      headers['X-VitalGarden-Request-Id'] = requestId;
       const res = await fetch('/api/vitalgarden/session/frames', {
         method: 'POST',
-        headers: await buildVitalGardenHeaders(params.sessionToken),
+        headers,
+        signal: params.signal,
         body: JSON.stringify({
           sessionId: params.sessionId,
+          requestId,
           frames: params.frames,
         }),
       });
+      if (res.status === 401) {
+        invalidateVitalGardenAuthCache();
+      }
+      const latencyMs = Math.max(
+        0,
+        Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startMs)
+      );
       const json = await res.json();
       if (json?.signals) {
+        const acceptedCount = Number(json.acceptedCount ?? (json.accepted ? params.frames.length : 0));
+        const droppedCount = Number(json.droppedCount ?? 0);
+        const rejectedCount = Number(json.rejectedCount ?? 0);
         return {
           accepted: Boolean(json.accepted),
-          acceptedCount: Number(json.acceptedCount ?? (json.accepted ? params.frames.length : 0)),
-          droppedCount: Number(json.droppedCount ?? 0),
-          rejectedCount: Number(json.rejectedCount ?? 0),
+          acceptedCount,
+          droppedCount,
+          rejectedCount,
+          serverReceivedCount: Number(json.serverReceivedCount ?? acceptedCount + droppedCount + rejectedCount),
           httpStatus: res.status,
+          requestId: json.requestId || requestId,
+          latencyMs,
+          requiresSessionRestart: Boolean(json.requiresSessionRestart),
           signals: json.signals as VitalGardenLiveSignals,
           ...(json.errorMessage ? { errorMessage: String(json.errorMessage) } : {}),
         };
@@ -450,25 +529,37 @@ export class VitalGardenClientService {
         acceptedCount: 0,
         droppedCount: 0,
         rejectedCount: params.frames.length,
+        serverReceivedCount: 0,
         httpStatus: res.status,
+        requestId,
+        latencyMs,
         signals: errSignals,
         errorMessage: errSignals.sdkError.message,
       };
     } catch (err: any) {
-      const errSignals = createUnavailableLiveSignals('ERROR');
+      const latencyMs = Math.max(
+        0,
+        Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startMs)
+      );
+      const aborted = err?.name === 'AbortError';
+      const errSignals = createUnavailableLiveSignals(aborted ? 'SESSION_STOPPED' : 'ERROR');
       errSignals.sdkError = {
         code: 5,
-        label: 'NETWORK_ERROR',
+        label: aborted ? 'REQUEST_ABORTED' : 'NETWORK_ERROR',
         category: 'NETWORK_ERROR',
-        message: err?.message || 'Failed to upload frame batch to VitalGarden server.',
-        retryable: true,
+        message: aborted ? 'In-flight batch cancelled cleanly.' : err?.message || 'Failed to upload frame batch to VitalGarden server.',
+        retryable: !aborted,
       };
       return {
         accepted: false,
         acceptedCount: 0,
         droppedCount: 0,
         rejectedCount: params.frames.length,
+        serverReceivedCount: 0,
         httpStatus: 0,
+        requestId,
+        latencyMs,
+        aborted,
         signals: errSignals,
         errorMessage: errSignals.sdkError.message,
       };
@@ -516,6 +607,8 @@ export class VitalGardenClientService {
   public static async sendLiveFrameBinaryBatch(params: {
     sessionId: string;
     sessionToken?: string | null;
+    requestId?: string;
+    signal?: AbortSignal;
     frames: Array<{
       rgb: Uint8Array;
       width: number;
@@ -528,30 +621,53 @@ export class VitalGardenClientService {
     acceptedCount: number;
     droppedCount: number;
     rejectedCount: number;
+    serverReceivedCount: number;
     httpStatus: number;
+    requestId?: string;
+    latencyMs: number;
+    aborted?: boolean;
+    requiresSessionRestart?: boolean;
     signals: VitalGardenLiveSignals;
     errorMessage?: string;
   }> {
+    const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const requestId = params.requestId || `vgbin_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     try {
       const headers = await buildVitalGardenHeaders(
         params.sessionToken,
         'application/octet-stream'
       );
       headers['X-VitalGarden-Session-Id'] = params.sessionId;
+      headers['X-VitalGarden-Request-Id'] = requestId;
       const body = VitalGardenClientService.encodeBinaryFrameBatch(params.frames);
       const res = await fetch('/api/vitalgarden/session/frames-bin', {
         method: 'POST',
         headers,
+        signal: params.signal,
         body,
       });
+      if (res.status === 401) {
+        invalidateVitalGardenAuthCache();
+      }
+      const latencyMs = Math.max(
+        0,
+        Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startMs)
+      );
       const json = await res.json();
       if (json?.signals) {
+        const acceptedCount = Number(json.acceptedCount ?? (json.accepted ? params.frames.length : 0));
+        const droppedCount = Number(json.droppedCount ?? 0);
+        const rejectedCount = Number(json.rejectedCount ?? 0);
         return {
           accepted: Boolean(json.accepted),
-          acceptedCount: Number(json.acceptedCount ?? (json.accepted ? params.frames.length : 0)),
-          droppedCount: Number(json.droppedCount ?? 0),
-          rejectedCount: Number(json.rejectedCount ?? 0),
+          acceptedCount,
+          droppedCount,
+          rejectedCount,
+          serverReceivedCount: Number(json.serverReceivedCount ?? acceptedCount + droppedCount + rejectedCount),
           httpStatus: res.status,
+          requestId: json.requestId || requestId,
+          latencyMs,
+          requiresSessionRestart: Boolean(json.requiresSessionRestart),
           signals: json.signals as VitalGardenLiveSignals,
           ...(json.errorMessage ? { errorMessage: String(json.errorMessage) } : {}),
         };
@@ -569,25 +685,37 @@ export class VitalGardenClientService {
         acceptedCount: 0,
         droppedCount: 0,
         rejectedCount: params.frames.length,
+        serverReceivedCount: 0,
         httpStatus: res.status,
+        requestId,
+        latencyMs,
         signals: errSignals,
         errorMessage: errSignals.sdkError.message,
       };
     } catch (err: any) {
-      const errSignals = createUnavailableLiveSignals('ERROR');
+      const latencyMs = Math.max(
+        0,
+        Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startMs)
+      );
+      const aborted = err?.name === 'AbortError';
+      const errSignals = createUnavailableLiveSignals(aborted ? 'SESSION_STOPPED' : 'ERROR');
       errSignals.sdkError = {
         code: 5,
-        label: 'NETWORK_ERROR',
+        label: aborted ? 'REQUEST_ABORTED' : 'NETWORK_ERROR',
         category: 'NETWORK_ERROR',
-        message: err?.message || 'Failed to upload binary frame batch to VitalGarden server.',
-        retryable: true,
+        message: aborted ? 'In-flight binary batch cancelled cleanly.' : err?.message || 'Failed to upload binary frame batch to VitalGarden server.',
+        retryable: !aborted,
       };
       return {
         accepted: false,
         acceptedCount: 0,
         droppedCount: 0,
         rejectedCount: params.frames.length,
+        serverReceivedCount: 0,
         httpStatus: 0,
+        requestId,
+        latencyMs,
+        aborted,
         signals: errSignals,
         errorMessage: errSignals.sdkError.message,
       };

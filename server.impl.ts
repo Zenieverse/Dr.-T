@@ -5598,10 +5598,14 @@ app.post('/api/vitalgarden/session/frames', async (req, res) => {
     enforceVitalGardenMaxBytes(req, 8_000_000);
     const actor = await resolveVitalGardenActor(req);
     checkRateLimit(`vg-frames:${actor.ownerScope}`, 600, 60_000);
-    const { sessionId, sessionToken: bodyToken, frames } = req.body || {};
+    const { sessionId, sessionToken: bodyToken, requestId: bodyRequestId, frames } = req.body || {};
     const headerToken = typeof req.headers['x-vitalgarden-session-token'] === 'string'
       ? req.headers['x-vitalgarden-session-token'].trim()
       : undefined;
+    const headerRequestId = typeof req.headers['x-vitalgarden-request-id'] === 'string'
+      ? req.headers['x-vitalgarden-request-id'].trim().slice(0, 64)
+      : undefined;
+    const requestId = headerRequestId || (typeof bodyRequestId === 'string' ? bodyRequestId.trim().slice(0, 64) : undefined);
     const sessionToken = headerToken || (typeof bodyToken === 'string' ? bodyToken.trim() : undefined);
 
     if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 96) {
@@ -5669,6 +5673,7 @@ app.post('/api/vitalgarden/session/frames', async (req, res) => {
       sessionId,
       sessionToken,
       ownerScope: actor.ownerScope,
+      ...(requestId ? { requestId } : {}),
       frames: decodedFrames,
     });
     return res.status(result.status || 200).json(result);
@@ -5707,6 +5712,10 @@ app.post(
         typeof req.headers['x-vitalgarden-session-token'] === 'string'
           ? req.headers['x-vitalgarden-session-token'].trim()
           : '';
+      const requestId =
+        typeof req.headers['x-vitalgarden-request-id'] === 'string'
+          ? req.headers['x-vitalgarden-request-id'].trim().slice(0, 64)
+          : undefined;
 
       if (!sessionId || sessionId.length > 96) {
         return res.status(400).json({
@@ -5813,6 +5822,7 @@ app.post(
         sessionId,
         sessionToken,
         ownerScope: actor.ownerScope,
+        ...(requestId ? { requestId } : {}),
         frames: decodedFrames,
       });
       return res.status(result.status || 200).json(result);

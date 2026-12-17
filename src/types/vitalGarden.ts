@@ -129,12 +129,22 @@ export interface VitalGardenRuntimeDiagnosticDetails {
     height: number;
     stride: number;
     byteLength: number;
+    pixelFormat?: 'RGB' | 'RGBA';
+    mirroredPreviewOnly?: boolean;
+    meanLuma?: number;
+    lumaSpread?: number;
+    frameValid?: boolean;
+    captureSource?: 'rvfc' | 'raf_fallback';
   } | null;
   timestampStats: {
     minDeltaUs: number | null;
     maxDeltaUs: number | null;
     lastDeltaUs: number | null;
     monotonicViolations: number;
+    gapViolations?: number;
+    lastGapDeltaUs?: number | null;
+    lastGapReason?: string | null;
+    maxAllowedGapUs?: number;
   };
   nativeLifecycle: {
     preSubmitStatus: string | null;
@@ -145,6 +155,15 @@ export interface VitalGardenRuntimeDiagnosticDetails {
     lastValidationLabel: string | null;
     originalSdkMessage: string | null;
     retryable: boolean | null;
+    recoveryAttempts?: number;
+    recoveryReason?: string | null;
+  };
+  faceValidation?: {
+    consecutiveNoFaceCount: number;
+    lastValidFaceAtIso: string | null;
+    lowLightFrames: number;
+    blankFrames: number;
+    guidanceHint: string | null;
   };
 }
 
@@ -153,17 +172,26 @@ export interface VitalGardenPipelineDiagnostics {
   stages: Record<VitalGardenPipelineStageKey, VitalGardenPipelineStageEntry>;
   counts: {
     capturedFrames: number;
+    queuedFrames?: number;
+    dispatchedFrames?: number;
+    dispatchedBatches?: number;
+    failedBatches?: number;
     sentFrames: number;
     clientDroppedFrames: number;
+    blankOrInvalidFrames?: number;
     serverReceivedFrames: number;
+    validatedOkFrames?: number;
+    submittedToSdkFrames?: number;
     sdkAcceptedFrames: number;
     sdkDroppedFrames: number;
     sdkRejectedFrames: number;
     decodedPackets: number;
+    timestampGapEvents?: number;
   };
   fps: {
     captureFps: number;
     transportFps: number;
+    serverReceiptFps?: number;
     sdkInputFps: number;
   };
   timestamps: {
@@ -171,6 +199,12 @@ export interface VitalGardenPipelineDiagnostics {
     lastServerFrameTsUs: number | null;
     lastFrameSentThroughTsUs: number | null;
     lastMetricsReceivedAtIso: string | null;
+    oldestQueuedFrameAgeMs?: number | null;
+    lastBatchLatencyMs?: number | null;
+    lastRequestId?: string | null;
+    captureClockSource?: 'rvfc' | 'raf_fallback' | 'none';
+    lastGapDeltaUs?: number | null;
+    lastGapOffendingTsUs?: number | null;
   };
   frameSentThroughCount: number;
   frameDroppedThroughCount: number;
@@ -378,17 +412,26 @@ export function createEmptyPipelineDiagnostics(): VitalGardenPipelineDiagnostics
     stages,
     counts: {
       capturedFrames: 0,
+      queuedFrames: 0,
+      dispatchedFrames: 0,
+      dispatchedBatches: 0,
+      failedBatches: 0,
       sentFrames: 0,
       clientDroppedFrames: 0,
+      blankOrInvalidFrames: 0,
       serverReceivedFrames: 0,
+      validatedOkFrames: 0,
+      submittedToSdkFrames: 0,
       sdkAcceptedFrames: 0,
       sdkDroppedFrames: 0,
       sdkRejectedFrames: 0,
       decodedPackets: 0,
+      timestampGapEvents: 0,
     },
     fps: {
       captureFps: 0,
       transportFps: 0,
+      serverReceiptFps: 0,
       sdkInputFps: 0,
     },
     timestamps: {
@@ -396,6 +439,12 @@ export function createEmptyPipelineDiagnostics(): VitalGardenPipelineDiagnostics
       lastServerFrameTsUs: null,
       lastFrameSentThroughTsUs: null,
       lastMetricsReceivedAtIso: null,
+      oldestQueuedFrameAgeMs: null,
+      lastBatchLatencyMs: null,
+      lastRequestId: null,
+      captureClockSource: 'none',
+      lastGapDeltaUs: null,
+      lastGapOffendingTsUs: null,
     },
     frameSentThroughCount: 0,
     frameDroppedThroughCount: 0,
@@ -413,6 +462,10 @@ export function createEmptyPipelineDiagnostics(): VitalGardenPipelineDiagnostics
         maxDeltaUs: null,
         lastDeltaUs: null,
         monotonicViolations: 0,
+        gapViolations: 0,
+        lastGapDeltaUs: null,
+        lastGapReason: null,
+        maxAllowedGapUs: 2_000_000,
       },
       nativeLifecycle: {
         preSubmitStatus: null,
@@ -423,6 +476,15 @@ export function createEmptyPipelineDiagnostics(): VitalGardenPipelineDiagnostics
         lastValidationLabel: null,
         originalSdkMessage: null,
         retryable: null,
+        recoveryAttempts: 0,
+        recoveryReason: null,
+      },
+      faceValidation: {
+        consecutiveNoFaceCount: 0,
+        lastValidFaceAtIso: null,
+        lowLightFrames: 0,
+        blankFrames: 0,
+        guidanceHint: null,
       },
     },
   };
