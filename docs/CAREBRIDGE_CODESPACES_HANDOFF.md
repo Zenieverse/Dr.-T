@@ -168,7 +168,7 @@ No Forge registration, deployment, installation, live Rovo availability, screens
 
 ## Optional GitHub Actions development deployment (added 2026-12-17)
 
-The repository includes `.github/workflows/carebridge-forge-deploy-dev.yml`, a manual-only development deploy path. Configure GitHub Actions environment `carebridge-development` with secrets `FORGE_EMAIL` and `FORGE_API_TOKEN` (Atlassian email and scoped API token). Never paste or commit these values.
+The repository includes `.github/workflows/carebridge-forge-deploy-dev.yml`, a manual-only development deploy path. The workflow prints the exact Jira and Confluence installation commands after a successful development deployment; it does not execute those installs. Configure GitHub Actions environment `carebridge-development` with secrets `FORGE_EMAIL` and `FORGE_API_TOKEN` (Atlassian email and scoped API token). Never paste or commit these values.
 
 Preconditions:
 - An authorized owner has verified whether a CareBridge app already exists in Developer Console and recovered its App ID, or registered it once if absent.
