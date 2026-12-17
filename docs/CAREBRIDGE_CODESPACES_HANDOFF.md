@@ -129,3 +129,19 @@ Use separate statuses:
 | Signed-in browser tested | Full authenticated user journey is completed |
 
 Never describe a feature as connected, deployed, installed, or verified solely because its source code or manifest exists.
+
+
+## Latest verified handoff — 2026-12-17 (after PR #29)
+
+**GitHub baseline:** `main` at `5ef83de068013b0aae458b99fcd93e164229135a`.
+
+**Closed engineering blocker:** PR #29 merged the Jira list-summary privacy bypass fix. CareBridge Forge Verification run #57 passed on the exact merge commit. The run completed dependency install, TypeScript typecheck, backend build + approval/security tests, Custom UI bundle build, manifest structural/registration-gate validation, Rovo agent/function-key limits, and explanatory registration-gate checks.
+
+**Still blocked by authenticated Atlassian owner action:** `apps/carebridge-forge/manifest.yml` still has the intentional placeholder `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. CI's registration-gate check is not app registration. In an authenticated Codespace:
+1. Run `forge login`, then `forge whoami`.
+2. Inspect the Atlassian Developer Console and `forge install list` for an existing CareBridge registration. Recover that exact App ID if found. Compare it against HatBridge's ID; never reuse it.
+3. Only if no CareBridge app exists, run `forge register` once from `apps/carebridge-forge/`.
+4. Verify the real CareBridge ARI is written to the manifest, then run `npm ci`, `npm run build:ui`, `npm run typecheck`, `npm run validate:manifest`, and authenticated `forge lint`.
+5. Only after all checks pass, run `forge deploy -e development`, install for Jira and Confluence on `zenieverse.atlassian.net`, and confirm both installations using `forge install list`.
+
+Then exercise the five manifest surfaces and four Rovo actions using authorized synthetic data. Keep JSM request `CR2-1` unchanged. Capture real screenshots and a demo under five minutes; complete Devpost submission before December 22, 2026, 12:00 PM Pacific Time. No live installation, Rovo availability, screenshots, video, or submission is claimed by this repository handoff.
