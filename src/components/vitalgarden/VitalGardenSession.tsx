@@ -120,7 +120,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
   const lastSyncedReadinessKeyRef = useRef<string>('');
   const clientDiagRef = useRef<VitalGardenPipelineDiagnostics>(createEmptyPipelineDiagnostics());
   const queuedFramesRef = useRef<
-    Array<{ frameBase64: string; width: number; height: number; stride: number; timestampUs: number }>
+    Array<{ rgb: Uint8Array; width: number; height: number; stride: number; timestampUs: number }>
   >([]);
   const recentCaptureTimesRef = useRef<number[]>([]);
   const recentTransportTimesRef = useRef<number[]>([]);
@@ -568,8 +568,8 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         setElapsedSeconds(Math.floor(elapsed));
       }, 1000);
 
-      // Step 7a: ~30 FPS visible-video capture loop (~33ms interval via requestAnimationFrame)
-      // SmartSpectra native FPS_NR_EFF enforces >= 20.0 FPS effective input rate; keeping capture >= 24 FPS avoids kProcessingFailed.
+      // Step 7a: ~28-30 FPS visible-video capture loop via requestAnimationFrame
+      // SmartSpectra native FPS_NR_EFF enforces >= 20.0 FPS effective input rate; keeping capture >= 25 FPS avoids kProcessingFailed.
       let lastCapturePerfMs = 0;
       let lastCapturedVideoTime = -1;
       const captureLoop = (nowPerfMs: number) => {
@@ -579,21 +579,21 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         captureRafRef.current = window.requestAnimationFrame(captureLoop);
 
         if (isPausedRef.current) return;
-        if (nowPerfMs - lastCapturePerfMs < 32) return;
+        if (nowPerfMs - lastCapturePerfMs < 29) return;
 
         const video = videoRef.current;
         const canvas = canvasRef.current;
         if (!video || !canvas || !sdkSessionIdRef.current) return;
 
-        // Avoid tight spin on identical video.currentTime while maintaining >= 23.8 FPS minimum cadence for FPS_NR_EFF
+        // Avoid tight spin on identical video.currentTime while never skipping 60Hz ticks into a >=50ms (<=20 FPS) stall
         if (
           video.currentTime === lastCapturedVideoTime &&
-          nowPerfMs - lastCapturePerfMs < 42
+          nowPerfMs - lastCapturePerfMs < 36
         ) {
           return;
         }
 
-        const packed = VitalGardenClientService.extractRgbBase64FromVideo(video, canvas, 240);
+        const packed = VitalGardenClientService.extractRgbBytesFromVideo(video, canvas, 192);
         if (!packed) {
           clientDiagRef.current.counts.clientDroppedFrames += 1;
           updateClientStage(
@@ -613,7 +613,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         );
         lastTimestampUsRef.current = nextTs;
 
-        if (queuedFramesRef.current.length >= 24) {
+        if (queuedFramesRef.current.length >= 45) {
           queuedFramesRef.current.shift();
           clientDiagRef.current.counts.clientDroppedFrames += 1;
         }
@@ -633,17 +633,18 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
       };
       captureRafRef.current = window.requestAnimationFrame(captureLoop);
 
-      // Step 7b: Micro-batch server transport (flushes up to 10 frames every ~150ms -> ~25-30 FPS sustained)
-      frameIntervalRef.current = window.setInterval(async () => {
+      // Step 7b: Low-overhead binary micro-batch server transport (flushes up to 6 frames continuously -> sustained >25 FPS)
+      const flushQueue = async () => {
         if (isPausedRef.current || frameInFlightRef.current) return;
         const sessionId = sdkSessionIdRef.current;
         if (!sessionId || queuedFramesRef.current.length === 0) return;
 
-        const batch = queuedFramesRef.current.splice(0, 10);
+        const batch = queuedFramesRef.current.splice(0, 6);
         const dispatchGeneration = runGeneration;
         frameInFlightRef.current = true;
+        let shouldContinue = false;
         try {
-          const resp = await VitalGardenClientService.sendLiveFrameBatch({
+          const resp = await VitalGardenClientService.sendLiveFrameBinaryBatch({
             sessionId,
             sessionToken: sdkSessionTokenRef.current,
             frames: batch,
@@ -668,7 +669,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
             updateClientStage(
               'FRAME_TRANSPORT_ACTIVE',
               resp.droppedCount > 0 || resp.rejectedCount > 0 ? 'degraded' : 'passed',
-              `Sent ${clientDiagRef.current.counts.sentFrames} frames (${computeRollingFps(recentTransportTimesRef, nowTransportMs)} FPS)`
+              `Sent ${clientDiagRef.current.counts.sentFrames} frames (${computeRollingFps(recentTransportTimesRef, nowTransportMs)} FPS binary)`
             );
           } else {
             updateClientStage(
@@ -744,12 +745,21 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
             lastQualityRef.current = enrichedSignals.signalQualityStatus;
             setSignals(enrichedSignals);
           }
+
+          shouldContinue = queuedFramesRef.current.length >= 2;
         } finally {
           if (dispatchGeneration === sessionGenerationRef.current) {
             frameInFlightRef.current = false;
+            if (shouldContinue && !isPausedRef.current && sdkSessionIdRef.current === sessionId) {
+              void flushQueue();
+            }
           }
         }
-      }, 150);
+      };
+
+      frameIntervalRef.current = window.setInterval(() => {
+        void flushQueue();
+      }, 90);
     } finally {
       isStartingRef.current = false;
       if (mountedRef.current) {

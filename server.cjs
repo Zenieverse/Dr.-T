@@ -177611,7 +177611,29 @@ function createEmptyPipelineDiagnostics() {
     authVerified: false,
     errorCategory: "NONE",
     errorCode: null,
-    lastUpdatedIso: nowIso
+    lastUpdatedIso: nowIso,
+    runtimeDetails: {
+      runtimeMode: "cpu_respiratory",
+      vulkanSupported: false,
+      requestedMetrics: [],
+      lastFrameSpec: null,
+      timestampStats: {
+        minDeltaUs: null,
+        maxDeltaUs: null,
+        lastDeltaUs: null,
+        monotonicViolations: 0
+      },
+      nativeLifecycle: {
+        preSubmitStatus: null,
+        postSubmitStatus: null,
+        stoppedOrDestroyed: false,
+        failureStage: null,
+        lastValidationCode: null,
+        lastValidationLabel: null,
+        originalSdkMessage: null,
+        retryable: null
+      }
+    }
   };
 }
 function mapSmartSpectraErrorCategory(code, label) {
@@ -178030,29 +178052,74 @@ function checkRuntimeCompatibility() {
   }
   return { supported: true, nativePlatform, nodeVersion };
 }
-function hasVulkanIcdSupport(platform = process.platform, env2 = process.env) {
+var SOFTWARE_VULKAN_ICD_PATTERN = /(?:lvp_icd|llvmpipe|lavapipe|swiftshader|vulkan_lvp|softpipe)/i;
+function isUsableLinuxVulkanIcdFile(filePath, fsDeps) {
+  const baseName = import_path3.default.basename(filePath);
+  if (SOFTWARE_VULKAN_ICD_PATTERN.test(baseName)) {
+    return false;
+  }
+  try {
+    if (!fsDeps.existsSync(filePath) || !fsDeps.statSync(filePath).isFile()) {
+      return false;
+    }
+    const raw = fsDeps.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    const libPath = parsed?.ICD?.library_path;
+    if (typeof libPath !== "string" || libPath.trim().length === 0) {
+      return false;
+    }
+    const cleanLibPath = libPath.trim();
+    if (SOFTWARE_VULKAN_ICD_PATTERN.test(cleanLibPath)) {
+      return false;
+    }
+    if (cleanLibPath.includes("/")) {
+      const resolvedLib = import_path3.default.isAbsolute(cleanLibPath) ? cleanLibPath : import_path3.default.resolve(import_path3.default.dirname(filePath), cleanLibPath);
+      if (!fsDeps.existsSync(resolvedLib)) {
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+function hasVulkanIcdSupport(platform = process.platform, env2 = process.env, fsDeps = import_fs5.default) {
+  if (env2.SMARTSPECTRA_FORCE_CPU_METRICS === "1") {
+    return false;
+  }
   if (env2.SMARTSPECTRA_FORCE_VULKAN_METRICS === "1") {
     return true;
   }
   if (platform !== "linux") {
     return true;
   }
+  let hasDrmHardwareNode = false;
+  try {
+    if (fsDeps.existsSync("/dev/dri")) {
+      const driEntries = fsDeps.readdirSync("/dev/dri");
+      hasDrmHardwareNode = driEntries.some((entry) => /^(?:renderD\d+|card\d+)$/i.test(entry));
+    }
+  } catch {
+    hasDrmHardwareNode = false;
+  }
+  if (!hasDrmHardwareNode) {
+    return false;
+  }
   const explicitFiles = [env2.VK_ICD_FILENAMES, env2.VK_DRIVER_FILES].filter((v3) => typeof v3 === "string" && v3.trim().length > 0).flatMap((v3) => v3.split(import_path3.default.delimiter)).map((p5) => p5.trim()).filter(Boolean);
   for (const filePath of explicitFiles) {
-    try {
-      if (import_fs5.default.existsSync(filePath) && import_fs5.default.statSync(filePath).isFile()) {
-        return true;
-      }
-    } catch {
+    if (isUsableLinuxVulkanIcdFile(filePath, fsDeps)) {
+      return true;
     }
   }
   const standardDirs = ["/etc/vulkan/icd.d", "/usr/share/vulkan/icd.d", "/usr/local/share/vulkan/icd.d"];
   for (const dirPath of standardDirs) {
     try {
-      if (import_fs5.default.existsSync(dirPath)) {
-        const entries = import_fs5.default.readdirSync(dirPath);
-        if (entries.some((entry) => entry.endsWith(".json"))) {
-          return true;
+      if (fsDeps.existsSync(dirPath)) {
+        const entries = fsDeps.readdirSync(dirPath);
+        for (const entry of entries) {
+          if (entry.endsWith(".json") && isUsableLinuxVulkanIcdFile(import_path3.default.join(dirPath, entry), fsDeps)) {
+            return true;
+          }
         }
       }
     } catch {
@@ -178131,6 +178198,20 @@ var VitalGardenServerService = class _VitalGardenServerService {
   lastFrameSentThroughTsUs = null;
   recentSdkFrameTimesMs = [];
   stageTimestamps = {};
+  activeRuntimeMode = "cpu_respiratory";
+  activeVulkanSupported = false;
+  activeRequestedMetrics = [];
+  lastFrameSpec = null;
+  minTimestampDeltaUs = null;
+  maxTimestampDeltaUs = null;
+  lastTimestampDeltaUs = null;
+  monotonicViolations = 0;
+  preSubmitStatus = null;
+  postSubmitStatus = null;
+  failureStage = null;
+  originalSdkErrorMessage = null;
+  lastFailureDiagnostics = null;
+  deferredErrorCleanupTimer = null;
   static getInstance() {
     if (!_VitalGardenServerService.instance) {
       _VitalGardenServerService.instance = new _VitalGardenServerService();
@@ -178138,7 +178219,16 @@ var VitalGardenServerService = class _VitalGardenServerService {
     return _VitalGardenServerService.instance;
   }
   static resetForTests() {
+    if (_VitalGardenServerService.instance) {
+      _VitalGardenServerService.instance.clearDeferredErrorCleanupTimer();
+    }
     _VitalGardenServerService.instance = null;
+  }
+  clearDeferredErrorCleanupTimer() {
+    if (this.deferredErrorCleanupTimer) {
+      clearTimeout(this.deferredErrorCleanupTimer);
+      this.deferredErrorCleanupTimer = null;
+    }
   }
   getConfiguredApiKey() {
     return (process.env.PRESAGE_API_KEY || "").trim().replace(/^(['"])(.*)\1$/, "$2").trim();
@@ -178165,6 +178255,15 @@ var VitalGardenServerService = class _VitalGardenServerService {
     this.lastFrameSentThroughTsUs = null;
     this.recentSdkFrameTimesMs = [];
     this.stageTimestamps = {};
+    this.lastFrameSpec = null;
+    this.minTimestampDeltaUs = null;
+    this.maxTimestampDeltaUs = null;
+    this.lastTimestampDeltaUs = null;
+    this.monotonicViolations = 0;
+    this.preSubmitStatus = null;
+    this.postSubmitStatus = null;
+    this.failureStage = null;
+    this.originalSdkErrorMessage = null;
   }
   recordStageTs(stage) {
     this.stageTimestamps[stage] = (/* @__PURE__ */ new Date()).toISOString();
@@ -178177,7 +178276,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
     const spanMs = Math.max(250, nowMs - this.recentSdkFrameTimesMs[0]);
     return Math.round((this.recentSdkFrameTimesMs.length - 1) / (spanMs / 1e3) * 10) / 10;
   }
-  buildServerDiagnostics(fresh, errorObj, hasVerifiedMetric = false) {
+  buildServerDiagnostics(fresh, errorObj, hasVerifiedMetric = false, stoppedOrDestroyed = false) {
     const diag = createEmptyPipelineDiagnostics();
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const hasKey = this.getConfiguredApiKey().length > 0;
@@ -178198,6 +178297,30 @@ var VitalGardenServerService = class _VitalGardenServerService {
     diag.errorCategory = category;
     diag.errorCode = errorObj ? errorObj.code : null;
     diag.lastUpdatedIso = nowIso;
+    const preLabel = this.preSubmitStatus !== null ? PROCESSING_STATUS_LABELS[this.preSubmitStatus] || `Code ${this.preSubmitStatus}` : null;
+    const postLabel = this.postSubmitStatus !== null ? PROCESSING_STATUS_LABELS[this.postSubmitStatus] || `Code ${this.postSubmitStatus}` : null;
+    diag.runtimeDetails = {
+      runtimeMode: this.activeRuntimeMode,
+      vulkanSupported: this.activeVulkanSupported,
+      requestedMetrics: this.activeRequestedMetrics.length > 0 ? [...this.activeRequestedMetrics] : resolveVitalGardenMetricsConfig(loadSmartSpectraModule()).requestedMetricNames,
+      lastFrameSpec: this.lastFrameSpec ? { ...this.lastFrameSpec } : null,
+      timestampStats: {
+        minDeltaUs: this.minTimestampDeltaUs,
+        maxDeltaUs: this.maxTimestampDeltaUs,
+        lastDeltaUs: this.lastTimestampDeltaUs,
+        monotonicViolations: this.monotonicViolations
+      },
+      nativeLifecycle: {
+        preSubmitStatus: preLabel,
+        postSubmitStatus: postLabel,
+        stoppedOrDestroyed,
+        failureStage: this.failureStage,
+        lastValidationCode: this.lastValidation?.code ?? null,
+        lastValidationLabel: this.lastValidation?.label ?? null,
+        originalSdkMessage: this.originalSdkErrorMessage ? sanitizeDiagnosticText(this.originalSdkErrorMessage, this.getConfiguredApiKey()) : null,
+        retryable: errorObj ? errorObj.retryable : null
+      }
+    };
     diag.stages.FRAME_RECEIVED_SERVER = {
       stage: "FRAME_RECEIVED_SERVER",
       label: "Server Received Frame",
@@ -178342,6 +178465,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
         diagnosticMessage = "SmartSpectra custom-frame pipeline active; acquiring valid decoded measurement.";
       }
     }
+    const readinessDiagnostics = state === "ERROR" || state === "AUTHENTICATION_FAILED" ? this.lastFailureDiagnostics || (this.sdk ? this.buildServerDiagnostics(fresh, this.lastSdkError, false) : null) : this.isStartingOrRunning ? this.buildServerDiagnostics(fresh, null, this.authVerifiedInActiveSession) : null;
     return {
       appVersion: VITALGARDEN_APP_VERSION,
       sdkInstalled,
@@ -178358,7 +178482,8 @@ var VitalGardenServerService = class _VitalGardenServerService {
       activeSessionId: this.activeSessionId ? "active" : null,
       requestedMetrics: metricsConfig.requestedMetricNames,
       aiReflectionConfigured,
-      diagnosticMessage
+      diagnosticMessage,
+      lastDiagnostics: readinessDiagnostics
     };
   }
   async startSession(options) {
@@ -178415,6 +178540,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
       if (this.sdk) {
         await this.forceCleanupActiveSessionUnlocked();
       }
+      this.clearDeferredErrorCleanupTimer();
       const telemetry = options?.telemetryEnabled === true;
       this.telemetryEnabled = telemetry;
       this.lastDecodedRaw = null;
@@ -178424,6 +178550,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
       this.lastProcessingStatus = null;
       this.lastSentTimestampUs = 0;
       this.authVerifiedInActiveSession = false;
+      this.lastFailureDiagnostics = null;
       this.resetSessionDiagnosticsCounters();
       if (options?.ownerScope) {
         this.revokedOwnerScopes.delete(options.ownerScope);
@@ -178436,10 +178563,13 @@ var VitalGardenServerService = class _VitalGardenServerService {
           FrameTransform,
           decodeMetrics
         } = mod2;
-        const { requestedMetricCodes } = resolveVitalGardenMetricsConfig(mod2);
+        const metricsConfig = resolveVitalGardenMetricsConfig(mod2);
+        this.activeVulkanSupported = metricsConfig.vulkanSupported;
+        this.activeRuntimeMode = metricsConfig.vulkanSupported ? "vulkan_full" : "cpu_respiratory";
+        this.activeRequestedMetrics = [...metricsConfig.requestedMetricNames];
         const sdk = new SmartSpectraSDK({
           apiKey,
-          requestedMetrics: requestedMetricCodes,
+          requestedMetrics: metricsConfig.requestedMetricCodes,
           enableAccumulatedOutput: false,
           enableTelemetry: telemetry,
           logLevel: SmartSpectraLogLevel?.kWarning ?? 2
@@ -178500,32 +178630,60 @@ var VitalGardenServerService = class _VitalGardenServerService {
         });
         sdk.on("error", (code, message, retryable) => {
           if (this.sdk !== sdk) return;
-          const cleanMsg = sanitizeDiagnosticText(message || "SmartSpectra SDK reported an error.", apiKey);
+          const cleanRawMsg = sanitizeDiagnosticText(message || "SmartSpectra SDK reported an error.", apiKey);
           const label = ERROR_CODE_LABELS[code] || `Error(${code})`;
           const category = mapSmartSpectraErrorCategory(code, label);
           if (code === 2 || code === 4) {
             this.authVerifiedInActiveSession = false;
           }
-          console.warn("[VitalGardenServerService] SmartSpectra SDK error:", {
+          this.originalSdkErrorMessage = cleanRawMsg;
+          this.failureStage = this.lastProcessingStatus === 5 ? "native_graph_processing" : "sdk_async_error";
+          const inputFps = this.computeSdkInputFps();
+          let cleanMsg = cleanRawMsg;
+          if (code === 8 && (this.lastValidation?.code === 11 || this.sdkAcceptedFrames > 0 && inputFps < 20)) {
+            cleanMsg = `SmartSpectra processing failed (kProcessingFailed, code 8): effective frame rate stayed below the 20 FPS minimum (observed ${inputFps} FPS, validation=${this.lastValidation?.label || "none"}).`;
+          }
+          console.error("[VitalGardenServerService] SmartSpectra SDK error:", JSON.stringify({
             sessionId: redactSessionId(this.activeSessionId),
+            runtimeMode: this.activeRuntimeMode,
+            requestedMetrics: this.activeRequestedMetrics,
             code,
             label,
             category,
             retryable: Boolean(retryable),
+            failureStage: this.failureStage,
             processingStatus: this.lastProcessingStatus,
             validationCode: this.lastValidation?.code ?? null,
+            validationLabel: this.lastValidation?.label ?? null,
             serverReceivedFrames: this.serverReceivedFrames,
             sdkAcceptedFrames: this.sdkAcceptedFrames,
-            sdkInputFps: this.computeSdkInputFps(),
+            sdkInputFps: inputFps,
+            lastFrameSpec: this.lastFrameSpec,
+            lastTimestampDeltaUs: this.lastTimestampDeltaUs,
             message: cleanMsg
-          });
-          this.lastSdkError = {
+          }));
+          const errorPayload = {
             code,
             label,
             category,
             message: cleanMsg,
             retryable: Boolean(retryable)
           };
+          this.lastSdkError = errorPayload;
+          if (code !== 9 && code !== 10 && code !== 11) {
+            this.clearDeferredErrorCleanupTimer();
+            this.deferredErrorCleanupTimer = setTimeout(() => {
+              this.deferredErrorCleanupTimer = null;
+              void withSmartSpectraNativeLock(async () => {
+                if (this.sdk === sdk && this.lastSdkError && this.lastSdkError.code === code) {
+                  await this.forceCleanupActiveSessionUnlocked(this.lastSdkError);
+                }
+              });
+            }, 2500);
+            if (typeof this.deferredErrorCleanupTimer.unref === "function") {
+              this.deferredErrorCleanupTimer.unref();
+            }
+          }
         });
         sdk.useCustomInput(FrameTransform?.kNone ?? 0);
         sdk.start();
@@ -178727,8 +178885,9 @@ var VitalGardenServerService = class _VitalGardenServerService {
         };
       }
       if (this.lastSdkError && this.lastSdkError.code !== 9 && this.lastSdkError.code !== 10 && this.lastSdkError.code !== 11) {
+        this.clearDeferredErrorCleanupTimer();
         const fatalErr = enrichSdkError(this.lastSdkError, apiKey);
-        const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, fatalErr);
+        const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, fatalErr, false, true);
         const fatalSignals = decodeMetricsToVitalGardenSignals(null, {
           processingStatus: this.lastProcessingStatus,
           validation: this.lastValidation,
@@ -178750,6 +178909,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
       const liveNativeStatus = typeof this.sdk.processingStatus === "number" ? this.sdk.processingStatus : this.lastProcessingStatus;
       if (typeof liveNativeStatus === "number" && (liveNativeStatus === 0 || liveNativeStatus === 1 || liveNativeStatus === 4 || liveNativeStatus === 5)) {
         const statusLabel = PROCESSING_STATUS_LABELS[liveNativeStatus] || `Code ${liveNativeStatus}`;
+        this.failureStage = "pre_submit_status_check";
         const stateErr = {
           code: 1,
           label: "kInvalidState",
@@ -178757,7 +178917,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
           message: `SmartSpectra session entered ${statusLabel} state and requires a fresh session start.`,
           retryable: true
         };
-        const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, stateErr);
+        const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, stateErr, false, true);
         const errSignals = decodeMetricsToVitalGardenSignals(null, {
           processingStatus: liveNativeStatus,
           validation: this.lastValidation,
@@ -178786,8 +178946,15 @@ var VitalGardenServerService = class _VitalGardenServerService {
       for (const frame of params.frames) {
         this.serverReceivedFrames += 1;
         this.recordStageTs("FRAME_RECEIVED_SERVER");
+        this.lastFrameSpec = {
+          width: frame.width,
+          height: frame.height,
+          stride: frame.stride,
+          byteLength: frame.frameBuffer.length
+        };
         if (!Number.isFinite(frame.timestampUs) || frame.timestampUs <= 0) {
           this.sdkRejectedFrames += 1;
+          this.monotonicViolations += 1;
           rejectedCount += 1;
           lastFrameError = {
             code: 10,
@@ -178800,6 +178967,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
         }
         if (this.lastSentTimestampUs > 0 && frame.timestampUs <= this.lastSentTimestampUs) {
           this.sdkRejectedFrames += 1;
+          this.monotonicViolations += 1;
           rejectedCount += 1;
           lastFrameError = {
             code: 10,
@@ -178823,6 +178991,8 @@ var VitalGardenServerService = class _VitalGardenServerService {
           };
           continue;
         }
+        const deltaUs = this.lastSentTimestampUs > 0 ? frame.timestampUs - this.lastSentTimestampUs : null;
+        this.preSubmitStatus = typeof this.sdk.processingStatus === "number" ? this.sdk.processingStatus : this.lastProcessingStatus;
         try {
           const accepted = this.sdk.sendFrame(
             frame.frameBuffer,
@@ -178832,7 +179002,13 @@ var VitalGardenServerService = class _VitalGardenServerService {
             pixelFormat,
             frame.timestampUs
           );
+          this.postSubmitStatus = typeof this.sdk.processingStatus === "number" ? this.sdk.processingStatus : this.lastProcessingStatus;
           this.lastSentTimestampUs = frame.timestampUs;
+          if (deltaUs !== null) {
+            this.lastTimestampDeltaUs = deltaUs;
+            this.minTimestampDeltaUs = this.minTimestampDeltaUs === null ? deltaUs : Math.min(this.minTimestampDeltaUs, deltaUs);
+            this.maxTimestampDeltaUs = this.maxTimestampDeltaUs === null ? deltaUs : Math.max(this.maxTimestampDeltaUs, deltaUs);
+          }
           if (accepted) {
             acceptedCount += 1;
             this.sdkAcceptedFrames += 1;
@@ -178847,24 +179023,45 @@ var VitalGardenServerService = class _VitalGardenServerService {
             lastDropMessage = "SmartSpectra native sendFrame() returned false (frame dropped by input queue; retryable backpressure).";
           }
         } catch (err) {
+          this.postSubmitStatus = typeof this.sdk?.processingStatus === "number" ? this.sdk.processingStatus : this.lastProcessingStatus;
           const code = typeof err?.code === "number" ? err.code : 8;
           const isFrameLevelOnly = code === 9 || code === 10 || code === 11;
           const label = ERROR_CODE_LABELS[code] || "kProcessingFailed";
+          const rawErrMsg = sanitizeDiagnosticText(
+            err?.message || "Failed to submit frame to SmartSpectra pipeline.",
+            apiKey
+          );
+          this.originalSdkErrorMessage = rawErrMsg;
+          this.failureStage = "sendFrame";
+          const inputFps = this.computeSdkInputFps();
+          const enrichedMsg = code === 8 && (this.lastValidation?.code === 11 || this.sdkAcceptedFrames > 0 && inputFps < 20) ? `SmartSpectra processing failed (kProcessingFailed, code 8): effective frame rate dropped below 20 FPS (observed ${inputFps} FPS, validation=${this.lastValidation?.label || "none"}).` : rawErrMsg;
           const sdkError = {
             code,
             label,
             category: mapSmartSpectraErrorCategory(code, label),
-            message: sanitizeDiagnosticText(
-              err?.message || "Failed to submit frame to SmartSpectra pipeline.",
-              apiKey
-            ),
+            message: enrichedMsg,
             retryable: code === 1 ? true : Boolean(err?.retryable)
           };
           this.sdkRejectedFrames += 1;
           rejectedCount += 1;
           lastFrameError = sdkError;
+          console.error("[VitalGardenServerService] sendFrame failure:", JSON.stringify({
+            sessionId: redactSessionId(this.activeSessionId),
+            runtimeMode: this.activeRuntimeMode,
+            requestedMetrics: this.activeRequestedMetrics,
+            code,
+            label,
+            category: sdkError.category,
+            retryable: sdkError.retryable,
+            preSubmitStatus: this.preSubmitStatus,
+            postSubmitStatus: this.postSubmitStatus,
+            lastFrameSpec: this.lastFrameSpec,
+            deltaUs,
+            sdkInputFps: inputFps,
+            message: enrichedMsg
+          }));
           if (!isFrameLevelOnly) {
-            const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, sdkError);
+            const diagnostics2 = this.buildServerDiagnostics({ metrics: null, isStale: false }, sdkError, false, true);
             const signals2 = decodeMetricsToVitalGardenSignals(null, {
               processingStatus: this.lastProcessingStatus,
               validation: this.lastValidation,
@@ -178927,7 +179124,19 @@ var VitalGardenServerService = class _VitalGardenServerService {
     });
   }
   async forceCleanupActiveSessionUnlocked(preservedSdkError = null) {
+    this.clearDeferredErrorCleanupTimer();
     clearNativeSessionOwnerUnlocked("vitalgarden");
+    const cleanPreservedErr = enrichSdkError(preservedSdkError, this.getConfiguredApiKey());
+    if (cleanPreservedErr) {
+      this.lastFailureDiagnostics = this.buildServerDiagnostics(
+        { metrics: null, isStale: false },
+        cleanPreservedErr,
+        false,
+        true
+      );
+    } else {
+      this.lastFailureDiagnostics = null;
+    }
     const activeSdk = this.sdk;
     this.sdk = null;
     this.activeSessionId = null;
@@ -178940,7 +179149,7 @@ var VitalGardenServerService = class _VitalGardenServerService {
     this.lastSentTimestampUs = 0;
     this.lastDecodedRaw = null;
     this.lastValidation = null;
-    this.lastSdkError = enrichSdkError(preservedSdkError);
+    this.lastSdkError = cleanPreservedErr;
     this.lastProcessingStatus = null;
     this.authVerifiedInActiveSession = false;
     this.resetSessionDiagnosticsCounters();
@@ -201184,6 +201393,125 @@ app.post("/api/vitalgarden/session/frames", async (req, res) => {
     });
   }
 });
+app.post(
+  "/api/vitalgarden/session/frames-bin",
+  import_express4.default.raw({ type: "application/octet-stream", limit: "4mb" }),
+  async (req, res) => {
+    try {
+      enforceVitalGardenMaxBytes(req, 4194304);
+      const actor = await resolveVitalGardenActor(req);
+      checkRateLimit(`vg-frames:${actor.ownerScope}`, 600, 6e4);
+      const sessionId = typeof req.headers["x-vitalgarden-session-id"] === "string" ? req.headers["x-vitalgarden-session-id"].trim() : "";
+      const sessionToken = typeof req.headers["x-vitalgarden-session-token"] === "string" ? req.headers["x-vitalgarden-session-token"].trim() : "";
+      if (!sessionId || sessionId.length > 96) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: "Invalid or missing X-VitalGarden-Session-Id header."
+        });
+      }
+      if (!sessionToken || sessionToken.length > 128) {
+        return res.status(403).json({
+          accepted: false,
+          errorMessage: "Missing VitalGarden session capability token."
+        });
+      }
+      const rawBody = req.body;
+      if (!Buffer.isBuffer(rawBody) || rawBody.length < 8) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: "Invalid binary frame batch payload."
+        });
+      }
+      if (rawBody[0] !== 86 || // V
+      rawBody[1] !== 71 || // G
+      rawBody[2] !== 70 || // F
+      rawBody[3] !== 49) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: "Unsupported VitalGarden binary frame envelope."
+        });
+      }
+      const frameCount = rawBody.readUInt16LE(4);
+      if (frameCount === 0 || frameCount > 12) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: "Binary batch must contain between 1 and 12 frames."
+        });
+      }
+      const decodedFrames = [];
+      let offset = 8;
+      for (let i19 = 0; i19 < frameCount; i19++) {
+        if (offset + 20 > rawBody.length) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: "Truncated frame header in binary batch."
+          });
+        }
+        const w5 = rawBody.readUInt16LE(offset);
+        const h12 = rawBody.readUInt16LE(offset + 2);
+        const s30 = rawBody.readUInt32LE(offset + 4);
+        const ts = rawBody.readDoubleLE(offset + 8);
+        const payloadLen = rawBody.readUInt32LE(offset + 16);
+        offset += 20;
+        if (!Number.isInteger(w5) || !Number.isInteger(h12) || w5 <= 0 || h12 <= 0 || w5 > 1280 || h12 > 960) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: "Invalid frame dimensions in binary batch (must be integers <= 1280x960)."
+          });
+        }
+        if (!Number.isInteger(s30) || s30 < w5 * 3 || !Number.isFinite(ts) || ts <= 0) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: "Invalid frame stride or timestampUs in binary batch."
+          });
+        }
+        if (payloadLen < s30 * h12 || offset + payloadLen > rawBody.length) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: "Invalid or truncated frame byte length in binary batch."
+          });
+        }
+        decodedFrames.push({
+          frameBuffer: rawBody.subarray(offset, offset + payloadLen),
+          width: w5,
+          height: h12,
+          stride: s30,
+          timestampUs: ts
+        });
+        offset += payloadLen;
+      }
+      if (offset !== rawBody.length) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: "Unexpected trailing bytes in binary frame batch."
+        });
+      }
+      const service = VitalGardenServerService.getInstance();
+      const result = await service.processFrameBatch({
+        sessionId,
+        sessionToken,
+        ownerScope: actor.ownerScope,
+        frames: decodedFrames
+      });
+      return res.status(result.status || 200).json(result);
+    } catch (err) {
+      if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+        return res.status(err.statusCode || 401).json({ accepted: false, errorMessage: err.message });
+      }
+      if (err?.statusCode === 413) {
+        return res.status(413).json({ accepted: false, errorMessage: err.message });
+      }
+      if (err?.name === "RateLimitError" || err?.statusCode === 429) {
+        return res.status(429).json({ accepted: false, errorMessage: err.message });
+      }
+      console.error("[API /api/vitalgarden/session/frames-bin] Error:", err?.message || err);
+      return res.status(500).json({
+        accepted: false,
+        errorMessage: "VitalGarden binary frame batch processing error."
+      });
+    }
+  }
+);
 app.post("/api/vitalgarden/session/stop", async (req, res) => {
   try {
     enforceVitalGardenMaxBytes(req, 8192);

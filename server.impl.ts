@@ -5690,6 +5690,151 @@ app.post('/api/vitalgarden/session/frames', async (req, res) => {
   }
 });
 
+app.post(
+  '/api/vitalgarden/session/frames-bin',
+  express.raw({ type: 'application/octet-stream', limit: '4mb' }),
+  async (req, res) => {
+    try {
+      enforceVitalGardenMaxBytes(req, 4_194_304);
+      const actor = await resolveVitalGardenActor(req);
+      checkRateLimit(`vg-frames:${actor.ownerScope}`, 600, 60_000);
+
+      const sessionId =
+        typeof req.headers['x-vitalgarden-session-id'] === 'string'
+          ? req.headers['x-vitalgarden-session-id'].trim()
+          : '';
+      const sessionToken =
+        typeof req.headers['x-vitalgarden-session-token'] === 'string'
+          ? req.headers['x-vitalgarden-session-token'].trim()
+          : '';
+
+      if (!sessionId || sessionId.length > 96) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Invalid or missing X-VitalGarden-Session-Id header.',
+        });
+      }
+      if (!sessionToken || sessionToken.length > 128) {
+        return res.status(403).json({
+          accepted: false,
+          errorMessage: 'Missing VitalGarden session capability token.',
+        });
+      }
+
+      const rawBody = req.body;
+      if (!Buffer.isBuffer(rawBody) || rawBody.length < 8) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Invalid binary frame batch payload.',
+        });
+      }
+
+      if (
+        rawBody[0] !== 0x56 || // V
+        rawBody[1] !== 0x47 || // G
+        rawBody[2] !== 0x46 || // F
+        rawBody[3] !== 0x31    // 1
+      ) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Unsupported VitalGarden binary frame envelope.',
+        });
+      }
+
+      const frameCount = rawBody.readUInt16LE(4);
+      if (frameCount === 0 || frameCount > 12) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Binary batch must contain between 1 and 12 frames.',
+        });
+      }
+
+      const decodedFrames: Array<{
+        frameBuffer: Buffer;
+        width: number;
+        height: number;
+        stride: number;
+        timestampUs: number;
+      }> = [];
+
+      let offset = 8;
+      for (let i = 0; i < frameCount; i++) {
+        if (offset + 20 > rawBody.length) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: 'Truncated frame header in binary batch.',
+          });
+        }
+        const w = rawBody.readUInt16LE(offset);
+        const h = rawBody.readUInt16LE(offset + 2);
+        const s = rawBody.readUInt32LE(offset + 4);
+        const ts = rawBody.readDoubleLE(offset + 8);
+        const payloadLen = rawBody.readUInt32LE(offset + 16);
+        offset += 20;
+
+        if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0 || w > 1280 || h > 960) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: 'Invalid frame dimensions in binary batch (must be integers <= 1280x960).',
+          });
+        }
+        if (!Number.isInteger(s) || s < w * 3 || !Number.isFinite(ts) || ts <= 0) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: 'Invalid frame stride or timestampUs in binary batch.',
+          });
+        }
+        if (payloadLen < s * h || offset + payloadLen > rawBody.length) {
+          return res.status(400).json({
+            accepted: false,
+            errorMessage: 'Invalid or truncated frame byte length in binary batch.',
+          });
+        }
+
+        decodedFrames.push({
+          frameBuffer: rawBody.subarray(offset, offset + payloadLen),
+          width: w,
+          height: h,
+          stride: s,
+          timestampUs: ts,
+        });
+        offset += payloadLen;
+      }
+
+      if (offset !== rawBody.length) {
+        return res.status(400).json({
+          accepted: false,
+          errorMessage: 'Unexpected trailing bytes in binary frame batch.',
+        });
+      }
+
+      const service = VitalGardenServerService.getInstance();
+      const result = await service.processFrameBatch({
+        sessionId,
+        sessionToken,
+        ownerScope: actor.ownerScope,
+        frames: decodedFrames,
+      });
+      return res.status(result.status || 200).json(result);
+    } catch (err: any) {
+      if (err instanceof HttpAuthError || err?.statusCode === 401 || err?.statusCode === 403) {
+        return res.status(err.statusCode || 401).json({ accepted: false, errorMessage: err.message });
+      }
+      if (err?.statusCode === 413) {
+        return res.status(413).json({ accepted: false, errorMessage: err.message });
+      }
+      if (err?.name === 'RateLimitError' || err?.statusCode === 429) {
+        return res.status(429).json({ accepted: false, errorMessage: err.message });
+      }
+      console.error('[API /api/vitalgarden/session/frames-bin] Error:', err?.message || err);
+      return res.status(500).json({
+        accepted: false,
+        errorMessage: 'VitalGarden binary frame batch processing error.',
+      });
+    }
+  }
+);
+
 app.post('/api/vitalgarden/session/stop', async (req, res) => {
   try {
     enforceVitalGardenMaxBytes(req, 8_192);

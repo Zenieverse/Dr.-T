@@ -120,6 +120,34 @@ export type VitalGardenErrorCategory =
   | 'INVALID_STATE'
   | 'NONE';
 
+export interface VitalGardenRuntimeDiagnosticDetails {
+  runtimeMode: 'cpu_respiratory' | 'vulkan_full';
+  vulkanSupported: boolean;
+  requestedMetrics: string[];
+  lastFrameSpec: {
+    width: number;
+    height: number;
+    stride: number;
+    byteLength: number;
+  } | null;
+  timestampStats: {
+    minDeltaUs: number | null;
+    maxDeltaUs: number | null;
+    lastDeltaUs: number | null;
+    monotonicViolations: number;
+  };
+  nativeLifecycle: {
+    preSubmitStatus: string | null;
+    postSubmitStatus: string | null;
+    stoppedOrDestroyed: boolean;
+    failureStage: string | null;
+    lastValidationCode: number | null;
+    lastValidationLabel: string | null;
+    originalSdkMessage: string | null;
+    retryable: boolean | null;
+  };
+}
+
 export interface VitalGardenPipelineDiagnostics {
   sessionIdRedacted: string | null;
   stages: Record<VitalGardenPipelineStageKey, VitalGardenPipelineStageEntry>;
@@ -150,6 +178,7 @@ export interface VitalGardenPipelineDiagnostics {
   errorCategory: VitalGardenErrorCategory;
   errorCode: number | null;
   lastUpdatedIso: string;
+  runtimeDetails?: VitalGardenRuntimeDiagnosticDetails;
 }
 
 export interface ValidationFeedback {
@@ -215,6 +244,7 @@ export interface VitalGardenSdkReadiness {
   requestedMetrics: string[];
   aiReflectionConfigured: boolean;
   diagnosticMessage: string;
+  lastDiagnostics?: VitalGardenPipelineDiagnostics | null;
 }
 
 export type GardenSeedType =
@@ -373,6 +403,28 @@ export function createEmptyPipelineDiagnostics(): VitalGardenPipelineDiagnostics
     errorCategory: 'NONE',
     errorCode: null,
     lastUpdatedIso: nowIso,
+    runtimeDetails: {
+      runtimeMode: 'cpu_respiratory',
+      vulkanSupported: false,
+      requestedMetrics: [],
+      lastFrameSpec: null,
+      timestampStats: {
+        minDeltaUs: null,
+        maxDeltaUs: null,
+        lastDeltaUs: null,
+        monotonicViolations: 0,
+      },
+      nativeLifecycle: {
+        preSubmitStatus: null,
+        postSubmitStatus: null,
+        stoppedOrDestroyed: false,
+        failureStage: null,
+        lastValidationCode: null,
+        lastValidationLabel: null,
+        originalSdkMessage: null,
+        retryable: null,
+      },
+    },
   };
 }
 
