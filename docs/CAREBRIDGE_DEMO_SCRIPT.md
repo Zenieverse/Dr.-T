@@ -1,101 +1,119 @@
-# Dr. T — CareBridge Demo & Recording Package (Codegeist 2026)
+# CareBridge — Evidence-Gated Competition Demo Script
 
-**Target Maximum Video Length:** 4 minutes 20 seconds (strictly under the 5-minute Codegeist limit)  
-**Format:** Screen capture (1920x1080 MP4/WebM) with live narration + crisp subtitles/captions  
-**Target Atlassian Site:** `https://zenieverse.atlassian.net` (`CareBridge2` / `CR2`, Service Desk `2`, Request Type `5`)  
-**Recording Rule:** Never display API tokens, email credentials, raw browser storage, or unverified mockups presented as live Atlassian data.
+**Target duration:** 4:00–4:30 (must remain under 5:00)  
+**Project:** Dr. T — CareBridge  
+**Competition:** Atlassian Codegeist 2026  
+**Recording status:** Script only. No video or screenshots are claimed to exist until captured from a real running build.
 
----
+## Non-negotiable recording rules
 
-## 1. Architecture Diagram (Include at 0:30 or in Devpost Gallery)
+- Record the current application and actual Atlassian tenant only. Never substitute a static mockup or fabricated API response while narrating it as live.
+- Use synthetic test data only. Do not display real patient information, emails, account IDs, tokens, secrets, browser storage, or authorization headers.
+- Do not modify existing JSM request `CR2-1` or any other pre-existing request as a demo fixture. Use a newly created synthetic test request only after explicit owner approval; otherwise demonstrate read-only UI and label unavailable actions.
+- Show a `Connected` state only after a fresh authenticated request succeeds in the recording session. If an integration is unavailable, show its truthful disconnected/unavailable state and narrate the limitation.
+- The Forge app is not currently evidenced as registered, deployed, or installed. Therefore do not record or narrate Forge installation, live Rovo availability, or a judge install link as completed until the authenticated lifecycle is completed and verified.
+- Avoid clinical claims. CareBridge is non-emergency, non-diagnostic administrative care navigation; it does not diagnose, triage, prescribe, or recommend treatment.
+- Keep the final video public or unlisted on YouTube, with English captions, and under five minutes.
 
-```
-┌───────────────────────────────────────────────────────────────────────────┐
-│                         DR. T WEB APP (?tab=carebridge)                   │
-│  React + Tailwind (iPad/Desktop) · 8 Sections · Owner-Isolated Firestore  │
-│  [1.Overview] [2.Coordination] [3.Confluence] [4.JSM] [5.Rovo] [6.Brief]  │
-└───────────────────────────────┬───────────────────────┬───────────────────┘
-                                │ HTTPS (Explicit       │ Firebase Auth +
-                                │ Consent & Confirm)    │ Owner Rules
-                                ▼                       ▼
-┌──────────────────────────────────────────┐   ┌────────────────────────────┐
-│  DR. T EXPRESS SERVER (/api/carebridge)  │   │  FIRESTORE (carebridge_*)  │
-│  • Server-side Secrets (ATLASSIAN_*)     │   │  • tasks / briefs          │
-│  • Strict *.atlassian.net + No-Redirect  │   │  • consents / integrations │
-│  • PHI & Diagnosis Pattern Blocker       │   │  • immutable audit logs    │
-│  • PII-Scrubbed Gemini 4 Hydrogen Proxy  │   └────────────────────────────┘
-└───────────────────────┬──────────────────┘
-                        │ REST v3 + JSM ServiceDesk API
-                        ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│            ATLASSIAN CLOUD (https://zenieverse.atlassian.net)             │
-│  • JSM Project CareBridge2 (Key: CR2 · Service Desk 2 · Request Type 5)   │
-│  • Confluence Spaces (asUser() / authorized REST read-only lookup)        │
-│                                                                           │
-│  ┌─────────────────────────────────────────────────────────────────────┐  │
-│  │           CAREBRIDGE FORGE APP (apps/carebridge-forge/)             │  │
-│  │  • JSM Portal Panel (carebridge-jsm-portal-panel)                   │  │
-│  │  • Jira Issue Panel + Jira/Confluence Global Hubs                   │  │
-│  │  • Rovo Agent: carebridge-navigator + 4 Action Modules              │  │
-│  │  • Forge KVS (carebridge:v1:user:<accountId>:workspace) + asUser()            │  │
-│  └─────────────────────────────────────────────────────────────────────┘  │
-└───────────────────────────────────────────────────────────────────────────┘
-```
+## Recording readiness gate
 
----
+Before recording, confirm each item live:
 
-## 2. 9-Step Demonstration Sequence & Narration (~4m 20s)
+- [ ] Latest `main` has been synced into the existing Dr. T AI Studio project.
+- [ ] The actual `?tab=carebridge` route loads without console errors.
+- [ ] The current build's UI sections and labels match what will be narrated.
+- [ ] Atlassian connection state is freshly verified, or explicitly shown as unavailable.
+- [ ] Forge app registration, authenticated lint, deployment and installation are complete before showing any Forge or Rovo live claim.
+- [ ] All test records are synthetic and newly created for this demo; no existing request is altered.
+- [ ] Five genuine screenshots are captured from the running app, with secrets and personal data excluded.
+- [ ] Screen recording is 1920x1080 or better, audio is clear, captions are enabled, and duration is checked.
 
-### Step 1 — CareBridge Care Overview & Non-Diagnostic Safety Boundary (0:00 – 0:30)
-- **Visual:** Open Dr. T -> `?tab=carebridge` -> **1. Care Overview** (iPad / desktop viewport). Highlight the 7-item continuity readout, connection badge, and the **Non-Emergency & Non-Diagnostic Boundary** banner.
-- **On-Screen Caption:** `Dr. T — CareBridge | Non-Emergency Healthcare Care-Navigation`
-- **Narration:**  
-  "Patients, caregivers, and clinic coordinators lose continuity between discharge instructions, scheduling portals, and follow-up tasks. Dr. T — CareBridge integrates Jira Service Management, Confluence, and Rovo inside Dr. T while enforcing a strict non-diagnostic boundary: administrative coordination only, never medical diagnosis or clinical triage."
+If any gate is unchecked, either postpone recording or narrate that capability as an implementation awaiting live validation. Do not imply a pending gate is operational.
 
-### Step 2 — Live Atlassian `Connected` Verification (`CR2` / Desk `2` / Request Type `5`) (0:30 – 1:00)
-- **Visual:** Open **4. Jira Service Management** (`https://zenieverse.atlassian.net` / Desk `2` / `CR2`). Click **Verify Connection (Read-Only)** and show all 5 `VERIFIED` checks (`Server-side credential isolation`, `Atlassian REST authentication`, `Service Desk 2 CareBridge2 / CR2`, `Request type 5 Submit a request or incident`, `Account permissions BROWSE_PROJECTS + CREATE_ISSUES`) without creating any new ticket.
-- **On-Screen Caption:** `Live Verified: https://zenieverse.atlassian.net · Desk 2 (CR2) · Request Type 5`
+## 4-minute-20-second narration and shot list
 
-### Step 3 — Default-Off Consent State (`Consent required`) (1:00 – 1:25)
-- **Visual:** In the **Post-Submission Follow-Up Workspace** for verified synthetic request `CR2-1`, show that Follow-Up Consent starts disabled by default (`Consent required`) even after a prior JSM submission, blocking follow-up reads/actions until explicitly opted in.
-- **On-Screen Caption:** `Default-Off Consent (cb-jsm-followup-v1): Prior Submission Grants Zero Blanket Access`
+### 0:00–0:30 — Problem and product
+**Show:** Dr. T CareBridge tab and its real current landing screen.
 
-### Step 4 — Granting Follow-Up Consent with Disclosure & Expiration (1:25 – 1:50)
-- **Visual:** Open the **Jira Service Management Follow-Up Consent** disclosure card (here or in **7. Privacy & Consent**), review the plain-language disclosure (`cb-jsm-followup-v1`), choose an expiration window (e.g., `7 days`), and click **Grant Follow-Up Consent**. Watch the UI transition to `Follow-up available`.
-- **On-Screen Caption:** `Server-Enforced Expiring & Revocable Per-User Consent Granted`
+**Narration:**  
+"CareBridge is a care-continuity workspace inside Dr. T. It is designed to help authorized users organize administrative follow-up, retrieve permitted knowledge sources, and prepare a clear handoff when information is incomplete. Its scope is deliberately non-emergency and non-diagnostic."
 
-### Step 5 — Retrieving Live `CR2-1` Status Read-Only (1:50 – 2:15)
-- **Visual:** Click **Refresh Request Status (Read-Only)** for `CR2-1` (`https://zenieverse.atlassian.net/servicedesk/customer/portal/2/CR2-1`). Confirm live status `To Do`, timestamps, and read-back URL appear without modifying the ticket.
-- **On-Screen Caption:** `Live Read-Only Status Check: CR2-1 (Status: To Do)`
+### 0:30–1:00 — Workspace and provenance
+**Show:** Actual CareBridge overview and the available workspace sections. Point out which information is connected, user-entered, generated, or unavailable.
 
-### Step 6 — Data Minimization / PHI Guard Blocking Sensitive Input (2:15 – 2:45)
-- **Visual:** In **2. Care Coordination** and the **Post-Submission Follow-Up** composer, type a blocked synthetic string containing `MRN: 99812` or `SSN 123-45-6789` (or run **Step 1 · Run Server PHI Scan & Preview Payload**). Show the local and server-side PHI guard blocking transmission and redacting matched patterns. Replace with clean administrative wording (`Confirm outpatient scheduling window`).
-- **On-Screen Caption:** `Unified Local + Server PHI Blocker: SSN, MRN, DOB, Contacts, Diagnoses & Labs Blocked`
+**Narration:**  
+"The workspace makes provenance visible. A verified source record is not the same as a user-entered note, and neither is the same as an AI-generated suggestion. Missing information remains explicitly missing rather than being invented."
 
-### Step 7 — Exact Action Preview + Explicit Human Approval Gate (2:45 – 3:20)
-- **Visual:** Show **Step 1 · Run Server PHI Scan & Preview Payload** generating a single-use expiring action preview (`comment`, `notification`, `transition`, or `field_update`) paired with **Step 2 · Explicit Human Approval** (`Approve & Execute` vs `Reject`), demonstrating that no state-changing Atlassian write occurs without explicit human confirmation. (Show the approval gate cleanly without adding test clutter to `CR2-1`.)
-- **On-Screen Caption:** `Single-Use Payload Preview -> Explicit Human Approval Required Before Any JSM Write`
+### 1:00–1:35 — Privacy and data minimization
+**Show:** Enter a clearly synthetic blocked test string such as `MRN: SYNTHETIC-99812` or `person@example.invalid` in the relevant guard. Show the actual blocked result. Then use safe administrative text such as `Confirm the outpatient scheduling window`.
 
-### Step 8 — Consent Withdrawal & Immutable Privacy-Preserving Audit Trail (3:20 – 3:55)
-- **Visual:** Open **7. Privacy & Consent** and **8. Activity & Audit**. Withdraw Follow-Up Consent (`Withdraw Consent`) to confirm immediate re-lock (`Consent required`), show data retention / JSON export / purge controls, and inspect the **Server-Verified Follow-Up & Consent Audit Ledger** (`consent_granted`, `followup_status_retrieved`, `phi_scan_blocked`, `proposed_action_previewed`, `consent_withdrawn`) with `correlationId`, `policyVersion`, and zero credentials or raw PHI.
-- **On-Screen Caption:** `Immediate Consent Withdrawal + Owner-Isolated Append-Only Audit Trail`
+**Narration:**  
+"CareBridge applies data-minimization checks before sensitive text can be sent to connected services. Here, a synthetic identifier is rejected. A neutral administrative task can proceed to review. No real patient data is used in this demonstration."
 
-### Step 9 — Confluence Hub, 4-Bucket Re-entry Brief, Rovo & CareBridge Forge (3:55 – 4:20)
-- **Visual:** Open **3. Clinical Knowledge Hub**, **5. Rovo Assistant** (`carebridge-navigator`), and **6. Care Re-entry Brief** highlighting the 4 separate uppercase buckets (`VERIFIED SOURCE INFORMATION`, `USER-RECORDED INFORMATION`, `AI-GENERATED SUGGESTION — UNCONFIRMED`, `MISSING OR UNAVAILABLE CONTEXT`). Show `apps/carebridge-forge/` JSM Portal Panel & Rovo Navigator modules (distinct from HatBridge).
-- **On-Screen Caption:** `4-Bucket Provenance Separation · Atlassian Forge + Rovo CareBridge Navigator`
+### 1:35–2:05 — Follow-up and consent
+**Show:** Actual consent control, default state, expiration and revoke behavior. If the live backend is unavailable, show the honest unavailable state and do not claim the consent is server-enforced.
 
----
+**Narration:**  
+"Follow-up access is designed around explicit, limited consent. The user can inspect the scope, grant access for a defined period, and withdraw it. We only describe this as server-enforced after the live backend behavior has been verified."
 
-## 3. Genuine Screenshot & Video Export Checklist
+### 2:05–2:40 — Atlassian connection and read-only retrieval
+**Show:** Freshly verified JSM/Confluence connection and authorized read-only results, if available. Show source identifiers and retrieval time without exposing personal details. Otherwise show disconnected/unavailable.
 
-Verify every item before uploading to YouTube/Vimeo and Devpost:
-- [ ] Video duration is under **5 minutes 00 seconds** (target `4:00–4:30`).
-- [ ] Video shows real working UI (no mockups claiming fake live connections) and real JSM `CR2` / Confluence / Rovo screens once Forge is deployed from Codespaces.
-- [ ] No API tokens, email addresses, `.env` files, or `Authorization` headers appear in any frame.
-- [ ] Minimum 5 crisp 16:9 PNG screenshots captured:
-  1. `01-carebridge-overview-7item.png` — Care Overview & Non-Diagnostic Banner
-  2. `02-carebridge-phi-guard-and-tasks.png` — Care Coordination & Data Minimization Guard
-  3. `03-carebridge-jsm-verified-and-portal.png` — JSM Read-Only Verify (`Connected`) + `CR2-1` Tracker + Payload Preview / Approval Gate
-  4. `04-carebridge-4bucket-reentry-brief.png` — 4-Bucket Re-entry Brief & Clinical Knowledge Hub
-  5. `05-carebridge-rovo-and-privacy-audit.png` — Rovo Navigator (`carebridge-navigator`) + Consent Withdrawal + Immutable Audit Ledger
-- [ ] Video uploaded as **Public** or **Unlisted** on YouTube/Vimeo (audio clear, English captions enabled).
+**Narration when verified:**  
+"With an authorized Atlassian connection, CareBridge retrieves only the records the current user is permitted to access. The source and retrieval state remain visible."
+
+**Narration when not verified:**  
+"The Atlassian connection is not enabled in this environment yet. The integration is implemented in the project, but live tenant access remains a release gate."
+
+### 2:40–3:15 — Human approval boundary
+**Show:** Exact payload preview and approval/rejection control. Do not execute a write against an existing request. If a newly created synthetic fixture and explicit approval are not available, show preview only.
+
+**Narration:**  
+"State-changing actions are separated from preparation. The user can inspect the proposed action and its minimized payload before any approved write. A preview is not evidence that a write has occurred."
+
+### 3:15–3:50 — Care Re-entry Brief
+**Show:** Actual four-bucket brief:
+1. Verified Source Information
+2. User-Recorded Information
+3. AI-Generated Suggestion — Unconfirmed
+4. Missing or Unavailable Context
+
+**Narration:**  
+"The handoff separates verified records, user notes, unconfirmed suggestions, and missing context. This makes uncertainty visible to the next authorized person instead of disguising it as fact."
+
+### 3:50–4:20 — Forge, Rovo and close
+**Show:** Only show a real installed CareBridge Forge app and the Rovo agent after deployment and installation are independently verified. Otherwise show the source configuration and clearly label it as not yet installed.
+
+**Narration when installed and tested:**  
+"CareBridge extends into Atlassian through its Forge modules and Rovo Navigator, with four narrowly scoped retrieval actions. Access remains governed by the user's Atlassian permissions."
+
+**Narration when not installed:**  
+"The Forge and Rovo integration is prepared in source, but registration, deployment and live installation are still pending. We are not presenting those as completed capabilities."
+
+**Closing line:**  
+"Dr. T CareBridge: clearer continuity, visible provenance, and privacy-first coordination — without pretending to replace clinical judgment."
+
+## Five screenshot targets
+
+Capture only after the relevant screen has been loaded in the real running application. Suggested filenames:
+
+1. `01-carebridge-overview.png` — actual overview and non-diagnostic boundary.
+2. `02-carebridge-privacy-guard.png` — synthetic identifier rejection and safe administrative input.
+3. `03-carebridge-atlassian-state.png` — actual verified connection or honest unavailable state.
+4. `04-carebridge-reentry-brief.png` — four provenance buckets.
+5. `05-carebridge-approval-and-audit.png` — real preview/approval and privacy-safe audit, or clearly marked unavailable state.
+
+Do not create placeholder screenshots, draw fake connection badges, or use generated imagery as product evidence.
+
+## Upload and final QA
+
+- [ ] Duration is below 5:00.
+- [ ] Video is public or unlisted on YouTube.
+- [ ] English captions are enabled and reviewed.
+- [ ] No credentials, emails, account identifiers or patient data are visible.
+- [ ] Every "live", "connected", "deployed", "installed" and "verified" statement is backed by evidence from the recording session.
+- [ ] Five genuine screenshots are uploaded to the Devpost gallery.
+- [ ] Judge installation instructions are tested in a separate eligible account or clean browser session.
+- [ ] The Devpost draft is reviewed against the current live build before publishing.
+
+**Current known limitation:** GitHub CI has passed the CareBridge Forge verification workflow, but this alone does not prove registration, deployment, installation, live Rovo availability, screenshot capture, video publication, or Devpost submission. See `CAREBRIDGE_RELEASE_CHECKLIST.md` for the current release gates.
