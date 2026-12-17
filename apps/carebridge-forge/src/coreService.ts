@@ -10,6 +10,7 @@ import {
   assertMinimizedFollowUpText,
   CareBridgeForgeError,
   sanitizeAtlassianOpenUrl,
+  privacySafeSourceText,
   sanitizeSearchQuery,
   validateIssueKey,
   validateNumericId,
@@ -135,11 +136,23 @@ export async function loadCareVault(adapters: CareBridgeForgeAdapters): Promise<
   }
   return {
     schemaVersion: 1,
-    navigationContext: existing.navigationContext || 'Non-Emergency Follow-Up Navigation',
-    tasks: Array.isArray(existing.tasks) ? existing.tasks : [],
+    navigationContext: privacySafeSourceText(existing.navigationContext, 'Non-Emergency Follow-Up Navigation'),
+    tasks: Array.isArray(existing.tasks)
+      ? existing.tasks.map((task) => ({
+          ...task,
+          contextRef: privacySafeSourceText(task?.contextRef, 'Context withheld by CareBridge privacy guard.'),
+          description: privacySafeSourceText(task?.description, 'Task description withheld by CareBridge privacy guard.'),
+          responsibleAssignee: privacySafeSourceText(task?.responsibleAssignee, 'Care Coordinator'),
+        }))
+      : [],
     linkedPageIds: Array.isArray(existing.linkedPageIds) ? existing.linkedPageIds : [],
     linkedRequestKeys: Array.isArray(existing.linkedRequestKeys) ? existing.linkedRequestKeys : [],
-    auditLog: Array.isArray(existing.auditLog) ? existing.auditLog : [],
+    auditLog: Array.isArray(existing.auditLog)
+      ? existing.auditLog.map((event) => ({
+          ...event,
+          summary: privacySafeSourceText(event?.summary, 'Audit detail withheld by CareBridge privacy guard.'),
+        }))
+      : [],
   };
 }
 
@@ -156,7 +169,6 @@ export async function getCareWorkspaceSnapshot(
   adapters: CareBridgeForgeAdapters,
   opts?: { issueKey?: string; pageId?: string }
 ) {
-  const accountId = adapters.getUserAccountId();
   const vault = await loadCareVault(adapters);
 
   const [currentRequest, currentPage, serviceDesks, recentRequests, recentPages] = await Promise.all([
@@ -167,13 +179,22 @@ export async function getCareWorkspaceSnapshot(
     adapters.searchConfluencePages('').catch(() => []),
   ]);
 
+  const safeRequest = (request: ForgeJsmRequestSummary): ForgeJsmRequestSummary => ({
+    ...request,
+    summary: privacySafeSourceText(request.summary, 'Request summary withheld by CareBridge privacy guard.'),
+  });
+  const safePage = (page: ForgeConfluencePageSummary): ForgeConfluencePageSummary => ({
+    ...page,
+    title: privacySafeSourceText(page.title, 'Page title withheld by CareBridge privacy guard.'),
+    excerpt: privacySafeSourceText(page.excerpt, 'Page excerpt withheld by CareBridge privacy guard.'),
+  });
+
   return {
-    accountId,
-    currentRequest,
-    currentPage,
+    currentRequest: currentRequest ? safeRequest(currentRequest) : null,
+    currentPage: currentPage ? safePage(currentPage) : null,
     serviceDesks,
-    recentRequests: recentRequests.slice(0, 8),
-    recentPages: recentPages.slice(0, 8),
+    recentRequests: recentRequests.slice(0, 8).map(safeRequest),
+    recentPages: recentPages.slice(0, 8).map(safePage),
     vault,
   };
 }
@@ -457,7 +478,7 @@ export async function buildCareReentryBriefInForge(
     if (req) {
       verifiedSourceInformation.push({
         label: `JSM ${req.issueKey} (${req.status})`,
-        detail: req.summary,
+        detail: privacySafeSourceText(req.summary, 'Request summary withheld by CareBridge privacy guard.'),
         openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
       });
     } else {
@@ -480,8 +501,8 @@ export async function buildCareReentryBriefInForge(
   const pages = await adapters.searchConfluencePages(sanitizeSearchQuery(opts?.query || '')).catch(() => []);
   for (const pg of pages.slice(0, 4)) {
     verifiedSourceInformation.push({
-      label: `Confluence ${pg.id} — ${pg.title}`,
-      detail: pg.excerpt || `Space ${pg.spaceKey}`,
+      label: `Confluence ${pg.id} — ${privacySafeSourceText(pg.title, 'Page title withheld by CareBridge privacy guard.')}`,
+      detail: privacySafeSourceText(pg.excerpt || `Space ${pg.spaceKey}`, 'Page excerpt withheld by CareBridge privacy guard.'),
       openUrl: sanitizeAtlassianOpenUrl(pg.openUrl),
     });
   }

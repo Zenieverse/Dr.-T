@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCareReentryBriefInForge,
   createJsmFollowUpConfirmedInForge,
+  getCareWorkspaceSnapshot,
+  loadCareVault,
   prepareJsmFollowUpApprovalInForge,
   recordCareTaskInForge,
 } from '../dist/coreService.js';
-import { CareBridgeForgeError, assertMinimizedFollowUpText, sanitizeSearchQuery } from '../dist/privacyGuard.js';
+import { CareBridgeForgeError, assertMinimizedFollowUpText, privacySafeSourceText, sanitizeSearchQuery } from '../dist/privacyGuard.js';
 
 function makeAdapters() {
   const store = new Map();
@@ -206,4 +209,44 @@ test('continues blocking diagnostic claims in task and JSM text', () => {
     () => assertMinimizedFollowUpText('Please prescribe a dosage for the patient.'),
     (error) => error instanceof CareBridgeForgeError && error.code === 'NON_DIAGNOSTIC_POLICY_BLOCKED'
   );
+});
+
+
+test('withholds sensitive text in authorized source records and legacy stored tasks', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequests = async () => [{
+    issueId: '1', issueKey: 'CARE-1', serviceDeskId: '1', requestTypeId: '10',
+    summary: 'MRN: SYNTHETIC-99812 appointment follow-up', status: 'Open',
+    createdDate: new Date().toISOString(), openUrl: '/browse/CARE-1',
+  }];
+  f.adapters.searchConfluencePages = async () => [{
+    id: '22', title: 'Follow-up for person@example.invalid', spaceKey: 'CARE',
+    excerpt: 'Contact patient@example.invalid for instructions', openUrl: '/wiki/pages/22',
+    updatedAt: new Date().toISOString(),
+  }];
+  const snapshot = await getCareWorkspaceSnapshot(f.adapters);
+  assert.equal(Object.hasOwn(snapshot, 'accountId'), false);
+  assert.equal(snapshot.recentRequests[0].summary, 'Request summary withheld by CareBridge privacy guard.');
+  assert.equal(snapshot.recentPages[0].title, 'Page title withheld by CareBridge privacy guard.');
+  assert.equal(snapshot.recentPages[0].excerpt, 'Page excerpt withheld by CareBridge privacy guard.');
+
+  const brief = await buildCareReentryBriefInForge(f.adapters);
+  assert.ok(brief.verifiedSourceInformation.every((item) => !/SYNTHETIC-99812|person@example\\.invalid/i.test(item.detail + item.label)));
+  assert.ok(brief.verifiedSourceInformation.some((item) => item.detail.includes('withheld by CareBridge privacy guard')));
+  assert.equal(privacySafeSourceText('Safe scheduling note'), 'Safe scheduling note');
+  assert.equal(privacySafeSourceText('DOB: 01/02/1980'), 'Content withheld by CareBridge privacy guard.');
+
+  f.store.set('carebridge:v1:user:atlassian-account-1:workspace', {
+    schemaVersion: 1,
+    navigationContext: 'Post-visit scheduling',
+    tasks: [{
+      id: 'legacy-1', contextRef: 'MRN: SYNTHETIC-99812', description: 'Call patient@example.invalid',
+      responsibleAssignee: 'patient@example.invalid', priority: 'routine', status: 'open',
+    }],
+    linkedPageIds: [], linkedRequestKeys: [], auditLog: [],
+  });
+  const vault = await loadCareVault(f.adapters);
+  assert.equal(vault.tasks[0].contextRef, 'Context withheld by CareBridge privacy guard.');
+  assert.equal(vault.tasks[0].description, 'Task description withheld by CareBridge privacy guard.');
+  assert.equal(vault.tasks[0].responsibleAssignee, 'Care Coordinator');
 });

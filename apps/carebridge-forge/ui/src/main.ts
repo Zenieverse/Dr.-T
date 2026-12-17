@@ -31,7 +31,6 @@ interface ForgeConfluencePage {
 }
 
 interface SnapshotPayload {
-  accountId: string;
   currentRequest?: ForgeJsmRequest | null;
   currentPage?: ForgeConfluencePage | null;
   serviceDesks: ForgeServiceDesk[];
