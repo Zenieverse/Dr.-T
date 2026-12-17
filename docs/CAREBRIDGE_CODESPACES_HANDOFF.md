@@ -164,3 +164,15 @@ Then exercise the five manifest surfaces and four Rovo actions using authorized 
 7. Capture real screenshots and a public demo under five minutes; submit before December 22, 2026, 12:00 PM Pacific Time.
 
 No Forge registration, deployment, installation, live Rovo availability, screenshots, video, or submission is claimed by this handoff.
+
+
+## Optional GitHub Actions development deployment (added 2026-12-17)
+
+The repository includes `.github/workflows/carebridge-forge-deploy-dev.yml`, a manual-only development deploy path. The workflow prints the exact Jira and Confluence installation commands after a successful development deployment; it does not execute those installs. Configure GitHub Actions environment `carebridge-development` with secrets `FORGE_EMAIL` and `FORGE_API_TOKEN` (Atlassian email and scoped API token). Never paste or commit these values.
+
+Preconditions:
+- An authorized owner has verified whether a CareBridge app already exists in Developer Console and recovered its App ID, or registered it once if absent.
+- The real App ID is committed in `apps/carebridge-forge/manifest.yml`; strict `npm run validate:manifest` must pass.
+- Workflow dispatch is manually confirmed for development only.
+
+The workflow installs locked dependencies, runs typecheck and approval/security tests, builds the Custom UI, validates the registered manifest, authenticates Forge CLI, runs `forge lint`, and deploys only to the development environment. It does not auto-install on Jira or Confluence. Review requested scopes and perform installation explicitly as an authorized site admin after the development deployment succeeds.

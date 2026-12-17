@@ -5,6 +5,7 @@ on:
     paths:
       - 'apps/carebridge-forge/**'
       - '.github/workflows/carebridge-forge.yml'
+      - '.github/workflows/carebridge-forge-deploy-dev.yml'
   push:
     branches: [main]
     paths:
