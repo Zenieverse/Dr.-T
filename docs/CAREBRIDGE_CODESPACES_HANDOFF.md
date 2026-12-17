@@ -145,3 +145,22 @@ Never describe a feature as connected, deployed, installed, or verified solely b
 5. Only after all checks pass, run `forge deploy -e development`, install for Jira and Confluence on `zenieverse.atlassian.net`, and confirm both installations using `forge install list`.
 
 Then exercise the five manifest surfaces and four Rovo actions using authorized synthetic data. Keep JSM request `CR2-1` unchanged. Capture real screenshots and a demo under five minutes; complete Devpost submission before December 22, 2026, 12:00 PM Pacific Time. No live installation, Rovo availability, screenshots, video, or submission is claimed by this repository handoff.
+
+
+## Latest verified checkpoint — 2026-12-17 (PR #30 / run #59)
+
+- PR #30 is merged to `main` at `862bdee208699489e8596363b5cd4e50e70093ae`.
+- CareBridge Forge Verification run #59 passed on that exact commit. All named steps passed: Node setup, locked dependencies, TypeScript, backend + approval/security tests, Custom UI build, manifest structural/registration-gate validation, Rovo limits, and gate explanation.
+- The connected Atlassian site is accessible. Read-only retrieval confirms synthetic test request `CR2-1` exists in project `CR2` and remains `To Do`; it was not modified.
+- The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. CI's expected registration-gate success does not register or deploy the app.
+
+**Next actions in authenticated Codespaces:**
+1. `cd apps/carebridge-forge && forge login && forge whoami`.
+2. Inspect the Atlassian Developer Console and `forge install list` for an existing CareBridge app. Recover the exact existing App ID if found; compare it with HatBridge and never reuse HatBridge's identity.
+3. Only if no CareBridge app exists, run `forge register` exactly once.
+4. Run `npm ci`, `npm run build:ui`, `npm run typecheck`, `npm run validate:manifest`, and `forge lint`.
+5. If all checks pass, `forge deploy -e development`, install for Jira and Confluence on `zenieverse.atlassian.net`, and verify with `forge install list`.
+6. Test the five declared surfaces and four Rovo actions using authorized synthetic data. Preserve `CR2-1` unchanged.
+7. Capture real screenshots and a public demo under five minutes; submit before December 22, 2026, 12:00 PM Pacific Time.
+
+No Forge registration, deployment, installation, live Rovo availability, screenshots, video, or submission is claimed by this handoff.
