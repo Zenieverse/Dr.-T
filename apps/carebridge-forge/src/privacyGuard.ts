@@ -49,7 +49,19 @@ export function validateNumericId(raw: string, label = 'ID'): string {
 }
 
 export function sanitizeSearchQuery(raw: string): string {
-  return (raw || '').replace(/["\\;{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const source = raw || '';
+  assertNoSensitiveIdentifiers(source, 'Knowledge search query');
+  return source.replace(/["\\;{}[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+export function assertNoSensitiveIdentifiers(text: string, fieldLabel = 'Text'): void {
+  for (const rule of SENSITIVE_PHI_PATTERNS) {
+    if (rule.pattern.test(text || '')) {
+      throw new CareBridgeForgeError(
+        'DATA_MINIMIZATION_BLOCKED',
+        `${fieldLabel} blocked by CareBridge data minimization: ${rule.reason}. Remove personal identifiers and try again.`
+      );
+    }
+  }
 }
 
 export function sanitizeAtlassianOpenUrl(raw?: string): string | undefined {
@@ -65,14 +77,7 @@ export function assertMinimizedFollowUpText(text: string, fieldLabel = 'Text'): 
   if (!trimmed) {
     throw new CareBridgeForgeError('EMPTY_FIELD', `${fieldLabel} is required.`);
   }
-  for (const rule of SENSITIVE_PHI_PATTERNS) {
-    if (rule.pattern.test(trimmed)) {
-      throw new CareBridgeForgeError(
-        'DATA_MINIMIZATION_BLOCKED',
-        `${fieldLabel} blocked by CareBridge data minimization: ${rule.reason}. Use non-sensitive administrative wording instead.`
-      );
-    }
-  }
+  assertNoSensitiveIdentifiers(trimmed, fieldLabel);
   for (const diag of DIAGNOSTIC_CLAIM_PATTERNS) {
     if (diag.test(trimmed)) {
       throw new CareBridgeForgeError(

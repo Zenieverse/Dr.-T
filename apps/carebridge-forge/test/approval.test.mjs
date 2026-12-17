@@ -5,7 +5,7 @@ import {
   prepareJsmFollowUpApprovalInForge,
   recordCareTaskInForge,
 } from '../dist/coreService.js';
-import { CareBridgeForgeError, assertMinimizedFollowUpText } from '../dist/privacyGuard.js';
+import { CareBridgeForgeError, assertMinimizedFollowUpText, sanitizeSearchQuery } from '../dist/privacyGuard.js';
 
 function makeAdapters() {
   const store = new Map();
@@ -176,5 +176,34 @@ test('blocks email addresses from minimized follow-up text', () => {
   assert.equal(
     assertMinimizedFollowUpText('Confirm the appointment window with the care coordinator.'),
     'Confirm the appointment window with the care coordinator.'
+  );
+});
+
+test('blocks personal identifiers in task assignee and knowledge search inputs', async () => {
+  const f = makeAdapters();
+  await assert.rejects(
+    recordCareTaskInForge(f.adapters, {
+      contextRef: 'Post-visit scheduling',
+      description: 'Confirm appointment transport window',
+      responsibleAssignee: 'patient@example.com',
+    }),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'DATA_MINIMIZATION_BLOCKED'
+  );
+  assert.throws(
+    () => sanitizeSearchQuery('Find guidance for patient@example.com'),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'DATA_MINIMIZATION_BLOCKED'
+  );
+  assert.equal(sanitizeSearchQuery('appointment coordination guidance'), 'appointment coordination guidance');
+  assert.equal(f.store.size, 0);
+});
+
+test('continues blocking diagnostic claims in task and JSM text', () => {
+  assert.throws(
+    () => assertMinimizedFollowUpText('You have diabetes and should start taking medication.'),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'NON_DIAGNOSTIC_POLICY_BLOCKED'
+  );
+  assert.throws(
+    () => assertMinimizedFollowUpText('Please prescribe a dosage for the patient.'),
+    (error) => error instanceof CareBridgeForgeError && error.code === 'NON_DIAGNOSTIC_POLICY_BLOCKED'
   );
 });
