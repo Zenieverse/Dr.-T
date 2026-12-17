@@ -525,3 +525,12 @@ npm run test:chatquest          # Run ChatQuest Live unit & integration tests
 * **License**: [MIT License](LICENSE).
 * **StreetVendorsMap**: Non-commercial community initiative honoring the cultural preservation mission of [Gánh Mưu Sinh](https://ganhmuusinh.vn/).
 * **Medical Notice**: Dr. T is an educational wellness and clinical decision-support AI platform. It is NOT a replacement for a licensed healthcare professional, diagnosis, or emergency medical service.
+
+
+## CareBridge — Codegeist 2026
+
+- [Final Google AI Studio acceptance and release prompt](docs/CAREBRIDGE_AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md)
+- [CareBridge release checklist](docs/CAREBRIDGE_RELEASE_CHECKLIST.md)
+- [Forge setup and authenticated deployment guide](docs/CAREBRIDGE_FORGE_SETUP.md)
+- [Demo script](docs/CAREBRIDGE_DEMO_SCRIPT.md)
+- [Devpost submission dossier](docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md)
