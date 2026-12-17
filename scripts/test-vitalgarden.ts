@@ -967,16 +967,18 @@ async function runVitalGardenTests() {
   assert(!sessionUiSrc.includes('<video ref={videoRef} muted playsInline className="hidden"'), 'Video element must never use display: none (className="hidden")');
   assert(sceneSrc.includes('<video') && sceneSrc.includes('autoPlay'), 'VitalGardenScene must render visible video self-view element');
   assert(
-    sessionUiSrc.includes('sendLiveFrameBatch') &&
+    sessionUiSrc.includes('sendLiveFrameBinaryBatch') &&
       sessionUiSrc.includes('requestAnimationFrame') &&
-      sessionUiSrc.includes('< 32') &&
-      sessionUiSrc.includes('< 42') &&
-      sessionUiSrc.includes('splice(0, 10)'),
-    'VitalGardenSession must capture at ~30 FPS via rAF (>= 24 FPS floor) and dispatch batches of up to 10 frames'
+      sessionUiSrc.includes('< 29') &&
+      sessionUiSrc.includes('< 36') &&
+      sessionUiSrc.includes('splice(0, 6)'),
+    'VitalGardenSession must capture at ~28-30 FPS via rAF without 50ms skip stalls and dispatch binary micro-batches'
   );
   assert(
-    serverImplSrc.includes('/api/vitalgarden/session/frames') && serverImplSrc.includes('frames.length > 12'),
-    'Server must expose /api/vitalgarden/session/frames batch route allowing up to 12 frames'
+    serverImplSrc.includes('/api/vitalgarden/session/frames') &&
+      serverImplSrc.includes('/api/vitalgarden/session/frames-bin') &&
+      serverImplSrc.includes('frames.length > 12'),
+    'Server must expose /api/vitalgarden/session/frames and /api/vitalgarden/session/frames-bin batch routes allowing up to 12 frames'
   );
 
   // F3: Missing/invalid browser video stream check returns null safely
@@ -1469,6 +1471,150 @@ async function runVitalGardenTests() {
   }
   VitalGardenServerService.resetForTests();
   pass('Category G auth truthfulness, telemetry OFF default & opt-in, stale readiness parity, and queue backpressure resilience verified');
+
+  // =========================================================================
+  // CATEGORY H — kProcessingFailed Code 8 Root-Cause & Fail-Closed Vulkan Tests
+  // =========================================================================
+  console.log('\n--- Category H: Code 8 Regression, Fail-Closed Vulkan & Binary Transport ---');
+
+  // H1. Fake/software/missing-DRI Vulkan ICD JSONs on Linux MUST fail closed to CPU respiratory metrics [2, 3, 0]
+  const mkFakeFs = (files: Record<string, string>, dirs: Record<string, string[]>) => ({
+    existsSync: (p: string) => Boolean(files[p] !== undefined || dirs[p] !== undefined),
+    statSync: (p: string) => ({ isFile: () => files[p] !== undefined }),
+    readdirSync: (p: string) => dirs[p] || [],
+    readFileSync: (p: string) => {
+      if (files[p] === undefined) throw new Error(`ENOENT: ${p}`);
+      return files[p];
+    },
+  });
+
+  // Case A: ICD JSON exists in /usr/share/vulkan/icd.d, but /dev/dri is missing -> fail closed
+  const fakeFsNoDri = mkFakeFs(
+    { '/usr/share/vulkan/icd.d/intel_icd.json': JSON.stringify({ ICD: { library_path: '/usr/lib/libvulkan_intel.so' } }), '/usr/lib/libvulkan_intel.so': '' },
+    { '/usr/share/vulkan/icd.d': ['intel_icd.json'] }
+  );
+  assert.strictEqual(hasVulkanIcdSupport('linux', {}, fakeFsNoDri), false, 'Linux without /dev/dri must fail closed');
+
+  // Case B: /dev/dri exists, but only Lavapipe software rasterizer ICD exists -> fail closed
+  const fakeFsLavapipe = mkFakeFs(
+    { '/usr/share/vulkan/icd.d/lvp_icd.x86_64.json': JSON.stringify({ ICD: { library_path: '/usr/lib/libvulkan_lvp.so' } }), '/usr/lib/libvulkan_lvp.so': '' },
+    { '/dev/dri': ['renderD128'], '/usr/share/vulkan/icd.d': ['lvp_icd.x86_64.json'] }
+  );
+  assert.strictEqual(hasVulkanIcdSupport('linux', {}, fakeFsLavapipe), false, 'Software lvp_icd must not enable Vulkan GPU metrics');
+
+  // Case C: /dev/dri exists and ICD JSON points to missing .so library -> fail closed
+  const fakeFsMissingSo = mkFakeFs(
+    { '/etc/vulkan/icd.d/nvidia_icd.json': JSON.stringify({ ICD: { library_path: '/usr/lib/libGLX_nvidia.so.0' } }) },
+    { '/dev/dri': ['renderD128', 'card0'], '/etc/vulkan/icd.d': ['nvidia_icd.json'] }
+  );
+  assert.strictEqual(hasVulkanIcdSupport('linux', {}, fakeFsMissingSo), false, 'Broken Vulkan ICD pointing to nonexistent .so must fail closed');
+
+  // Case D: /dev/dri hardware render node + real hardware ICD + existing .so -> true
+  const fakeFsRealGpu = mkFakeFs(
+    { '/etc/vulkan/icd.d/nvidia_icd.json': JSON.stringify({ ICD: { library_path: '/usr/lib/libGLX_nvidia.so.0' } }), '/usr/lib/libGLX_nvidia.so.0': 'elf' },
+    { '/dev/dri': ['renderD128', 'card0'], '/etc/vulkan/icd.d': ['nvidia_icd.json'] }
+  );
+  assert.strictEqual(hasVulkanIcdSupport('linux', {}, fakeFsRealGpu), true, 'Valid hardware DRI + existing Vulkan driver must return true');
+  assert.strictEqual(hasVulkanIcdSupport('linux', { SMARTSPECTRA_FORCE_CPU_METRICS: '1' }, fakeFsRealGpu), false, 'SMARTSPECTRA_FORCE_CPU_METRICS=1 must force CPU mode');
+
+  // H2. Binary batch encoding matches wire envelope ('VGF1', header, dimensions, stride, float64 ts, RGB bytes)
+  const sampleRgb = Uint8Array.from([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]);
+  const encodedBin = VitalGardenClientService.encodeBinaryFrameBatch([
+    { rgb: sampleRgb, width: 2, height: 2, stride: 6, timestampUs: 1_234_567 },
+  ]);
+  const viewBin = new DataView(encodedBin);
+  const bufBin = Buffer.from(encodedBin);
+  assert.strictEqual(bufBin.subarray(0, 4).toString('ascii'), 'VGF1');
+  assert.strictEqual(viewBin.getUint16(4, true), 1);
+  assert.strictEqual(viewBin.getUint16(8, true), 2);
+  assert.strictEqual(viewBin.getUint16(10, true), 2);
+  assert.strictEqual(viewBin.getUint32(12, true), 6);
+  assert.strictEqual(viewBin.getFloat64(16, true), 1_234_567);
+  assert.strictEqual(viewBin.getUint32(24, true), 12);
+  assert.deepStrictEqual(Array.from(bufBin.subarray(28, 40)), Array.from(sampleRgb));
+
+  // H3. kProcessingFailed (code 8) thrown from sendFrame + preceded by Validation 11:
+  //     must remain ERROR (never LIVE_RUNNING), clean up native SDK, and preserve redacted failure diagnostics on readiness
+  const prevKeyCatH = process.env.PRESAGE_API_KEY;
+  process.env.PRESAGE_API_KEY = 'vg_cath_secret_key_never_expose_001';
+  VitalGardenServerService.resetForTests();
+  const catHSvc = VitalGardenServerService.getInstance() as any;
+  let hStopCalled = false;
+  let hDestroyCalled = false;
+  catHSvc.sdk = {
+    processingStatus: 3,
+    sendFrame: () => {
+      const e: any = new Error('SmartSpectra processing failed.');
+      e.code = 8;
+      e.retryable = true;
+      throw e;
+    },
+    stopAsync: async () => {
+      hStopCalled = true;
+    },
+    destroy: async () => {
+      hDestroyCalled = true;
+    },
+  };
+  catHSvc.activeSessionId = 'vg_live_cath_888888';
+  catHSvc.activeSessionToken = 'vg_tok_cath_secret_token_001';
+  catHSvc.activeOwnerScope = 'uid:owner_h';
+  catHSvc.sessionStartedAtMs = Date.now();
+  catHSvc.sessionLastActivityAtMs = Date.now();
+  catHSvc.isStartingOrRunning = true;
+  catHSvc.lastProcessingStatus = 3;
+  catHSvc.sdkAcceptedFrames = 150;
+  catHSvc.lastValidation = {
+    code: 11,
+    label: 'Frame Rate Too Low',
+    hint: 'Close heavy tabs.',
+    timestampUs: 9_000_000,
+  };
+  catHSvc.recentSdkFrameTimesMs = [Date.now() - 2000, Date.now() - 1000];
+
+  const code8Res = await catHSvc.processFrameBatch({
+    sessionId: 'vg_live_cath_888888',
+    sessionToken: 'vg_tok_cath_secret_token_001',
+    ownerScope: 'uid:owner_h',
+    frames: [
+      { frameBuffer: Buffer.alloc(192 * 144 * 3, 120), width: 192, height: 144, stride: 192 * 3, timestampUs: 9_100_000 },
+    ],
+  });
+  assert.strictEqual(code8Res.accepted, false);
+  assert.strictEqual(code8Res.status, 503);
+  assert.strictEqual(code8Res.signals.state, 'ERROR', 'kProcessingFailed (code 8) must never map to LIVE_RUNNING');
+  assert.strictEqual(code8Res.signals.sdkError?.code, 8);
+  assert.strictEqual(code8Res.signals.sdkError?.label, 'kProcessingFailed');
+  assert(code8Res.signals.sdkError?.message.includes('20 FPS'), 'Code 8 message must surface observed <20 FPS root cause when validation=11');
+  assert.strictEqual(code8Res.signals.diagnostics?.runtimeDetails?.nativeLifecycle.failureStage, 'sendFrame');
+  assert.strictEqual(code8Res.signals.diagnostics?.runtimeDetails?.nativeLifecycle.stoppedOrDestroyed, true);
+  assert.strictEqual(code8Res.signals.diagnostics?.runtimeDetails?.lastFrameSpec?.width, 192);
+  assert.strictEqual(hStopCalled, true);
+  assert.strictEqual(hDestroyCalled, true);
+  assert.strictEqual(catHSvc.sdk, null);
+
+  // Post-error getReadinessStatus() must preserve redacted diagnostics instead of losing context
+  const postCrashReadiness = catHSvc.getReadinessStatus();
+  assert.strictEqual(postCrashReadiness.state, 'ERROR');
+  assert.strictEqual(postCrashReadiness.authVerified, false);
+  assert(postCrashReadiness.lastDiagnostics !== null && postCrashReadiness.lastDiagnostics !== undefined);
+  assert.strictEqual(postCrashReadiness.lastDiagnostics?.errorCode, 8);
+  assert.strictEqual(postCrashReadiness.lastDiagnostics?.runtimeDetails?.nativeLifecycle.stoppedOrDestroyed, true);
+  assert(!JSON.stringify(postCrashReadiness).includes('vg_cath_secret_key_never_expose_001'));
+  assert(!JSON.stringify(postCrashReadiness).includes('vg_tok_cath_secret_token_001'));
+
+  // H4. Distinguish frame-level errors (9, 10, 11) cleanly from fatal code 8
+  assert.notStrictEqual(mapSmartSpectraErrorCategory(9), mapSmartSpectraErrorCategory(8));
+  assert.notStrictEqual(mapSmartSpectraErrorCategory(10), mapSmartSpectraErrorCategory(8));
+  assert.notStrictEqual(mapSmartSpectraErrorCategory(11), mapSmartSpectraErrorCategory(8));
+
+  if (prevKeyCatH !== undefined) {
+    process.env.PRESAGE_API_KEY = prevKeyCatH;
+  } else {
+    delete process.env.PRESAGE_API_KEY;
+  }
+  VitalGardenServerService.resetForTests();
+  pass('Category H fail-closed Linux Vulkan ICD, binary frame batching, Code 8 post-crash diagnostics, and error separation verified');
 
   console.log(`\n🎉 ALL VITALGARDEN TESTS PASSED (${passedChecks} test groups verified)! 🎉\n`);
 }

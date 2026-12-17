@@ -180,15 +180,23 @@ export function buildDemoSimulationSignals(elapsedSeconds: number): VitalGardenL
   };
 }
 
-async function buildVitalGardenHeaders(sessionToken?: string | null): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+let cachedTokenProvider: (() => Promise<string | null>) | null = null;
+
+async function buildVitalGardenHeaders(
+  sessionToken?: string | null,
+  contentType = 'application/json'
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': contentType };
   if (sessionToken) {
     headers['X-VitalGarden-Session-Token'] = sessionToken;
   }
   if (typeof window === 'undefined') return headers;
   try {
-    const { getFirebaseIdToken } = await import('./firebase');
-    const token = await getFirebaseIdToken();
+    if (!cachedTokenProvider) {
+      const mod = await import('./firebase');
+      cachedTokenProvider = mod.getFirebaseIdToken;
+    }
+    const token = await cachedTokenProvider();
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
@@ -264,12 +272,12 @@ export class VitalGardenClientService {
     }
   }
 
-  public static extractRgbBase64FromVideo(
+  public static extractRgbBytesFromVideo(
     video: HTMLVideoElement,
     canvas: HTMLCanvasElement,
-    targetWidth = 320,
+    targetWidth = 192,
     explicitHeight?: number
-  ): { frameBase64: string; width: number; height: number; stride: number } | null {
+  ): { rgb: Uint8Array; width: number; height: number; stride: number } | null {
     if (
       video.readyState < 2 ||
       video.paused ||
@@ -287,8 +295,8 @@ export class VitalGardenClientService {
     const width = Math.max(160, Math.min(640, targetWidth - (targetWidth % 2)));
     const height = Math.max(120, Math.min(480, rawHeight - (rawHeight % 2)));
 
-    canvas.width = width;
-    canvas.height = height;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return null;
 
@@ -303,6 +311,29 @@ export class VitalGardenClientService {
       rgb[j++] = rgba[i + 2];
     }
 
+    return {
+      rgb,
+      width,
+      height,
+      stride: width * 3,
+    };
+  }
+
+  public static extractRgbBase64FromVideo(
+    video: HTMLVideoElement,
+    canvas: HTMLCanvasElement,
+    targetWidth = 320,
+    explicitHeight?: number
+  ): { frameBase64: string; width: number; height: number; stride: number } | null {
+    const raw = VitalGardenClientService.extractRgbBytesFromVideo(
+      video,
+      canvas,
+      targetWidth,
+      explicitHeight
+    );
+    if (!raw) return null;
+    const { rgb, width, height, stride } = raw;
+
     // Encode in chunks to prevent stack overflow on larger frames
     let binary = '';
     const chunkSize = 0x8000;
@@ -314,7 +345,7 @@ export class VitalGardenClientService {
       frameBase64: btoa(binary),
       width,
       height,
-      stride: width * 3,
+      stride,
     };
   }
 
@@ -430,6 +461,125 @@ export class VitalGardenClientService {
         label: 'NETWORK_ERROR',
         category: 'NETWORK_ERROR',
         message: err?.message || 'Failed to upload frame batch to VitalGarden server.',
+        retryable: true,
+      };
+      return {
+        accepted: false,
+        acceptedCount: 0,
+        droppedCount: 0,
+        rejectedCount: params.frames.length,
+        httpStatus: 0,
+        signals: errSignals,
+        errorMessage: errSignals.sdkError.message,
+      };
+    }
+  }
+
+  public static encodeBinaryFrameBatch(
+    frames: Array<{
+      rgb: Uint8Array;
+      width: number;
+      height: number;
+      stride: number;
+      timestampUs: number;
+    }>
+  ): ArrayBuffer {
+    let totalBytes = 8;
+    for (const f of frames) {
+      totalBytes += 20 + f.rgb.byteLength;
+    }
+    const buf = new ArrayBuffer(totalBytes);
+    const view = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+    // Magic 'VGF1'
+    u8[0] = 0x56;
+    u8[1] = 0x47;
+    u8[2] = 0x46;
+    u8[3] = 0x31;
+    view.setUint16(4, frames.length, true);
+    view.setUint16(6, 0, true);
+
+    let offset = 8;
+    for (const f of frames) {
+      view.setUint16(offset, f.width, true);
+      view.setUint16(offset + 2, f.height, true);
+      view.setUint32(offset + 4, f.stride, true);
+      view.setFloat64(offset + 8, f.timestampUs, true);
+      view.setUint32(offset + 16, f.rgb.byteLength, true);
+      offset += 20;
+      u8.set(f.rgb, offset);
+      offset += f.rgb.byteLength;
+    }
+    return buf;
+  }
+
+  public static async sendLiveFrameBinaryBatch(params: {
+    sessionId: string;
+    sessionToken?: string | null;
+    frames: Array<{
+      rgb: Uint8Array;
+      width: number;
+      height: number;
+      stride: number;
+      timestampUs: number;
+    }>;
+  }): Promise<{
+    accepted: boolean;
+    acceptedCount: number;
+    droppedCount: number;
+    rejectedCount: number;
+    httpStatus: number;
+    signals: VitalGardenLiveSignals;
+    errorMessage?: string;
+  }> {
+    try {
+      const headers = await buildVitalGardenHeaders(
+        params.sessionToken,
+        'application/octet-stream'
+      );
+      headers['X-VitalGarden-Session-Id'] = params.sessionId;
+      const body = VitalGardenClientService.encodeBinaryFrameBatch(params.frames);
+      const res = await fetch('/api/vitalgarden/session/frames-bin', {
+        method: 'POST',
+        headers,
+        body,
+      });
+      const json = await res.json();
+      if (json?.signals) {
+        return {
+          accepted: Boolean(json.accepted),
+          acceptedCount: Number(json.acceptedCount ?? (json.accepted ? params.frames.length : 0)),
+          droppedCount: Number(json.droppedCount ?? 0),
+          rejectedCount: Number(json.rejectedCount ?? 0),
+          httpStatus: res.status,
+          signals: json.signals as VitalGardenLiveSignals,
+          ...(json.errorMessage ? { errorMessage: String(json.errorMessage) } : {}),
+        };
+      }
+      const errSignals = createUnavailableLiveSignals(res.status === 401 ? 'AUTHENTICATION_FAILED' : 'ERROR');
+      errSignals.sdkError = {
+        code: res.status === 429 || res.status >= 500 ? 5 : -1,
+        label: res.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR',
+        category: 'NETWORK_ERROR',
+        message: json?.errorMessage || json?.error || `HTTP ${res.status}`,
+        retryable: res.status >= 500 || res.status === 429,
+      };
+      return {
+        accepted: false,
+        acceptedCount: 0,
+        droppedCount: 0,
+        rejectedCount: params.frames.length,
+        httpStatus: res.status,
+        signals: errSignals,
+        errorMessage: errSignals.sdkError.message,
+      };
+    } catch (err: any) {
+      const errSignals = createUnavailableLiveSignals('ERROR');
+      errSignals.sdkError = {
+        code: 5,
+        label: 'NETWORK_ERROR',
+        category: 'NETWORK_ERROR',
+        message: err?.message || 'Failed to upload binary frame batch to VitalGarden server.',
         retryable: true,
       };
       return {

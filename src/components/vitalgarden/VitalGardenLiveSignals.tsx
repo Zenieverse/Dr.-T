@@ -128,7 +128,8 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
 }) => {
   const [showPipelineDetails, setShowPipelineDetails] = useState(true);
   const coaching = signals.mode === 'live' ? getValidationCoaching(signals.validation) : null;
-  const diag = signals.diagnostics;
+  const diag = signals.diagnostics || (signals.mode === 'live' ? readiness?.lastDiagnostics || null : null);
+  const runtimeDetails = diag?.runtimeDetails;
   return (
     <section className="rounded-2xl border border-white/10 bg-[#12211C] p-5 text-slate-100 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -441,6 +442,41 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
               </div>
             </div>
           </div>
+
+          {runtimeDetails && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[10px] font-mono">
+              <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+                <div className="text-slate-400">Runtime / Metrics</div>
+                <div className="text-white truncate">
+                  {runtimeDetails.runtimeMode === 'vulkan_full' ? 'Vulkan Full' : 'CPU Respiratory'} ({runtimeDetails.requestedMetrics.length})
+                </div>
+              </div>
+              <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+                <div className="text-slate-400">Frame Spec</div>
+                <div className="text-white truncate">
+                  {runtimeDetails.lastFrameSpec
+                    ? `${runtimeDetails.lastFrameSpec.width}x${runtimeDetails.lastFrameSpec.height} (stride ${runtimeDetails.lastFrameSpec.stride})`
+                    : '—'}
+                </div>
+              </div>
+              <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+                <div className="text-slate-400">Frame Delta (ms)</div>
+                <div className="text-white truncate">
+                  {runtimeDetails.timestampStats.minDeltaUs !== null && runtimeDetails.timestampStats.maxDeltaUs !== null
+                    ? `${Math.round(runtimeDetails.timestampStats.minDeltaUs / 1000)}–${Math.round(runtimeDetails.timestampStats.maxDeltaUs / 1000)} ms`
+                    : '—'}
+                </div>
+              </div>
+              <div className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5">
+                <div className="text-slate-400">Native Lifecycle</div>
+                <div className="text-white truncate">
+                  {runtimeDetails.nativeLifecycle.failureStage
+                    ? `${runtimeDetails.nativeLifecycle.failureStage}${runtimeDetails.nativeLifecycle.stoppedOrDestroyed ? ' (cleaned)' : ''}`
+                    : runtimeDetails.nativeLifecycle.postSubmitStatus || 'Active'}
+                </div>
+              </div>
+            </div>
+          )}
 
           {showPipelineDetails && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
