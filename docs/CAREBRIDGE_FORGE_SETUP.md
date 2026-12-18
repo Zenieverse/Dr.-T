@@ -92,7 +92,7 @@ Use Node.js 22 and install the latest stable Forge CLI using Atlassian's officia
 
 ```bash
 node --version
-npm install -g @forge/cli@latest
+npm install -g @forge/cli@16.0.0
 forge --version
 ```
 
@@ -195,3 +195,13 @@ Production Dr. T web build remains blocked until approved non-development Fireba
 PR #22, #23, and #24 are merged. PR #24 merge commit: `8272b38c49a12a0733c43cb892f1b7cff6eef67a`. CareBridge Forge Verification run #51 passed on the merge commit. The release checklist and Devpost dossier were refreshed, and the [Google AI Studio final acceptance prompt](CAREBRIDGE_AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md) now provides the full repository audit, testing, product acceptance, evidence, and submission workflow.
 
 **Unchanged external gate:** CareBridge is not confirmed registered, deployed, or installed. The manifest placeholder remains intentional until the existing Developer Console identity is recovered or a one-time registration is performed by an authenticated owner. Never invent an App ID, bypass strict manifest validation, or reuse HatBridge identity.
+
+
+## Final release handoff — 2026-12-18 (after PR #56)
+
+- PR #55 is merged: all four CareBridge Forge lifecycle workflows now use the pinned Forge CLI version `16.0.0`. CareBridge Forge Verification run #98 passed on the PR head. PR #56 refreshed the release checklist and submission dossier.
+- This confirms repository/CI readiness only. The manifest remains intentionally unregistered until the authenticated Atlassian Developer Console identity check is completed. No Forge registration, authenticated lint, development deployment, installation, production deployment, sharing, or judge link is evidenced.
+- The supported no-Codespaces sequence remains: run the registration workflow in `inspect_spaces` mode; inspect Developer Console for an existing CareBridge app; register once only if none exists; commit the exact registered manifest; deploy and install in development; complete live acceptance; then production deploy and enable Sharing.
+- The optional local CLI instructions now pin `@forge/cli@16.0.0` to match CI. Do not use `@latest` for release validation.
+- Preserve the fixed tag `carebridge-forge-registration-claimed`; never delete it or retry an uncertain registration. Keep CR2-1 unchanged.
+
