@@ -72,7 +72,7 @@ if (!functionBlockMatch) {
   fail('Could not locate modules.function block in manifest.yml');
 }
 const declaredFunctions = new Map();
-for (const m of functionBlockMatch[1].matchAll(/- key:\s*([a-z0-9-]+)\s*\n\s*handler:\s*([a-zA-Z0-9_.-]+)/g)) {
+for (const m of functionBlockMatch[1].matchAll(/- key:\s*([a-z0-9-]+)\s*\n\s*handler:\s*([a-zA-Z0-9_./-]+)/g)) {
   if (m[1].length > 23) fail(`Function key "${m[1]}" exceeds 23 characters (${m[1].length})`);
   declaredFunctions.set(m[1], m[2]);
 }
@@ -82,14 +82,19 @@ if (declaredFunctions.size < 5) {
 
 for (const [fnKey, handlerSpec] of declaredFunctions.entries()) {
   const [moduleBase, exportName] = handlerSpec.split('.');
-  const tsPath = path.join(forgeRoot, 'src', `${moduleBase}.ts`);
+  const sourceModule = moduleBase.startsWith('dist/') ? moduleBase.slice('dist/'.length) : moduleBase;
+  const tsPath = path.join(forgeRoot, 'src', `${sourceModule}.ts`);
+  const jsPath = path.join(forgeRoot, `${moduleBase}.js`);
   if (!fs.existsSync(tsPath)) {
-    fail(`Handler file missing for function "${fnKey}": ${tsPath}`);
+    fail(`Handler source file missing for function "${fnKey}": ${tsPath}`);
+  }
+  if (!fs.existsSync(jsPath)) {
+    fail(`Compiled Forge handler missing for function "${fnKey}": ${jsPath} (run npm run build)`);
   }
   const srcText = fs.readFileSync(tsPath, 'utf8');
   const exportRegex = new RegExp(`export\\s+(?:async\\s+function|const|function)\\s+${exportName}\\b`);
   if (!exportRegex.test(srcText)) {
-    fail(`Handler "${handlerSpec}" referenced by function "${fnKey}" is not exported in src/${moduleBase}.ts`);
+    fail(`Handler "${handlerSpec}" referenced by function "${fnKey}" is not exported in src/${sourceModule}.ts`);
   }
 }
 

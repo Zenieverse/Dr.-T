@@ -148,15 +148,15 @@ modules:
 
   function:
     - key: carebridge-resolver
-      handler: index.handler
+      handler: dist/index.handler
     - key: rovo-care-context
-      handler: rovoActions.summarizeCareContext
+      handler: dist/rovoActions.summarizeCareContext
     - key: rovo-care-knowledge
-      handler: rovoActions.retrieveCareKnowledge
+      handler: dist/rovoActions.retrieveCareKnowledge
     - key: rovo-followup-tasks
-      handler: rovoActions.summarizeFollowupTasks
+      handler: dist/rovoActions.summarizeFollowupTasks
     - key: rovo-care-handoff
-      handler: rovoActions.prepareCareHandoff
+      handler: dist/rovoActions.prepareCareHandoff
 
 resources:
   - key: carebridge-ui
