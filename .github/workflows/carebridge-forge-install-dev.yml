@@ -9,12 +9,12 @@ on:
         type: boolean
         default: false
       install_jira:
-        description: "Install CareBridge in Jira development"
+        description: "Upgrade CareBridge in Jira development"
         required: true
         type: boolean
         default: false
       install_confluence:
-        description: "Install CareBridge in Confluence development"
+        description: "Upgrade CareBridge in Confluence development"
         required: true
         type: boolean
         default: false
@@ -81,17 +81,17 @@ jobs:
           test -d dist/node_modules/@forge/api
           forge lint --non-interactive
 
-      - name: Install selected development products (fresh install; no upgrade-only flag)
+      - name: Upgrade selected development installations to the latest deployed version
         env:
           INSTALL_JIRA: ${{ inputs.install_jira }}
           INSTALL_CONFLUENCE: ${{ inputs.install_confluence }}
         run: |
           set -euo pipefail
           if [ "$INSTALL_JIRA" = "true" ]; then
-            forge install --site zenieverse.atlassian.net --product jira --environment development --confirm-scopes --non-interactive
+            forge install --upgrade --site zenieverse.atlassian.net --product jira --environment development --confirm-scopes --non-interactive
           fi
           if [ "$INSTALL_CONFLUENCE" = "true" ]; then
-            forge install --site zenieverse.atlassian.net --product confluence --environment development --confirm-scopes --non-interactive
+            forge install --upgrade --site zenieverse.atlassian.net --product confluence --environment development --confirm-scopes --non-interactive
           fi
           echo "Final development installation inventory:"
           forge install list --environment development --json
