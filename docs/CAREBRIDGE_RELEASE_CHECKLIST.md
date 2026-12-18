@@ -256,3 +256,14 @@ Official deadline: December 22, 2026, 12:00 PM Pacific (December 23, 3:00 AM Vie
 - CR2-1 remains a read-only baseline and must remain unchanged. Vercel preview quota failures are unrelated to CareBridge Forge CI; do not treat them as Forge verification failures.
 - **Deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time).
 
+
+
+## Current authoritative status — 2026-12-18 (supersedes earlier snapshots)
+
+The previous checklist table and dated notes are historical snapshots. For current Forge lifecycle evidence and the live acceptance matrix, see [CareBridge authoritative release status](CAREBRIDGE_RELEASE_STATUS_2026-12-18.md) and [live acceptance addendum](CAREBRIDGE_LIVE_ACCEPTANCE_2026-12-18.md).
+
+- Development deployment and Jira/Confluence installation are verified; development install run #4 reports both products Up-to-date.
+- PR #70 merged; CareBridge Forge Verification #121 passed all ten steps.
+- Jira global page render and CR2-4 synthetic JSM create/read-back are verified. The portal module is mounted, but inner portal and Jira issue-panel functionality are not yet verified.
+- Confluence UI/content action, Rovo visibility and four live action calls, task-ledger persistence, Custom Entity Store TTL and atomic concurrency, judge sharing/install link, five screenshots, demo, and Devpost remain open.
+- Production remains gated. Preserve CR2-1, CR2-2, and CR2-3; use synthetic administrative data only.

@@ -63,3 +63,26 @@ Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as t
 - Use synthetic-only administrative text. No patient information, diagnoses, treatment instructions, or clinical triage.
 - Do not claim Best Agents eligibility until the installed Rovo agent and its actions have been exercised live.
 - Deadline recorded in the submission dossier: December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam).
+
+
+## Additional signed-in global-page evidence — 2026-12-18
+
+The user supplied a fresh signed-in CareBridge global-page capture/text showing the complete **Care Re-entry Brief (Strict 4-Bucket Provenance)** rendered with these sections:
+
+1. **Verified Source Information:** JSM CR2-4, CR2-3, CR2-2, CR2-1, plus Confluence page IDs 131277 (Template - Status report), 131264 (Template - Decision documentation), 131196 (Project Management space home), and 131251 (Template - Project plan), all in space PM.
+2. **User-Recorded Information:** explicitly reports no administrative follow-up tasks recorded.
+3. **AI-Generated Suggestion — Unconfirmed:** review an authorized Confluence follow-up checklist and confirm whether a non-emergency JSM coordination request is needed.
+4. **Missing or Unavailable Context:** explicitly reports no CareBridge administrative follow-up tasks recorded.
+
+This strengthens the Jira global-page evidence: the page is not merely an empty shell; it displays the four-bucket brief and grounded Jira/Confluence source references. The listed Confluence pages are project-management templates and a space home, not evidence that the intended CareBridge follow-up checklist has been located. Do not relabel the Confluence global page or content-action UI acceptance as complete based on this brief alone.
+
+The supplied screen also shows the Record Non-Emergency Follow-Up Task priority choices and Save CareBridge Task control, plus the consent/confirmation copy and Confirm & Create JSM Request control. These are visible controls only: no task-save result, refresh/read-back, or new request-creation result was supplied. CR2-4 remains the existing verified synthetic request; do not create a duplicate without a separate explicit request.
+
+### Updated acceptance interpretation
+
+| Requirement | Updated evidence | Status |
+| --- | --- | --- |
+| Jira global page and 4-bucket brief | Rendered signed-in content with Jira/Confluence source references and explicit empty-task state | LIVE RENDERED; SOURCE-PROVENANCE VISIBLE |
+| Confluence knowledge retrieval | Brief displays four authorized PM Confluence source references | SOURCES RETURNED IN BRIEF; GLOBAL PAGE / CONTENT ACTION UI STILL OPEN |
+| Task-ledger UI | Priority controls and Save control visible; empty state shown | UI VISIBLE; SAVE/REFRESH/READ-BACK OPEN |
+| JSM creation control | Consent/confirmation copy and create control visible; CR2-4 already exists | UI VISIBLE; NO NEW WRITE CLAIMED |
