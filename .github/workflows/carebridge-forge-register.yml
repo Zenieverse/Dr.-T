@@ -49,7 +49,7 @@ jobs:
           cache-dependency-path: apps/carebridge-forge/package-lock.json
 
       - name: Install Forge CLI
-        run: npm install --global @forge/cli@latest
+        run: npm install --global @forge/cli@16.0.0
 
       - name: Run pre-registration build and security checks
         run: |
@@ -146,3 +146,12 @@ jobs:
         run: |
           npm run validate:manifest
           forge lint --non-interactive
+
+      - name: Upload registered manifest as recovery artifact
+        if: always() && steps.register.outputs.app_id != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: carebridge-registered-manifest
+          path: apps/carebridge-forge/manifest.yml
+          if-no-files-found: error
+          retention-days: 14
