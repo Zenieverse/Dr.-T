@@ -1,6 +1,21 @@
-# Dr. T — CareBridge Atlassian Forge Setup (GitHub Codespaces + iPad Safari)
+# Dr. T — CareBridge Atlassian Forge Setup
 
-Because Google AI Studio runs in an iPad-accessible web sandbox without the Atlassian Forge CLI or interactive OAuth login, follow this verified step-by-step workflow in **GitHub Codespaces** (works natively inside iPad Safari) to register, deploy, and install **CareBridge Forge** separately from HatBridge.
+Google AI Studio does not provide an authenticated Forge CLI session. **Codespaces is no longer required**: the repository now includes a guarded GitHub Actions registration workflow and a separate development-deployment workflow. A trusted local terminal remains an alternative. Both paths require the Atlassian owner's scoped API token stored as GitHub environment secrets; never paste it into chat or commit it.
+
+## No-Codespaces path (recommended when Codespaces credits are exhausted)
+
+Workflow: `.github/workflows/carebridge-forge-register.yml`
+
+1. In GitHub, open **Actions → CareBridge Forge Registration — No Codespaces Required → Run workflow** on `main`.
+2. Select `inspect_spaces`. The workflow authenticates using `FORGE_EMAIL` and `FORGE_API_TOKEN` in GitHub environment `carebridge-development`, then lists Developer Spaces. It does not register or deploy anything.
+3. Separately inspect the Atlassian Developer Console under the same account. If CareBridge already exists, recover its exact App ID and do not register again. Never use HatBridge's App ID.
+4. Only if no CareBridge app exists, run the workflow again with `register_once`, provide a Developer Space ID from step 2, and explicitly check `confirm_no_existing_app`. This is a one-time identity operation.
+5. The workflow runs locked dependencies, typecheck, tests, UI build, registration, strict manifest validation, and Forge lint. It uploads `carebridge-registered-manifest` as a short-lived artifact; no automatic commit or deployment occurs.
+6. Download that artifact, commit the registered `apps/carebridge-forge/manifest.yml` to `main` (or ask the repository agent to commit the exact App ID), then run **CareBridge Forge Manual Development Deploy** with its development confirmation enabled.
+7. Review requested scopes and install Jira and Confluence explicitly as an authorized site admin. Verify with `forge install list`.
+
+The registration workflow deliberately refuses to register unless the manifest still has the placeholder and the operator confirms that Developer Console has no existing CareBridge app. If the registration outcome is uncertain, stop and inspect Developer Console before retrying.
+
 
 ---
 
