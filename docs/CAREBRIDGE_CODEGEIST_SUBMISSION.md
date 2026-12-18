@@ -188,3 +188,16 @@ CareBridge's Codespaces-free release route is now repaired and merged. PR #50 co
 Existing JSM request `CR2-1` remains a read-only synthetic baseline in `To Do` and must not be modified. Best Agents bonus eligibility is conditional on the installed Rovo agent being visible and tested.
 
 **Official deadline:** December 22, 2026, 12:00 PM Pacific Time.
+
+
+## Authoritative release checkpoint — 2026-12-18 (after PRs #50 and #51)
+
+PR #50 merged the persistent one-time registration lock using the fixed Git tag `carebridge-forge-registration-claimed` (Verification #93 passed). PR #51 merged the double-confirmed production deployment and judge-sharing workflow (PR verification #94 and main verification #95 passed). PR #41, #42, #43, and #45 are also merged. The Codespaces-free release path is now prepared end-to-end in GitHub Actions, but no authenticated Forge lifecycle has been executed.
+
+**Still not registered or live:** `apps/carebridge-forge/manifest.yml` retains the CareBridge-only App ID placeholder. The registration workflow has not been dispatched; no development or production deployment, installation, Developer Console sharing, judge installation link, live Rovo acceptance, screenshots, video, or Devpost submission is evidenced. The fixed tag lock is created immediately before registration; do not delete it or retry an uncertain registration. The workflow uploads the registered manifest before post-registration lint for recovery.
+
+**Final sequence:** verify `carebridge-development` and `carebridge-production` secrets; inspect Developer Console; register exactly once only if no CareBridge app exists; commit the App ID; deploy and install in development; verify all five Forge surfaces, four Rovo actions, and Custom Entity Store; only then run the explicit production deploy; enable **Sharing** in Developer Console, select Jira and Confluence, and copy the judge installation link. Keep `CR2-1` unchanged.
+
+**Submission strategy:** Apps for Specialized Industries + Best Agents (the manifest contains `rovo:agent` and four actions). Do not claim MCP, Teamwork Graph, or Marketplace bonus eligibility. The demo must be public on YouTube and under five minutes, and the submission must include a working judge installation link and detailed setup instructions.
+
+**Official deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time).
