@@ -117,7 +117,7 @@ test('handoff retrieves only explicitly requested JSM key and reports it missing
   });
   assert.equal(result.unverifiedBanner, BANNER);
   assert.deepEqual(f.calls.requestKeys, ['CR2-1']);
-  assert.ok(result.brief.missingOrUnavailableContext.some(x => /CR2-1 is unavailable or not authorized/.test(x)));
+  assert.ok(result.brief.missingOrUnavailableContext.some(x => /Requested JSM issue CR2-1 was not found in current user scope/.test(x)));
 });
 
 test('Rovo action dispatch never creates JSM requests', async () => {

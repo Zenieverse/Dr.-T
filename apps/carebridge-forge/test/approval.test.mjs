@@ -212,6 +212,43 @@ test('continues blocking diagnostic claims in task and JSM text', () => {
 });
 
 
+test('workspace snapshot distinguishes unavailable Atlassian sources from empty results', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmServiceDesks = async () => { throw new Error('synthetic JSM outage'); };
+  f.adapters.fetchJsmRequests = async () => [];
+  f.adapters.searchConfluencePages = async () => { throw new Error('synthetic Confluence outage'); };
+  const snapshot = await getCareWorkspaceSnapshot(f.adapters);
+  assert.equal(snapshot.sourceAvailability.serviceDesks, 'unavailable');
+  assert.equal(snapshot.sourceAvailability.recentRequests, 'empty');
+  assert.equal(snapshot.sourceAvailability.recentPages, 'unavailable');
+  assert.deepEqual(snapshot.recentRequests, []);
+  assert.deepEqual(snapshot.recentPages, []);
+});
+
+test('care re-entry brief distinguishes JSM and Confluence outages from no matches', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequests = async () => { throw new Error('synthetic JSM outage'); };
+  f.adapters.searchConfluencePages = async () => { throw new Error('synthetic Confluence outage'); };
+  const brief = await buildCareReentryBriefInForge(f.adapters);
+  assert.equal(brief.sourceAvailability.jsmRequests, 'unavailable');
+  assert.equal(brief.sourceAvailability.confluence, 'unavailable');
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /Jira Service Management requests are unavailable/.test(item)));
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /Confluence knowledge search is unavailable/.test(item)));
+  assert.doesNotMatch(brief.missingOrUnavailableContext.join(' '), /No authorized Jira Service Management follow-up requests/);
+  assert.doesNotMatch(brief.missingOrUnavailableContext.join(' '), /No matching Confluence clinical knowledge pages/);
+});
+
+test('care re-entry brief reports a confirmed empty result separately from an outage', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequests = async () => [];
+  f.adapters.searchConfluencePages = async () => [];
+  const brief = await buildCareReentryBriefInForge(f.adapters);
+  assert.equal(brief.sourceAvailability.jsmRequests, 'empty');
+  assert.equal(brief.sourceAvailability.confluence, 'empty');
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /No authorized Jira Service Management follow-up requests/.test(item)));
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /No matching Confluence clinical knowledge pages/.test(item)));
+});
+
 test('withholds sensitive text in authorized source records and legacy stored tasks', async () => {
   const f = makeAdapters();
   f.adapters.fetchJsmRequests = async () => [{
