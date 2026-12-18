@@ -7,6 +7,7 @@
 import {
   buildCareReentryBriefInForge,
   CareBridgeForgeAdapters,
+  ForgeConfluencePageSummary,
   loadCareVault,
 } from './coreService.js';
 import { sanitizeSearchQuery } from './privacyGuard.js';
@@ -44,7 +45,7 @@ export async function dispatchCareRovoAction(
 
   if (actionKey === 'retrieve-care-knowledge') {
     const query = sanitizeSearchQuery(payload.query || '');
-    let pages;
+    let pages: ForgeConfluencePageSummary[];
     let searchUnavailable = false;
     try {
       pages = await adapters.searchConfluencePages(query);
