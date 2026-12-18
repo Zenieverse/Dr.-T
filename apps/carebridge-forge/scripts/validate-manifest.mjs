@@ -82,7 +82,7 @@ if (declaredFunctions.size < 5) {
 
 for (const [fnKey, handlerSpec] of declaredFunctions.entries()) {
   const [moduleBase, exportName] = handlerSpec.split('.');
-  const sourceModule = moduleBase.replace(/^dist\\//, '');
+  const sourceModule = moduleBase.startsWith('dist/') ? moduleBase.slice('dist/'.length) : moduleBase;
   const tsPath = path.join(forgeRoot, 'src', `${sourceModule}.ts`);
   const jsPath = path.join(forgeRoot, `${moduleBase}.js`);
   if (!fs.existsSync(tsPath)) {
