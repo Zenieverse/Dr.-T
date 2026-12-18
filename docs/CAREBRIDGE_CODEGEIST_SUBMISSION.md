@@ -53,7 +53,7 @@ Dr. T — CareBridge pairs a responsive iPad- and desktop-ready **8-section Care
 - Healthcare-adjacent workflows in specialized industries demand explicit human confirmation before external ticket creation, strict provenance labeling on every AI sentence, and honest state reporting (`Unavailable` / `Unauthorized` / `Permission Denied` / `Connected`) rather than optimistic status flags.
 
 ### 7. What's next for Dr. T — CareBridge
-- Live Forge registration, deployment, and installation onto `https://zenieverse.atlassian.net` (`CareBridge2` / `CR2`) from GitHub Codespaces (`docs/CAREBRIDGE_FORGE_SETUP.md`), followed by clinic coordinator usability testing and Devpost submission prior to **December 22, 2026 (12:00 PM PST)**.
+- Live Forge registration, deployment, and installation onto `https://zenieverse.atlassian.net` (`CareBridge2` / `CR2`) through the guarded GitHub Actions workflows (no Codespaces credits required; see `docs/CAREBRIDGE_FORGE_SETUP.md`), followed by clinic coordinator usability testing and Devpost submission prior to **December 22, 2026 (12:00 PM PST)**.
 
 ---
 
@@ -134,7 +134,7 @@ This is repository CI evidence only. The manifest still contains `REPLACE_WITH_C
 - Connected Atlassian site access is confirmed. Read-only check confirms synthetic request `CR2-1` exists and remains `To Do`; it was not changed.
 - **Still not submission-ready:** the CareBridge Forge App ID placeholder remains in the manifest. Registration, authenticated `forge lint`, deployment, Jira/Confluence installation, live Rovo testing, five real screenshots, and the public demo video are outstanding.
 - Best Agents eligibility must not be claimed until the deployed and installed Rovo agent is visible and tested.
-- Continue with the authenticated Codespaces sequence in [CAREBRIDGE_CODESPACES_HANDOFF.md](CAREBRIDGE_CODESPACES_HANDOFF.md). Do not reuse HatBridge's App ID or register a duplicate. Keep all test data synthetic and preserve `CR2-1`.
+- Continue with the guarded GitHub Actions sequence in [CAREBRIDGE_FORGE_SETUP.md](CAREBRIDGE_FORGE_SETUP.md). Codespaces is optional. Do not reuse HatBridge's App ID or register a duplicate. Keep all test data synthetic and preserve `CR2-1`.
 
 
 ## Submission status refresh — 2026-12-18
