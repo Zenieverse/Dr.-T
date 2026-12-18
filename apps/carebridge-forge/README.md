@@ -78,3 +78,17 @@ See [the detailed setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md) and [releas
 A guarded GitHub Actions workflow is available at `.github/workflows/carebridge-forge-deploy-dev.yml`. It runs only by explicit manual dispatch with the confirmation input enabled and deploys to the Forge **development** environment only. It requires GitHub environment `carebridge-development` with secrets `FORGE_EMAIL` and `FORGE_API_TOKEN`; never put credentials in source or workflow inputs.
 
 Before dispatching, an authorized owner must register the CareBridge app exactly once (only if no existing CareBridge app is found) and commit the real App ID to `manifest.yml`. The workflow runs the strict manifest validator, TypeScript/security tests, Custom UI build, Forge authentication and `forge lint` before `forge deploy`. It does not install the app automatically; site admins must review scopes and explicitly install Jira and Confluence after deployment.
+
+
+## Authoritative release checkpoint — 2026-12-18
+
+This section supersedes older dated status snapshots elsewhere in this README.
+
+- PR #33 merged: c1c8b5ef9ba5e75259bdee6ce72cefd54384ee38; CareBridge Forge Verification #63 passed. Combined approval/security and Rovo suite: 19 passed, 0 failed.
+- PR #34 merged: abfa22258cff0c4888d0a95eda22d8087094aef2; documentation and development install handoff refreshed. CareBridge Forge Verification #64 was queued at the last check; inspect its result before claiming this commit's CI is green.
+- **Not registered/deployed/installed yet:** manifest.yml still contains REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID. Structural CI is not registration evidence.
+- The GitHub Actions development deployment workflow requires GitHub environment carebridge-development with secrets FORGE_EMAIL and FORGE_API_TOKEN. It validates, authenticates, lints, and deploys to development only. It deliberately does not install the app.
+- Before registration, use the authenticated Atlassian Developer Console to check whether a CareBridge app already exists. Recover its exact App ID if present; otherwise register exactly once. Never reuse HatBridge's App ID.
+- After development deployment, an authorized site admin must review scopes and install Jira and Confluence explicitly. Then verify all five declared surfaces, all four Rovo actions, and actual Forge storage behavior with synthetic data.
+- Remaining evidence: genuine signed-in screenshots, a public demo under five minutes, judge installation path, and Devpost submission. Do not claim Rovo/Best Agents eligibility until a judge-eligible account can see and use the installed agent.
+- Safety: no real patient data; do not modify existing JSM request CR2-1; do not expose tokens or commit secrets.
