@@ -35,6 +35,9 @@ The production workflow does not install the app on a site or enable sharing; th
 
 ### Development installation without a local CLI
 
+
+**First-install note:** the first Jira/Confluence installation must use plain `forge install` (without `--upgrade`). The CLI documents `--upgrade` as upgrading an *existing* installation; using it for a first install can fail with `INSTALL_TARGET_NOT_FOUND`. The workflow intentionally uses plain install for both selected products. Re-running after the app is already installed is handled by Forge's install flow and scope confirmation.
+
 After the app ID is committed to `main` and the existing **CareBridge Forge Manual Development Deploy** workflow succeeds, use `.github/workflows/carebridge-forge-install-dev.yml` from GitHub Actions. It requires an explicit scope-review confirmation and separate Jira/Confluence selections, uses the `carebridge-development` environment secrets, targets development only, and reports the resulting installation inventory. It does not deploy or touch production.
 
 
