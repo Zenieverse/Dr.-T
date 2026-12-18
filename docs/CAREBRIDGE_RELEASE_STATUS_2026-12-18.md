@@ -8,7 +8,7 @@
 - PR #69 merged the explicit development installation upgrade path; Verification #119 passed.
 - Development installation workflow #4 succeeded. Its logs show manifest validation, Forge lint with no issues, and Jira and Confluence development installations reported as Up-to-date.
 - Synthetic JSM request [CR2-4](https://zenieverse.atlassian.net/servicedesk/customer/portal/2/CR2-4) was explicitly approved, created, and read back with matching summary, request type, description, and To Do status. It contains administrative coordination text only.
-- User-provided signed-in evidence confirms the Jira global page renders a populated four-bucket Care Re-entry Brief with Jira CR2-1–CR2-4 and four Confluence PM source references (131277, 131264, 131196, 131251). The brief explicitly shows no saved administrative tasks. Priority/save and JSM-create controls are visible, but no task save/read-back or new request result is evidenced. The CR2-4 portal module is mounted and Jira issue detail is visible; inner portal/issue-panel interactions remain open.
+- User-provided signed-in evidence confirms the Jira global page renders a populated four-bucket Care Re-entry Brief with Jira CR2-1–CR2-4 and four Confluence PM source references (131277, 131264, 131196, 131251). A later user-confirmed synthetic task-ledger check (CB-TASK-TEST-001) remained visible after refresh. This is user-reported persistence evidence, not an independent API/browser read-back. The CR2-4 portal module is mounted and Jira issue detail is visible; inner portal/issue-panel interactions remain open.
 - PR #70 merged at `e79590b564067ce15c8a8cec8fca0167fb8eda0f`. Verification #121 passed on head `61355e8d3867361a592c3aae887e67f184365d06`; all ten verification steps completed successfully.
 
 ## Live acceptance matrix
@@ -21,7 +21,7 @@
 | Jira issue panel | OPEN | CR2-4 issue detail visible; app panel content/interaction not demonstrated |
 | Confluence retrieval in brief | SOURCES RETURNED | Four PM Confluence source references appear in the signed-in brief; this does not prove the Confluence global page/content-action UI or locate the intended CareBridge checklist |
 | Rovo agent visibility and four actions | OPEN | Verify `carebridge-navigator` in Rovo UI; invoke `summarize-care-context`, `retrieve-care-knowledge`, `summarize-followup-tasks`, `prepare-care-handoff` using synthetic non-clinical inputs |
-| Task-ledger UI/persistence | UI VISIBLE; SAVE/READ-BACK OPEN | Empty-task state and priority/save controls visible; save a synthetic task, refresh, and read it back |
+| Task-ledger UI/persistence | USER-CONFIRMED PASS (refresh persistence) | CB-TASK-TEST-001 remained visible after refresh per user; independent read-back and duplicate-record inspection remain open |
 | Custom Entity Store TTL | OPEN | Verify real expiry with isolated synthetic keys |
 | Atomic `FAIL_IF_EXISTS` | OPEN | Verify concurrent claims against isolated synthetic keys |
 | Developer Console Sharing / judge install link | OPEN | Configure external judge sharing and verify installation path |
@@ -55,3 +55,13 @@
 - The user-provided excerpt repeats the task text. This alone does not prove duplicate stored records; inspect the actual task list before diagnosing or modifying records.
 
 Updated acceptance matrix row: **Task-ledger UI/persistence | USER-CONFIRMED PASS (refresh persistence) | CB-TASK-TEST-001; screenshot/independent read-back and duplicate-display inspection remain desirable evidence.**
+
+
+## Follow-up verification detail — CB-TASK-TEST-001
+
+- Exact task title: **Verify non-emergency administrative follow-up**; description is synthetic administrative-only coordination; priority Routine.
+- User reports the task remained visible after refresh. Status remains **Open**; completion is not evidenced. Due date was unspecified.
+- The user-described assignee is **Care Navigation Coordinator**, but no live task-record read-back was supplied to independently verify the persisted assignee.
+- Source inspection confirms `CareBridgeTask` has a `responsibleAssignee` field, and the coordination form defaults that field to `Care Navigation Coordinator`. The task list renders the assignee and due date. This is implementation evidence, not proof of the specific live record's field values.
+- Jira JQL searches for the exact test ID and task title returned no matching Jira issues. The task ledger is separate from Jira, so this does not establish that the native CareBridge task is absent.
+- No evidence currently establishes duplicate task records. Do not delete or alter any record without inspecting the live task list first.
