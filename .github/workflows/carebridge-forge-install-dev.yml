@@ -69,6 +69,8 @@ jobs:
         run: |
           npm ci
           npm install --global @forge/cli@16.0.0
+          forge settings set usage-analytics false
+          forge settings set non-interactive on
 
       - name: Validate and lint the deployed app identity
         run: |
