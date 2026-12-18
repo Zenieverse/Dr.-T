@@ -36,6 +36,13 @@ interface SnapshotPayload {
   serviceDesks: ForgeServiceDesk[];
   recentRequests: ForgeJsmRequest[];
   recentPages: ForgeConfluencePage[];
+  sourceAvailability?: {
+    currentRequest: 'not_requested' | 'available' | 'not_found' | 'unavailable';
+    currentPage: 'not_requested' | 'available' | 'not_found' | 'unavailable';
+    serviceDesks: 'available' | 'empty' | 'unavailable';
+    recentRequests: 'available' | 'empty' | 'unavailable';
+    recentPages: 'available' | 'empty' | 'unavailable';
+  };
 }
 
 interface BriefPayload {
@@ -95,6 +102,11 @@ async function renderCareBridgeForgeUi() {
         <div class="cb-card cb-warning" role="note">
           ${escapeHtml(brief.nonClinicalNotice)}
         </div>
+
+        ${snapshot.sourceAvailability && Object.values(snapshot.sourceAvailability).some((state) => state === 'unavailable')
+          ? `<div class="cb-card cb-error" role="alert"><strong>Atlassian source unavailable.</strong> One or more Jira/Confluence records could not be verified. CareBridge will not treat an access failure as an empty result. Check permissions or service status and retry.</div>`
+          : ''
+        }
 
         ${
           statusNotice
