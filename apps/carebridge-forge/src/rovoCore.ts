@@ -44,11 +44,20 @@ export async function dispatchCareRovoAction(
 
   if (actionKey === 'retrieve-care-knowledge') {
     const query = sanitizeSearchQuery(payload.query || '');
-    const pages = await adapters.searchConfluencePages(query).catch(() => []);
+    let pages;
+    let searchUnavailable = false;
+    try {
+      pages = await adapters.searchConfluencePages(query);
+    } catch {
+      // Do not collapse an authorization/API outage into a successful zero-result search.
+      pages = [];
+      searchUnavailable = true;
+    }
     return {
       actionKey,
       unverifiedBanner,
       nonClinicalNotice,
+      sourceAvailability: searchUnavailable ? 'unavailable' : 'available',
       verifiedSourcePages: pages.map((pg) => ({
         id: pg.id,
         title: pg.title,
@@ -56,8 +65,9 @@ export async function dispatchCareRovoAction(
         excerpt: pg.excerpt,
         openUrl: pg.openUrl,
       })),
-      missingInformation:
-        pages.length === 0
+      missingInformation: searchUnavailable
+        ? ['Confluence knowledge search is currently unavailable or access could not be confirmed. No guidance was retrieved. Try again later or ask an authorized administrator to verify access.']
+        : pages.length === 0
           ? ['No authorized Confluence pages matched this topic in current user scope.']
           : [],
     };
