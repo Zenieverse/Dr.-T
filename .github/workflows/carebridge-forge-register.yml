@@ -1,0 +1,140 @@
+name: CareBridge Forge Registration — No Codespaces Required
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Inspect available Developer Spaces, or perform the one-time registration"
+        required: true
+        type: choice
+        options:
+          - inspect_spaces
+          - register_once
+        default: inspect_spaces
+      developer_space_id:
+        description: "Required only for register_once; choose an ID returned by inspect_spaces"
+        required: false
+        type: string
+      app_name:
+        description: "Forge app display name used only for first-time registration"
+        required: false
+        type: string
+        default: CareBridge Navigator
+      confirm_no_existing_app:
+        description: "I checked Atlassian Developer Console and confirm no CareBridge app is already registered"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carebridge-forge-registration
+  cancel-in-progress: false
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    environment: carebridge-development
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+    defaults:
+      run:
+        working-directory: apps/carebridge-forge
+    steps:
+      - name: Check out main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/carebridge-forge/package-lock.json
+
+      - name: Require Forge credentials without printing them
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          test -n "$FORGE_EMAIL" || { echo "::error::Missing FORGE_EMAIL in GitHub environment carebridge-development"; exit 1; }
+          test -n "$FORGE_API_TOKEN" || { echo "::error::Missing FORGE_API_TOKEN in GitHub environment carebridge-development"; exit 1; }
+          echo "Forge credentials are present (values are not displayed)."
+
+      - name: Install Forge CLI
+        run: |
+          npm install --global @forge/cli@16.0.0
+          forge --version
+          forge whoami
+
+      - name: Inspect Developer Spaces
+        id: spaces
+        run: |
+          echo "Available Developer Spaces for the authenticated Atlassian account:"
+          forge developer-spaces list
+
+      - name: Stop after inspection when requested
+        if: inputs.operation == 'inspect_spaces'
+        run: |
+          {
+            echo "## CareBridge Forge registration — inspection only"
+            echo "Developer Spaces were listed. No app was registered, no manifest was changed, and no deployment was performed."
+            echo "Check Atlassian Developer Console for an existing CareBridge app before requesting registration."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate one-time registration preconditions
+        if: inputs.operation == 'register_once'
+        env:
+          CONFIRM_NO_EXISTING_APP: ${{ inputs.confirm_no_existing_app }}
+          DEVELOPER_SPACE_ID: ${{ inputs.developer_space_id }}
+          APP_NAME: ${{ inputs.app_name }}
+        run: |
+          test "$CONFIRM_NO_EXISTING_APP" = "true" || { echo "::error::Registration blocked. First confirm in Developer Console that no CareBridge app already exists."; exit 1; }
+          test -n "$DEVELOPER_SPACE_ID" || { echo "::error::Provide a Developer Space ID from the inspection run."; exit 1; }
+          test -n "$APP_NAME" || { echo "::error::Provide a non-empty app name."; exit 1; }
+          grep -q 'REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID' manifest.yml || {
+            echo "::error::Manifest no longer has the unregistered placeholder. Refusing to register a second app identity."
+            exit 1
+          }
+
+      - name: Install locked app dependencies and verify source
+        if: inputs.operation == 'register_once'
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test:all
+          npm run build:ui
+
+      - name: Register CareBridge exactly once
+        if: inputs.operation == 'register_once'
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          DEVELOPER_SPACE_ID: ${{ inputs.developer_space_id }}
+        run: |
+          forge register "$APP_NAME" --developer-space-id "$DEVELOPER_SPACE_ID" --non-interactive --accept-terms
+          npm run validate:manifest
+          forge lint --non-interactive
+          APP_ID="$(grep -Eo 'ari:cloud:ecosystem::app/[A-Za-z0-9-]+' manifest.yml | head -n 1)"
+          test -n "$APP_ID" || { echo "::error::Forge registration completed but no valid App ID was found in manifest.yml."; exit 1; }
+          echo "Registered CareBridge App ID: $APP_ID"
+          {
+            echo "## CareBridge Forge registration completed"
+            echo ""
+            echo "- App ID: `$APP_ID`"
+            echo "- Developer Space ID: `$DEVELOPER_SPACE_ID`"
+            echo "- Registration is complete; development deployment and installation have NOT been performed."
+            echo "- Download the `carebridge-registered-manifest` artifact and commit the registered manifest to main before running the development deployment workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload registered manifest for reviewed commit
+        if: inputs.operation == 'register_once'
+        uses: actions/upload-artifact@v4
+        with:
+          name: carebridge-registered-manifest
+          path: apps/carebridge-forge/manifest.yml
+          if-no-files-found: error
+          retention-days: 7
