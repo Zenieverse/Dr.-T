@@ -245,3 +245,14 @@ Official deadline: December 22, 2026, 12:00 PM Pacific (December 23, 3:00 AM Vie
 - This is a deterministic tooling correction only. It does not establish Forge registration, deployment, installation, production release, or judge access.
 - The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. Continue with the protected GitHub Actions registration workflow: inspect Developer Spaces, check Developer Console for an existing CareBridge app, and register exactly once only if none exists. Preserve the fixed registration-lock tag.
 - Connected Atlassian read-only verification confirms synthetic JSM issue `CR2-1` remains `To Do`; no JSM write was performed. Keep it unchanged.
+
+
+## Final release checkpoint — 2026-12-18 (after PR #56)
+
+- PR #55 merged the Forge CLI pin: registration, development deployment, development installation, and production deployment all use `@forge/cli@16.0.0`. CareBridge Forge Verification run #98 passed on PR #55's head commit.
+- PR #56 refreshed this checklist and the submission dossier. The repository baseline is current; no further feature work is a substitute for the live Forge lifecycle.
+- **Still blocked:** authenticated Developer Space inspection and Developer Console app-identity check; registration or recovery of the existing CareBridge App ID; authenticated Forge lint; development deploy/install; live five-surface/four-action and Custom Entity Store TTL/atomic `FAIL_IF_EXISTS` acceptance; approved synthetic JSM create/read-back; production deploy; Developer Console Sharing; judge installation link; five genuine screenshots; public demo under five minutes; Devpost submission.
+- The registration workflow has not been dispatched. The manifest placeholder remains intentional. Do not run `register_once` until the Developer Console confirms no existing CareBridge app. Preserve the registration-lock tag and do not retry an uncertain registration.
+- CR2-1 remains a read-only baseline and must remain unchanged. Vercel preview quota failures are unrelated to CareBridge Forge CI; do not treat them as Forge verification failures.
+- **Deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time).
+
