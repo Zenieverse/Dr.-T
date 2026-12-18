@@ -187,3 +187,30 @@ No live deployment, installation, Rovo visibility, screenshots, video, or submis
 - [ ] Capture five genuine screenshots, public YouTube demo under five minutes, judge install/setup instructions, and submit Devpost.
 
 The official deadline is December 22, 2026, 12:00 PM Pacific (December 23, 3:00 AM Vietnam). Do not claim Best Agents eligibility until the installed Rovo agent is visible and tested.
+
+
+## Authoritative release checkpoint — 2026-12-18 (after PR #50)
+
+- PR #41 merged source-availability and Rovo knowledge privacy protections.
+- PR #42 merged per-service-desk request-type failure isolation and removal of hard-coded JSM desk/type fallback IDs; CareBridge Forge Verification run #80 passed.
+- PR #43 and PR #45 merged the Codespaces-free Forge registration, development deployment, and explicit Jira/Confluence installation workflows.
+- PR #50 merged the registration replay-lock correction at `8fd8e551744ea315e2c425cdb37b1c0c70d5a1a2`. CareBridge Forge Verification run #93 passed on PR #50 head `6dae20cd9af549cb78639728e19c32fb5807553d`.
+- The old registration workflow attempted to use the Actions Variables API with `GITHUB_TOKEN`, which does not have that separate permission. PR #50 replaces it with the fixed Git tag `carebridge-forge-registration-claimed`, created before registration using `contents: write`. Keep the tag after registration; never delete it or retry an uncertain run.
+- The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. No registration, authenticated Forge lint, deployment, installation, live Rovo acceptance, screenshots, video, judge installation link, or Devpost submission is claimed.
+- PR #44 was closed as superseded. PR #47 was closed after its documentation changes were already reflected in `main`.
+- The registration workflow remains manual-only: run `inspect_spaces`, inspect Developer Console, and run `register_once` only if no CareBridge app exists. Download the registered manifest artifact and commit the App ID through a reviewed change.
+- GitHub environment `carebridge-development` must contain `FORGE_EMAIL` and a Forge-scoped `FORGE_API_TOKEN`; never share either secret in chat.
+- Existing synthetic JSM request `CR2-1` was read-only checked and remains `To Do`; preserve it unchanged.
+
+### Remaining gates
+- [ ] Confirm the protected Forge credentials exist in GitHub environment `carebridge-development`.
+- [ ] Run registration workflow `inspect_spaces` and inspect Developer Console for an existing CareBridge identity.
+- [ ] If no app exists, run `register_once` with the selected Developer Space ID and explicit confirmation; preserve the one-time Git tag.
+- [ ] Review and commit the registered manifest artifact; pass strict manifest validation and authenticated Forge lint.
+- [ ] Manually deploy to Forge development; verify success.
+- [ ] Review scopes and run the development installation workflow for approved Jira and/or Confluence products.
+- [ ] Verify five Forge surfaces, all four Rovo actions, Custom Entity Store TTL and atomic `FAIL_IF_EXISTS`.
+- [ ] If needed, complete a separately approved synthetic JSM create/read-back test; preserve `CR2-1`.
+- [ ] Capture five genuine screenshots, publish a public YouTube demo under five minutes, test judge installation instructions, and submit Devpost.
+
+**Competition deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time). Do not claim Best Agents eligibility until the deployed and installed Rovo agent is visible and tested.
