@@ -65,6 +65,8 @@ jobs:
           npm ci
           npm install --global @forge/cli@16.0.0
           forge --version
+          forge settings set usage-analytics false
+          forge settings set non-interactive on
 
       - name: Run full release verification
         run: |
