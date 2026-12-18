@@ -44,3 +44,14 @@
 - No production deployment without a separate explicit approval after development acceptance.
 - The connected Confluence search found no matching page in the searched spaces/queries; this is not proof that no such page exists elsewhere in the tenant.
 - Deadline recorded in the submission dossier: December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam).
+
+
+## Task-ledger persistence — user confirmation (2026-12-18)
+
+- **CB-TASK-TEST-001** — “Verify non-emergency administrative follow-up”; Routine priority; synthetic administrative-only wording.
+- The user confirmed the task remained visible after refreshing the signed-in CareBridge page.
+- **Status: USER-CONFIRMED PASS** for save persistence across refresh.
+- Evidence is user-reported; no screenshot or independent browser/API read-back was supplied. Do not label this an automated or independently reproduced test.
+- The user-provided excerpt repeats the task text. This alone does not prove duplicate stored records; inspect the actual task list before diagnosing or modifying records.
+
+Updated acceptance matrix row: **Task-ledger UI/persistence | USER-CONFIRMED PASS (refresh persistence) | CB-TASK-TEST-001; screenshot/independent read-back and duplicate-display inspection remain desirable evidence.**
