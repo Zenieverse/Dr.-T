@@ -75,11 +75,31 @@ jobs:
           forge settings set usage-analytics false --non-interactive
           forge whoami --non-interactive
 
-      - name: Inspect Developer Spaces
+      - name: Inspect and validate Developer Spaces
         id: spaces
         run: |
+          set -euo pipefail
           echo "Available Developer Spaces for the authenticated Atlassian account:"
-          forge developer-spaces list
+          forge developer-spaces list --json > "$RUNNER_TEMP/developer-spaces.json"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const raw = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/developer-spaces.json', 'utf8'));
+          const spaces = Array.isArray(raw) ? raw : (raw.spaces ?? raw.data ?? raw.developerSpaces ?? []);
+          if (!Array.isArray(spaces) || spaces.length === 0) {
+            console.error('No Developer Spaces are available to this authenticated Atlassian account.');
+            console.error('Create a Developer Space or have an admin add this account, then rerun inspect_spaces.');
+            process.exit(1);
+          }
+          for (const space of spaces) {
+            const id = space.id ?? space.developerSpaceId;
+            if (!id) {
+              console.error('Developer Space response contained an entry without an ID; refusing to continue.');
+              process.exit(1);
+            }
+            console.log(JSON.stringify({ name: space.name ?? '(unnamed)', id }));
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'space_count=' + spaces.length + '\\n');
+          NODE
 
       - name: Stop after inspection when requested
         if: inputs.operation == 'inspect_spaces'
