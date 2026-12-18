@@ -81,17 +81,17 @@ jobs:
           test -d dist/node_modules/@forge/api
           forge lint --non-interactive
 
-      - name: Install selected development products
+      - name: Install selected development products (fresh install; no upgrade-only flag)
         env:
           INSTALL_JIRA: ${{ inputs.install_jira }}
           INSTALL_CONFLUENCE: ${{ inputs.install_confluence }}
         run: |
           set -euo pipefail
           if [ "$INSTALL_JIRA" = "true" ]; then
-            forge install --site zenieverse.atlassian.net --product jira --environment development --upgrade --confirm-scopes --non-interactive
+            forge install --site zenieverse.atlassian.net --product jira --environment development --confirm-scopes --non-interactive
           fi
           if [ "$INSTALL_CONFLUENCE" = "true" ]; then
-            forge install --site zenieverse.atlassian.net --product confluence --environment development --upgrade --confirm-scopes --non-interactive
+            forge install --site zenieverse.atlassian.net --product confluence --environment development --confirm-scopes --non-interactive
           fi
           echo "Final development installation inventory:"
           forge install list --environment development --json
