@@ -8,9 +8,9 @@ This addendum supersedes older release-checklist statements that still describe 
 - PR #69 merged the explicit development-install upgrade workflow at `2816e1ef0f584ff7a8d6b744a24edb3f2e159824`. Verification #119 passed.
 - Development installation workflow run #4 completed successfully: [GitHub Actions run 50236303770](https://github.com/Zenieverse/Dr.-T/actions/runs/50236303770). Its log reports successful manifest validation, Forge lint with no issues, and Jira + Confluence development installations at `Up-to-date`.
 - The user confirmed the Atlassian Forge Bridge error no longer appears.
-- The user supplied the rendered signed-in **Dr. T — CareBridge Navigator** Jira global-page UI. This verifies that one Forge surface is rendering; it does not verify the other surfaces or Rovo execution.
+- The user supplied the rendered signed-in **Dr. T — CareBridge Navigator** Jira global-page UI. This verifies that the Jira global-page surface is rendering; it does not verify other surfaces or Rovo execution.
 
-## Live JSM write evidence
+## Live JSM write and portal evidence
 
 A separately and explicitly approved synthetic administrative request was created and immediately read back through Jira Service Management:
 
@@ -21,6 +21,7 @@ A separately and explicitly approved synthetic administrative request was create
 - **Created:** 2026-12-18.
 - **Content:** Administrative checklist review and coordination only; no patient or clinical information.
 - Read-back returned the matching issue key, summary, request type, service desk, description, and status.
+- The user supplied the signed-in portal request detail for CR2-4. It shows the request metadata and an embedded **CareBridge — Portal Follow-Up Status** app module. This verifies that the portal request-detail module is mounted/rendered on this request. The supplied capture contains only the embedded-app shell/link, not the module's inner status content or an interaction result; functional portal-panel behavior remains to be checked.
 
 Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as the original synthetic baseline. No task was saved through the separate CareBridge task-ledger control.
 
@@ -30,7 +31,7 @@ Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as t
 | --- | --- | --- |
 | Jira global page | User supplied rendered signed-in CareBridge page | LIVE RENDERED |
 | Jira issue panel | Not yet demonstrated on an issue | OPEN |
-| JSM portal request-detail panel | Not yet demonstrated on a portal request | OPEN |
+| JSM portal request-detail module | CR2-4 portal detail shows the embedded CareBridge — Portal Follow-Up Status module; inner content/interaction not supplied | LIVE MOUNTED; FUNCTIONAL CHECK OPEN |
 | Confluence global page | Not yet demonstrated | OPEN |
 | Confluence content action | Not yet demonstrated | OPEN |
 | Rovo agent visibility | Not yet demonstrated in Rovo UI | OPEN |
@@ -45,7 +46,7 @@ Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as t
 
 ## Next execution order
 
-1. Finish browser acceptance for the four remaining Forge surfaces: Jira issue panel, JSM portal request detail, Confluence global page, and Confluence content action.
+1. Finish browser acceptance for Jira issue panel, the inner content and interaction of the JSM portal module, Confluence global page, and Confluence content action.
 2. Open the Rovo agent and invoke each of the four actions with synthetic, non-clinical prompts. Capture the returned action output and verify provenance, missing-context behavior, and the non-diagnostic notice.
 3. Exercise the CareBridge task-ledger save with a synthetic administrative task, then refresh and confirm it persists only in the signed-in user's workspace.
 4. Validate Custom Entity Store TTL expiry and concurrent `FAIL_IF_EXISTS` behavior with isolated synthetic keys; do not infer runtime semantics from mocked unit tests.
