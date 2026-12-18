@@ -37,6 +37,9 @@ jobs:
   register:
     runs-on: ubuntu-latest
     environment: carebridge-development
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
     defaults:
       run:
         working-directory: apps/carebridge-forge
