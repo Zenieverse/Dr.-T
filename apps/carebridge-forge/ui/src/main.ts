@@ -12,6 +12,7 @@ interface ForgeServiceDesk {
   projectKey: string;
   projectName: string;
   requestTypes: Array<{ id: string; name: string }>;
+  requestTypesStatus: 'available' | 'empty' | 'unavailable';
 }
 
 interface ForgeJsmRequest {
@@ -86,8 +87,10 @@ async function renderCareBridgeForgeUi() {
       invoke<BriefPayload>('getCareReentryBrief', { issueKey }),
     ]);
 
-    const defaultDesk = snapshot.serviceDesks?.find((d) => d.id === '2') || snapshot.serviceDesks?.[0];
-    const defaultType = defaultDesk?.requestTypes?.find((rt) => rt.id === '5') || defaultDesk?.requestTypes?.[0];
+    // Never invent Service Desk or Request Type IDs: use only values returned
+    // by the current authenticated Atlassian API response.
+    const defaultDesk = snapshot.serviceDesks?.find((desk) => desk.requestTypesStatus === 'available') || snapshot.serviceDesks?.[0];
+    const defaultType = defaultDesk?.requestTypes?.[0];
 
     root.innerHTML = `
       <div class="cb-shell">
@@ -105,6 +108,10 @@ async function renderCareBridgeForgeUi() {
 
         ${snapshot.sourceAvailability && Object.values(snapshot.sourceAvailability).some((state) => state === 'unavailable')
           ? `<div class="cb-card cb-error" role="alert"><strong>Atlassian source unavailable.</strong> One or more Jira/Confluence records could not be verified. CareBridge will not treat an access failure as an empty result. Check permissions or service status and retry.</div>`
+          : ''
+        }
+        ${snapshot.serviceDesks?.some((desk) => desk.requestTypesStatus === 'unavailable')
+          ? '<div class="cb-card cb-warning" role="status">Some Service Desk request types could not be verified. CareBridge has retained other readable desks and selected a desk with verified request types where available.</div>'
           : ''
         }
 
@@ -220,9 +227,14 @@ async function renderCareBridgeForgeUi() {
           <form id="cb-jsm-form" class="cb-card cb-form">
             <h2>Create Jira Service Management Follow-Up Request</h2>
             <div class="cb-row">
-              <input id="cb-jsm-desk" class="cb-input" value="${escapeHtml(defaultDesk?.id || '2')}" placeholder="Service Desk ID" required />
-              <input id="cb-jsm-type" class="cb-input" value="${escapeHtml(defaultType?.id || '5')}" placeholder="Request Type ID" required />
+              <input id="cb-jsm-desk" class="cb-input" value="${escapeHtml(defaultDesk?.id || '')}" placeholder="Verified Service Desk ID" required />
+              <input id="cb-jsm-type" class="cb-input" value="${escapeHtml(defaultType?.id || '')}" placeholder="Verified Request Type ID" required />
             </div>
+            ${defaultDesk?.requestTypesStatus === 'unavailable'
+              ? '<p class="cb-error" role="status">Request types could not be verified for this service desk. Other readable desks remain available. Confirm a valid request type with your Jira administrator before submitting.</p>'
+              : defaultDesk?.requestTypesStatus === 'empty'
+                ? '<p class="cb-warning" role="status">No request types were returned for the selected service desk. Confirm the correct desk and request type before submitting.</p>'
+                : ''}
             <input id="cb-jsm-summary" class="cb-input" required placeholder="Minimal follow-up summary (no sensitive medical IDs)" />
             <textarea id="cb-jsm-desc" class="cb-textarea" rows="2" required placeholder="Consented administrative request notes"></textarea>
             <label class="cb-checkbox">
