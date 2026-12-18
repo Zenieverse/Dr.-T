@@ -1,0 +1,136 @@
+name: CareBridge Forge One-Time Registration (No Codespaces)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_no_existing_carebridge_app:
+        description: "I checked Atlassian Developer Console and confirmed no CareBridge app is already registered"
+        required: true
+        type: boolean
+        default: false
+      developer_space_id:
+        description: "Atlassian Developer Space ID for the new CareBridge app"
+        required: true
+        type: string
+      app_name:
+        description: "New Forge app name (used only if no existing app was found)"
+        required: true
+        type: string
+        default: "Dr. T CareBridge"
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: carebridge-forge-one-time-registration
+  cancel-in-progress: false
+
+jobs:
+  register:
+    if: inputs.confirm_no_existing_carebridge_app == true
+    runs-on: ubuntu-latest
+    environment: carebridge-development
+    defaults:
+      run:
+        working-directory: apps/carebridge-forge
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Require the unregistered CareBridge placeholder and claim one-time lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          grep -Fq 'REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID' manifest.yml || {
+            echo "::error::Manifest no longer has the registration placeholder. Do not register again."
+            exit 1
+          }
+          existing="$(gh variable list --json name --jq '.[] | select(.name == "CAREBRIDGE_REGISTRATION_CLAIMED") | .name')"
+          if [ -n "$existing" ]; then
+            echo "::error::One-time registration lock already exists. Inspect Developer Console and the previous workflow before taking any further action."
+            exit 1
+          fi
+          # Persistent fail-closed lock: an uncertain registration must never be blindly repeated.
+          gh variable set CAREBRIDGE_REGISTRATION_CLAIMED --body "claimed-by-run-${GITHUB_RUN_ID}"
+          echo "Registration preconditions passed and the one-time lock is set."
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/carebridge-forge/package-lock.json
+
+      - name: Install Forge CLI
+        run: npm install --global @forge/cli@latest
+
+      - name: Run pre-registration build and security checks
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test:approval
+          npm run build:ui
+          node scripts/validate-manifest.mjs --allow-unregistered
+
+      - name: Register exactly once in the selected Developer Space
+        id: register
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          DEVELOPER_SPACE_ID: ${{ inputs.developer_space_id }}
+          APP_NAME: ${{ inputs.app_name }}
+        run: |
+          set -euo pipefail
+          test -n "$FORGE_EMAIL" || { echo "::error::Missing FORGE_EMAIL in environment carebridge-development"; exit 1; }
+          test -n "$FORGE_API_TOKEN" || { echo "::error::Missing FORGE_API_TOKEN in environment carebridge-development"; exit 1; }
+          test -n "$DEVELOPER_SPACE_ID" || { echo "::error::Developer Space ID is required"; exit 1; }
+          test -n "$APP_NAME" || { echo "::error::App name is required"; exit 1; }
+          # Forge CLI reads CI credentials from environment variables; token is never printed or passed as an argument.
+          forge register --non-interactive --developer-space-id "$DEVELOPER_SPACE_ID" --accept-terms "$APP_NAME"
+          APP_ID="$(awk '/^app:$/ { in_app=1; next } in_app && /^  id: / { sub(/^  id: /, ""); print; exit }' manifest.yml)"
+          case "$APP_ID" in
+            ari:cloud:ecosystem::app/*) ;;
+            *) echo "::error::Forge did not write a valid App ID into manifest.yml"; exit 1 ;;
+          esac
+          case "$APP_ID" in
+            *REPLACE_*) echo "::error::Manifest still contains the registration placeholder"; exit 1 ;;
+          esac
+          echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
+          echo "Registered CareBridge app identity: $APP_ID"
+
+      - name: Persist the registered App ID in a reviewable pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_ID: ${{ steps.register.outputs.app_id }}
+        run: |
+          set -euo pipefail
+          BRANCH="chore/carebridge-forge-registration-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add manifest.yml
+          git diff --cached --quiet && { echo "::error::No manifest change to persist"; exit 1; }
+          git commit -m "chore(carebridge): persist registered Forge app identity"
+          git push origin "$BRANCH"
+          gh pr create             --repo "$GITHUB_REPOSITORY"             --base main             --head "$BRANCH"             --title "chore(carebridge): persist registered Forge app identity"             --body "## Registration result
+
+Atlassian Forge registered the CareBridge app once in the explicitly selected Developer Space. This PR persists the App ID written by Forge CLI into the manifest.
+
+- App ID: `$APP_ID`
+- Registration workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+- The one-time registration lock `CAREBRIDGE_REGISTRATION_CLAIMED` remains set to prevent duplicate registration.
+
+Review the manifest identity, then merge. Do not run registration again."
+
+      - name: Strict post-registration validation and Forge lint
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          npm run validate:manifest
+          forge lint --non-interactive
