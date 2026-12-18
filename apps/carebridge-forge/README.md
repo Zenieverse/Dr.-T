@@ -96,3 +96,34 @@ This section supersedes older dated status snapshots elsewhere in this README.
 - After development deployment, an authorized site admin must review scopes and install Jira and Confluence explicitly. Then verify all five declared surfaces, all four Rovo actions, and actual Forge storage behavior with synthetic data.
 - Remaining evidence: genuine signed-in screenshots, a public demo under five minutes, judge installation path, and Devpost submission. Do not claim Rovo/Best Agents eligibility until a judge-eligible account can see and use the installed agent.
 - Safety: no real patient data; do not modify existing JSM request CR2-1; do not expose tokens or commit secrets.
+
+
+## Authoritative release checkpoint — 2026-12-18 (after PR #43)
+
+This checkpoint supersedes earlier dated status snapshots in this document.
+
+### Engineering merged and verified
+- PR #41 merged source-availability and Rovo knowledge privacy protections. Its branch tree matched `main`; no duplicate code remained.
+- PR #42 merged the partial JSM service-desk resilience fix. Individual request-type lookup failures no longer discard other readable service desks; the UI no longer pre-fills hard-coded desk/type IDs. CareBridge Forge Verification run #80 passed.
+- PR #43 merged a no-Codespaces GitHub Actions registration path and setup instructions. CareBridge Forge Verification run #81 passed.
+- PR #40 was closed as superseded; its source-availability behavior is already represented by the merged implementation on `main`.
+- Both registration and development-deploy workflows now expose `FORGE_EMAIL` and `FORGE_API_TOKEN` at job scope so every Forge CLI step receives the credentials. Secrets must exist in GitHub environment `carebridge-development`; their values must never be placed in source or chat.
+
+### Still NOT registered, deployed, or installed
+- `apps/carebridge-forge/manifest.yml` still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`.
+- PR/CI success does not register, deploy, install, or prove Rovo visibility.
+- The new `.github/workflows/carebridge-forge-register.yml` is merged but has NOT been manually dispatched. Its inspection mode lists Developer Spaces without changing the app. Its registration mode requires explicit confirmation that no CareBridge app already exists, a selected Developer Space ID, and the existing manifest placeholder.
+- The registration workflow uploads the registered manifest as an artifact; it deliberately does not commit the new identity or deploy. Commit the reviewed manifest before running the separate development-deploy workflow.
+
+### Exact remaining release sequence
+1. Confirm GitHub environment `carebridge-development` contains `FORGE_EMAIL` and a Forge-scoped `FORGE_API_TOKEN`. Do not send either secret in chat.
+2. Run **Actions → CareBridge Forge Registration — No Codespaces Required → Run workflow** with `inspect_spaces`.
+3. In Atlassian Developer Console, inspect the same account for an existing CareBridge app. If present, recover that exact App ID and do not register. Never reuse HatBridge's ID.
+4. Only if none exists, run the registration workflow with `register_once`, the selected Developer Space ID, and `confirm_no_existing_app=true`. Download the registered-manifest artifact and commit the real App ID.
+5. Run **CareBridge Forge Manual Development Deploy** with its confirmation enabled. Review all scopes; then an authorized site admin explicitly installs Jira and Confluence.
+6. Verify the five declared Forge surfaces and all four Rovo actions. Verify Custom Entity Store TTL and atomic `FAIL_IF_EXISTS` behavior with synthetic data. Run one separately approved synthetic JSM create/read-back only after review. Preserve existing request `CR2-1` unchanged.
+7. Capture at least five genuine signed-in screenshots, record a public YouTube demo under five minutes, provide the judge installation link and configuration instructions, and complete the Devpost submission.
+
+**Competition deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time). The official rules require an installable Forge app, judge access/install instructions, a public YouTube demo under five minutes, category/bonus selections, and a complete Devpost form. Do not claim Best Agents eligibility until the installed Rovo agent is visible and its actions are exercised.
+
+**Safety:** synthetic test data only; no real patient data; no credentials in logs/screenshots; do not modify `CR2-1`; do not register more than once.
