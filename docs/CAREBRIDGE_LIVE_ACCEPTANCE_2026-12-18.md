@@ -86,3 +86,19 @@ The supplied screen also shows the Record Non-Emergency Follow-Up Task priority 
 | Confluence knowledge retrieval | Brief displays four authorized PM Confluence source references | SOURCES RETURNED IN BRIEF; GLOBAL PAGE / CONTENT ACTION UI STILL OPEN |
 | Task-ledger UI | Priority controls and Save control visible; empty state shown | UI VISIBLE; SAVE/REFRESH/READ-BACK OPEN |
 | JSM creation control | Consent/confirmation copy and create control visible; CR2-4 already exists | UI VISIBLE; NO NEW WRITE CLAIMED |
+
+
+## Synthetic task-ledger persistence test — user confirmation (2026-12-18)
+
+The user confirmed completion of **CB-TASK-TEST-001 — Verify non-emergency administrative follow-up** and answered “Yes” when asked whether the saved task remained visible after refreshing the signed-in CareBridge page.
+
+- **Task:** Verify non-emergency administrative follow-up.
+- **Description:** Confirm that the authorized administrative follow-up checklist has been reviewed and record whether a non-emergency coordination action is required.
+- **Priority:** Routine.
+- **Safety classification:** Administrative only — non-emergency; synthetic test data; no patient or clinical information.
+- **Observed outcome (user-reported):** The task remained after page refresh.
+- **Acceptance status:** USER-CONFIRMED PASS — persistence across refresh.
+- **Evidence limitation:** No screenshot or independent browser/API read-back was supplied in this exchange. This is user-observed acceptance, not an independently reproduced automated test.
+- **Duplicate-display follow-up:** The user-provided text excerpt repeats the same task content multiple times. The excerpt does not establish whether the UI contains duplicate task records or whether the repeated text is a rendering/copy artifact. Inspect the task list before asserting duplicate records or changing/deleting anything.
+
+The task-ledger acceptance matrix is updated accordingly. Keep the task synthetic and administrative; do not add patient/clinical details.
