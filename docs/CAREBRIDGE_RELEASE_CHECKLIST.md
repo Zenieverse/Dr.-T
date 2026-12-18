@@ -1,6 +1,6 @@
 # Dr. T — CareBridge Codegeist 2026 Release Readiness Checklist
 
-**Status Legend:** `IMPLEMENTED` · `TESTED` · `LIVE VERIFIED` · `DEPLOYED` · `INSTALLED` · `READY FOR REVIEW` · `SUBMITTED` · `BLOCKED BY EXTERNAL DEPENDENCY`
+**Status Legend:** `IMPLEMENTED` · `TESTED` · `LIVE VERIFIED` · `DEPLOYED` · `INSTALLED` · `READY FOR REVIEW` · `NOT CAPTURED` · `SUBMITTED` · `BLOCKED BY EXTERNAL DEPENDENCY`
 
 | Area / Requirement | Verification Artifact / Command | Current Status | Notes / Blocking Dependency |
 | --- | --- | --- | --- |
@@ -14,12 +14,12 @@
 | 8. Privacy-Preserving Append-Only Audit Trail | `carebridgeFollowupStore.ts`, `carebridgeStorageService.ts`, `GET /api/carebridge/followup/audit` | `TESTED` | Owner-isolated reads (`401`/`403`), zero tokens/auth headers/raw PHI; immutable client audit log writes separated from mutable workspace batch so `batch.commit()` succeeds repeatedly. |
 | 9. Confluence Knowledge Hub & AI Drafts | `CareBridgeAtlassianSections.tsx`, `src/server/carebridgeAiService.ts` | `TESTED` | Consent-gated CQL lookup + sanitized Gemini `gemini-4-hydrogen` / local draft explicitly marked `Requires Human Review`. |
 | 10. Distinct CareBridge Forge Manifest (`nodejs22.x`) | `apps/carebridge-forge/manifest.yml`, `validate-manifest.mjs` | `TESTED` | Distinct `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`, `jiraServiceManagement:portalRequestDetailPanel`, Jira/Confluence modules, `rovo:agent` + 4 `action`s. |
-| 11. CareBridge Forge Backend & Static UI Bundle | `apps/carebridge-forge/src/*`, `static/carebridge-ui/app.js` | `TESTED` | `typecheck` (`tsc --noEmit`) & `validate-manifest.mjs` pass; `build:ui` requires `npm install` in `apps/carebridge-forge` (`@forge/bridge` not installed in sandbox). |
+| 11. CareBridge Forge Backend & Static UI Bundle | `apps/carebridge-forge/src/*`, `static/carebridge-ui/app.js` | `TESTED` | CareBridge Forge Verification runs #80, #89 and #91 passed TypeScript, backend/security tests, Custom UI bundle build, manifest gate, and Rovo/function-key checks on GitHub-hosted runners. |
 | 12. HatBridge & Existing Dr. T Modules Preservation | `test:hatbridge`, `test-health-alert.ts`, `test:population-health`, `test:presage` | `TESTED` | HatBridge `12/12`, Health Alert `46/46`, Population Health `62/62`, Presage `5/5`, and `build:dev` all pass cleanly. |
 | 13. Firestore Blueprint, Rules & Live Deployment | `firebase-blueprint.json`, `firestore.rules`, `deploy_firebase` | `DEPLOYED` | Added `allow get`/`allow list` owner query rules & enum checks; `deploy_firebase` completed to `gen-lang-client-0611153209` (`ai-studio-drt-2e1619d9-9932-4538-9b6c-26b489ebfec2`); `test-firestore-security-rules.ts` passes `33/33`. |
-| 14. GitHub Synchronization (`Zenieverse/Dr.-T`) | `docs/CAREBRIDGE_FORGE_SETUP.md` (Section 2) | `BLOCKED BY EXTERNAL DEPENDENCY` | Sandbox workspace has no `.git` directory or `gh` CLI auth; requires GitHub Codespaces / local git commit & push (`git push origin HEAD`). |
-| 15. Live `forge register` / `deploy` / `install` | `docs/CAREBRIDGE_FORGE_SETUP.md` (Section 3) | `BLOCKED BY EXTERNAL DEPENDENCY` | Forge CLI not installed in AI Studio sandbox; must be run in GitHub Codespaces (`forge register`, `forge deploy -e development`, `forge install`). |
-| 16. Demo Video, Screenshots & Devpost Submission | `docs/CAREBRIDGE_DEMO_SCRIPT.md`, `docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md` | `READY FOR REVIEW` | 9-step demo script & submission docs updated with verified evidence; screenshots/video (<5m) & Devpost submit follow live Forge install & signed-in browser check. |
+| 14. GitHub Synchronization (`Zenieverse/Dr.-T`) | `main` branch; PRs #41, #42, #43, #45 | `TESTED` | CareBridge code, release workflows, and current documentation are merged to GitHub `main`; no Codespaces session is required for the remaining Forge lifecycle. |
+| 15. Live `forge register` / `deploy` / `install` | `.github/workflows/carebridge-forge-register.yml`, `carebridge-forge-deploy-dev.yml`, `carebridge-forge-install-dev.yml` | `BLOCKED BY EXTERNAL DEPENDENCY` | Codespaces-free GitHub Actions workflows are ready, but require owner verification of existing Developer Console identity, `carebridge-development` secrets, explicit manual dispatch, and site-admin scope approval. App ID placeholder remains; no registration/deploy/install is evidenced. |
+| 16. Demo Video, Screenshots & Devpost Submission | `docs/CAREBRIDGE_DEMO_SCRIPT.md`, `docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md` | `NOT CAPTURED` | Evidence-gated demo script and copy-ready submission essay exist; no genuine screenshots, public YouTube video, judge install link, or Devpost submission has been captured/completed. These follow live Forge install and signed-in browser acceptance. |
 
 
 ## Post-Merge Verification Addendum — 2026-11-26
@@ -163,3 +163,27 @@ The Forge manifest still contains the unregistered placeholder. No Forge registr
 - [ ] Capture five genuine screenshots, public YouTube demo under five minutes, judge install link/setup instructions, and Devpost submission.
 
 No live deployment, installation, Rovo visibility, screenshots, video, or submission is claimed. Deadline: Dec 22, 2026, 12:00 PM Pacific (Dec 23, 3:00 AM Vietnam).
+
+
+## Authoritative evidence refresh — 2026-12-18 (after PR #45)
+
+- PR #41 merged source-availability and Rovo knowledge privacy protections.
+- PR #42 merged partial JSM request-type failure isolation and removal of hard-coded desk/type IDs; CareBridge Forge Verification #80 passed.
+- PR #43 merged the initial Codespaces-free Forge registration path; Verification #81 passed.
+- PR #45 merged the persistent one-time registration lock and explicit development installation workflow; Verification #89 passed. Main documentation refresh Verification #91 passed.
+- PR #40 and PR #44 are closed as superseded; no open CareBridge PRs remain.
+- Manifest App ID is still the unregistered placeholder. No registration, deployment, installation, or live Rovo acceptance is claimed.
+- GitHub environment `carebridge-development` must contain `FORGE_EMAIL` and `FORGE_API_TOKEN`; never paste secrets into chat.
+- Existing synthetic JSM request `CR2-1` remains `To Do` and unchanged.
+
+### Release gates
+- [ ] Run registration workflow `inspect_spaces`; inspect Developer Console for an existing CareBridge identity.
+- [ ] If no app exists, run `register_once` with the selected Developer Space ID and explicit confirmation. Do not bypass or blindly clear the persistent registration lock.
+- [ ] Commit the registered manifest; pass strict manifest validation and authenticated Forge lint.
+- [ ] Run manual development deployment; verify success.
+- [ ] Review scopes and run the development installation workflow for approved Jira/Confluence products.
+- [ ] Verify five Forge surfaces, four Rovo actions, Custom Entity Store TTL and atomic `FAIL_IF_EXISTS`.
+- [ ] Complete a separately approved synthetic JSM create/read-back if required; preserve `CR2-1`.
+- [ ] Capture five genuine screenshots, public YouTube demo under five minutes, judge install/setup instructions, and submit Devpost.
+
+The official deadline is December 22, 2026, 12:00 PM Pacific (December 23, 3:00 AM Vietnam). Do not claim Best Agents eligibility until the installed Rovo agent is visible and tested.
