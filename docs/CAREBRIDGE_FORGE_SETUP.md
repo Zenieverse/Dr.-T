@@ -18,7 +18,7 @@ The registration workflow deliberately refuses to register unless the manifest s
 
 ### Registration replay protection
 
-The registration workflow now claims the repository Actions variable `CAREBRIDGE_REGISTRATION_CLAIMED` immediately before calling `forge register`. Once claimed, it deliberately blocks another registration run. If a run fails after the lock is set, inspect Developer Console and the workflow log before taking action. Do not delete the lock or retry unless you have confirmed no app was registered and no App ID needs recovery. This prevents a duplicate app identity from being created when a workflow fails after Atlassian has already registered the first one.
+The registration workflow now creates the fixed Git tag `carebridge-forge-registration-claimed` immediately before calling `forge register`. GitHub rejects a second push of the same tag, so this provides a persistent one-time lock using the workflow's `contents: write` permission without relying on the separate Actions Variables API permission. If a run fails after the tag is created, inspect Developer Console and the workflow log before taking action. Do not delete the tag or retry unless you have confirmed no app was registered and no App ID needs recovery.
 
 ### Development installation without a local CLI
 
