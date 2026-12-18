@@ -4,6 +4,10 @@
 **Track:** Apps for Specialized Industries — Healthcare Care-Navigation & Follow-Up Continuity  
 **Forge app identity:** Independent from `apps/hatbridge-forge/`. The manifest currently contains the explicit unregistered CareBridge placeholder; no App ID is claimed until recovered or issued by Atlassian.
 
+## Codespaces-free release
+
+Use [the no-Codespaces Forge setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md). The GitHub Actions registration workflow includes Developer Space inspection and a persistent one-time registration lock. After the registered App ID is committed and development deployment succeeds, use **CareBridge Forge Development Installation** to install only the explicitly approved Jira/Confluence development products.
+
 ## Modules in the manifest
 
 - Jira issue panel and global page
