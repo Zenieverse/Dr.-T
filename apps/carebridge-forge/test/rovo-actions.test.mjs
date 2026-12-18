@@ -92,7 +92,7 @@ test('follow-up summary filters tasks by status and reports missing due dates', 
     actionKey: 'summarize-followup-tasks', statusFilter: 'open',
   });
   assert.deepEqual(result.userRecordedTasks.map(t => t.id), ['task-open']);
-  assert.ok(result.missingInformation.some(x => /no confirmed target due date/i.test(x)));
+  assert.ok(result.missingInformation.some(x => /do not yet have a confirmed target due date/i.test(x)));
 });
 
 test('care-context brief keeps four provenance buckets and reports absent records', async () => {
