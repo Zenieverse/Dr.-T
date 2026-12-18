@@ -22,6 +22,7 @@ A separately and explicitly approved synthetic administrative request was create
 - **Content:** Administrative checklist review and coordination only; no patient or clinical information.
 - Read-back returned the matching issue key, summary, request type, service desk, description, and status.
 - The user supplied the signed-in portal request detail for CR2-4. It shows the request metadata and an embedded **CareBridge — Portal Follow-Up Status** app module. This verifies that the portal request-detail module is mounted/rendered on this request. The supplied capture contains only the embedded-app shell/link, not the module's inner status content or an interaction result; functional portal-panel behavior remains to be checked.
+- The user also supplied the Jira agent-view issue details for CR2-4. The issue view shows the expected summary, requester, API origin, administrative-only description, To Do status, and SLA fields. This verifies that the Jira issue detail is visible; the supplied text does not show the CareBridge issue-panel content or an interaction result, so the Jira issue-panel requirement remains open.
 
 Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as the original synthetic baseline. No task was saved through the separate CareBridge task-ledger control.
 
@@ -30,7 +31,7 @@ Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as t
 | Requirement | Current evidence | Status |
 | --- | --- | --- |
 | Jira global page | User supplied rendered signed-in CareBridge page | LIVE RENDERED |
-| Jira issue panel | Not yet demonstrated on an issue | OPEN |
+| Jira issue panel | CR2-4 Jira issue detail is visible with expected summary, description, status, and SLA; CareBridge issue-panel content/interaction not shown | ISSUE DETAIL VISIBLE; APP PANEL OPEN |
 | JSM portal request-detail module | CR2-4 portal detail shows the embedded CareBridge — Portal Follow-Up Status module; inner content/interaction not supplied | LIVE MOUNTED; FUNCTIONAL CHECK OPEN |
 | Confluence global page | Not yet demonstrated | OPEN |
 | Confluence content action | Not yet demonstrated | OPEN |
