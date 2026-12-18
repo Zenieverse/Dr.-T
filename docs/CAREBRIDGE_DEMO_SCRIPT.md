@@ -24,6 +24,7 @@ Before recording, confirm each item live:
 - [ ] The current build's UI sections and labels match what will be narrated.
 - [ ] Atlassian connection state is freshly verified, or explicitly shown as unavailable.
 - [ ] Forge app registration, authenticated lint, deployment and installation are complete before showing any Forge or Rovo live claim.
+- [ ] A judge installation link is included only after production deployment and Developer Console distribution status is set to Sharing; select both Jira and Confluence if both are needed.
 - [ ] All test records are synthetic and newly created for this demo; no existing request is altered.
 - [ ] Five genuine screenshots are captured from the running app, with secrets and personal data excluded.
 - [ ] Screen recording is 1920x1080 or better, audio is clear, captions are enabled, and duration is checked.
