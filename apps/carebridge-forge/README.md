@@ -6,7 +6,7 @@
 
 ## Codespaces-free release
 
-Use [the no-Codespaces Forge setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md). The GitHub Actions registration workflow includes Developer Space inspection and a persistent one-time registration lock. After the registered App ID is committed and development deployment succeeds, use **CareBridge Forge Development Installation** to install only the explicitly approved Jira/Confluence development products.
+Use [the no-Codespaces Forge setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md). The GitHub Actions registration workflow includes Developer Space inspection and a persistent one-time registration lock. It uploads the manifest artifact immediately after registration, before strict post-registration lint, so a created App ID can still be recovered if lint later fails. After the registered App ID is committed and development deployment succeeds, use **CareBridge Forge Development Installation** to install only the explicitly approved Jira/Confluence development products.
 
 ## Modules in the manifest
 
