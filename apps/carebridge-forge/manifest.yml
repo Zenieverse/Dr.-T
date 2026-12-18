@@ -152,11 +152,11 @@ modules:
     - key: rovo-care-context
       handler: rovoActions.summarizeCareContext
     - key: rovo-care-knowledge
-      handler: dist/rovoActions.retrieveCareKnowledge
+      handler: rovoActions.retrieveCareKnowledge
     - key: rovo-followup-tasks
-      handler: dist/rovoActions.summarizeFollowupTasks
+      handler: rovoActions.summarizeFollowupTasks
     - key: rovo-care-handoff
-      handler: dist/rovoActions.prepareCareHandoff
+      handler: rovoActions.prepareCareHandoff
 
 resources:
   - key: carebridge-ui
