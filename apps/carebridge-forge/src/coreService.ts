@@ -36,6 +36,33 @@ export interface ForgeJsmServiceDeskSummary {
   projectKey: string;
   projectName: string;
   requestTypes: Array<{ id: string; name: string }>;
+  requestTypesStatus: 'available' | 'empty' | 'unavailable';
+}
+
+/**
+ * Resolve request types independently per service desk. A permission or API
+ * failure for one desk must not erase other desks that were read successfully.
+ */
+export async function hydrateJsmServiceDesks<T extends { id: string }>(
+  desks: T[],
+  fetchRequestTypes: (deskId: string) => Promise<Array<{ id: string; name: string }>>,
+): Promise<Array<T & Pick<ForgeJsmServiceDeskSummary, 'requestTypes' | 'requestTypesStatus'>>> {
+  return Promise.all(desks.map(async (desk) => {
+    try {
+      const requestTypes = await fetchRequestTypes(desk.id);
+      return {
+        ...desk,
+        requestTypes,
+        requestTypesStatus: requestTypes.length ? 'available' as const : 'empty' as const,
+      };
+    } catch {
+      return {
+        ...desk,
+        requestTypes: [],
+        requestTypesStatus: 'unavailable' as const,
+      };
+    }
+  }));
 }
 
 export interface ForgeJsmRequestSummary {
