@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  hydrateJsmServiceDesks,
   buildCareReentryBriefInForge,
   createJsmFollowUpConfirmedInForge,
   getCareWorkspaceSnapshot,
@@ -286,4 +287,25 @@ test('withholds sensitive text in authorized source records and legacy stored ta
   assert.equal(vault.tasks[0].contextRef, 'Context withheld by CareBridge privacy guard.');
   assert.equal(vault.tasks[0].description, 'Task description withheld by CareBridge privacy guard.');
   assert.equal(vault.tasks[0].responsibleAssignee, 'Care Coordinator');
+});
+
+
+test('preserves readable service desks when an individual request-type lookup fails', async () => {
+  const desks = [
+    { id: 'desk-a', projectKey: 'A', projectName: 'Desk A' },
+    { id: 'desk-b', projectKey: 'B', projectName: 'Desk B' },
+    { id: 'desk-c', projectKey: 'C', projectName: 'Desk C' },
+  ];
+  const result = await hydrateJsmServiceDesks(desks, async (deskId) => {
+    if (deskId === 'desk-b') throw new Error('synthetic request-type permission failure');
+    if (deskId === 'desk-c') return [];
+    return [{ id: 'type-1', name: 'Follow-up' }];
+  });
+  assert.equal(result.length, 3);
+  assert.deepEqual(result[0].requestTypes, [{ id: 'type-1', name: 'Follow-up' }]);
+  assert.equal(result[0].requestTypesStatus, 'available');
+  assert.deepEqual(result[1].requestTypes, []);
+  assert.equal(result[1].requestTypesStatus, 'unavailable');
+  assert.deepEqual(result[2].requestTypes, []);
+  assert.equal(result[2].requestTypesStatus, 'empty');
 });

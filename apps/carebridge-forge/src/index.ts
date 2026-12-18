@@ -17,6 +17,7 @@ import {
   ForgeJsmRequestSummary,
   ForgeJsmServiceDeskSummary,
   getCareWorkspaceSnapshot,
+  hydrateJsmServiceDesks,
   linkConfluencePageInForge,
   recordCareTaskInForge,
 } from './coreService.js';
@@ -93,28 +94,26 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
       if (!resp.ok) throw new CareBridgeForgeError('JSM_SERVICE_DESKS_UNAVAILABLE', `Jira Service Management service desks unavailable (HTTP ${resp.status}).`);
       const data = await resp.json();
       const values = Array.isArray(data?.values) ? data.values : [];
-      const desks: ForgeJsmServiceDeskSummary[] = [];
-      for (const sd of values.slice(0, 6)) {
-        const deskId = String(sd.id || '');
-        if (!deskId) continue;
+      const desks = values.slice(0, 6)
+        .map((sd: any) => ({
+          id: String(sd.id || ''),
+          projectKey: String(sd.projectKey || ''),
+          projectName: String(sd.projectName || 'Service Desk'),
+        }))
+        .filter((desk: { id: string }) => Boolean(desk.id));
+      return hydrateJsmServiceDesks(desks, async (deskId) => {
         const rtResp = await api
           .asUser()
           .requestJira(route`/rest/servicedeskapi/servicedesk/${deskId}/requesttype?limit=15`, { method: 'GET' });
         if (!rtResp.ok) throw new CareBridgeForgeError('JSM_REQUEST_TYPES_UNAVAILABLE', `Jira Service Management request types unavailable (HTTP ${rtResp.status}).`);
         const rtData = await rtResp.json();
-        desks.push({
-          id: deskId,
-          projectKey: String(sd.projectKey || ''),
-          projectName: String(sd.projectName || 'Service Desk'),
-          requestTypes: Array.isArray(rtData?.values)
-            ? rtData.values.map((rt: any) => ({
-                id: String(rt.id || ''),
-                name: String(rt.name || 'Follow-Up Request'),
-              }))
-            : [],
-        });
-      }
-      return desks;
+        return Array.isArray(rtData?.values)
+          ? rtData.values.map((rt: any) => ({
+              id: String(rt.id || ''),
+              name: String(rt.name || 'Follow-Up Request'),
+            }))
+          : [];
+      });
     },
 
     fetchJsmRequests: async (): Promise<ForgeJsmRequestSummary[]> => {
