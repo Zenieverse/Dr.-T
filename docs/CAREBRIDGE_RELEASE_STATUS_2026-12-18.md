@@ -8,20 +8,20 @@
 - PR #69 merged the explicit development installation upgrade path; Verification #119 passed.
 - Development installation workflow #4 succeeded. Its logs show manifest validation, Forge lint with no issues, and Jira and Confluence development installations reported as Up-to-date.
 - Synthetic JSM request [CR2-4](https://zenieverse.atlassian.net/servicedesk/customer/portal/2/CR2-4) was explicitly approved, created, and read back with matching summary, request type, description, and To Do status. It contains administrative coordination text only.
-- User-provided signed-in evidence confirms the Jira global page renders, the CR2-4 portal app module is mounted, and the Jira issue detail is visible. It does not prove inner portal/issue panel content or interactions.
+- User-provided signed-in evidence confirms the Jira global page renders a populated four-bucket Care Re-entry Brief with Jira CR2-1–CR2-4 and four Confluence PM source references (131277, 131264, 131196, 131251). The brief explicitly shows no saved administrative tasks. Priority/save and JSM-create controls are visible, but no task save/read-back or new request result is evidenced. The CR2-4 portal module is mounted and Jira issue detail is visible; inner portal/issue-panel interactions remain open.
 - PR #70 merged at `e79590b564067ce15c8a8cec8fca0167fb8eda0f`. Verification #121 passed on head `61355e8d3867361a592c3aae887e67f184365d06`; all ten verification steps completed successfully.
 
 ## Live acceptance matrix
 
 | Requirement | Status | Evidence / next action |
 | --- | --- | --- |
-| Jira global page | LIVE RENDERED | User-provided signed-in browser evidence |
+| Jira global page and 4-bucket brief | LIVE RENDERED; SOURCE PROVENANCE VISIBLE | User-provided signed-in content shows Jira and Confluence references; see live acceptance addendum |
 | JSM synthetic create/read-back | LIVE VERIFIED | CR2-4 read-back; leave CR2-1, CR2-2, CR2-3 unchanged |
 | JSM portal panel | MOUNTED; FUNCTIONALITY OPEN | Inspect inner content and exercise interactions |
 | Jira issue panel | OPEN | CR2-4 issue detail visible; app panel content/interaction not demonstrated |
-| Confluence global page/content action | OPEN | Connected Confluence searches found no matching CareBridge checklist page; locate the correct page and complete signed-in UI checks |
+| Confluence retrieval in brief | SOURCES RETURNED | Four PM Confluence source references appear in the signed-in brief; this does not prove the Confluence global page/content-action UI or locate the intended CareBridge checklist |
 | Rovo agent visibility and four actions | OPEN | Verify `carebridge-navigator` in Rovo UI; invoke `summarize-care-context`, `retrieve-care-knowledge`, `summarize-followup-tasks`, `prepare-care-handoff` using synthetic non-clinical inputs |
-| Task-ledger persistence | OPEN | Save a synthetic administrative task, refresh, and read it back |
+| Task-ledger UI/persistence | UI VISIBLE; SAVE/READ-BACK OPEN | Empty-task state and priority/save controls visible; save a synthetic task, refresh, and read it back |
 | Custom Entity Store TTL | OPEN | Verify real expiry with isolated synthetic keys |
 | Atomic `FAIL_IF_EXISTS` | OPEN | Verify concurrent claims against isolated synthetic keys |
 | Developer Console Sharing / judge install link | OPEN | Configure external judge sharing and verify installation path |
