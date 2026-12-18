@@ -137,3 +137,29 @@ Preserve the existing JSM request `CR2-1` unchanged. Use synthetic test data onl
 - [ ] Capture five genuine screenshots, public YouTube demo under five minutes, judge installation link/instructions, and Devpost submission.
 
 The Forge manifest still contains the unregistered placeholder. No Forge registration, deployment, installation, live Rovo acceptance, screenshots, video, or submission is claimed. Deadline: Dec 22, 2026, 12:00 PM Pacific (Dec 23, 3:00 AM Vietnam).
+
+
+## Authoritative checkpoint — 2026-12-18 (after PR #45)
+
+- PR #41 merged: source-availability and Rovo knowledge privacy protections.
+- PR #42 merged: partial JSM request-type failure isolation and removal of hard-coded fallback IDs; CareBridge Forge Verification #80 passed.
+- PR #43 merged: no-Codespaces registration workflow; Verification #81 passed.
+- PR #45 merged: persistent one-time registration lock and explicit development Jira/Confluence install workflow; Verification #89 passed.
+- PR #40 and #44 closed as superseded.
+- Manifest App ID remains the unregistered placeholder. No registration, deployment, installation, or live Rovo acceptance is claimed.
+- The registration workflow uploads the generated manifest immediately after registration and before lint. The repository variable lock `CAREBRIDGE_REGISTRATION_CLAIMED` must not be cleared or bypassed after an uncertain run.
+- GitHub environment `carebridge-development` must contain `FORGE_EMAIL` and `FORGE_API_TOKEN`; values must never be pasted into chat.
+- Jira request `CR2-1` was read-only checked and remains `To Do`; preserve it unchanged.
+
+### Remaining gates
+- [ ] Verify the two protected Forge credentials exist in GitHub environment `carebridge-development`.
+- [ ] Run registration workflow in `inspect_spaces` mode and inspect Developer Console for an existing CareBridge app.
+- [ ] Only if no app exists, run `register_once` with exact Developer Space ID and explicit confirmation; respect the persistent lock.
+- [ ] Commit the recovered/registered App ID; strict manifest validation and Forge lint pass.
+- [ ] Run manual development deployment; confirm success.
+- [ ] Review scopes and run the development installation workflow for approved Jira and/or Confluence products.
+- [ ] Verify five Forge surfaces, four Rovo actions, Custom Entity Store TTL and atomic `FAIL_IF_EXISTS`.
+- [ ] Complete a separately approved synthetic JSM create/read-back if required; preserve `CR2-1`.
+- [ ] Capture five genuine screenshots, public YouTube demo under five minutes, judge install link/setup instructions, and Devpost submission.
+
+No live deployment, installation, Rovo visibility, screenshots, video, or submission is claimed. Deadline: Dec 22, 2026, 12:00 PM Pacific (Dec 23, 3:00 AM Vietnam).
