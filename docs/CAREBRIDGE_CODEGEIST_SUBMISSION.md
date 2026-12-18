@@ -134,7 +134,7 @@ This is repository CI evidence only. The manifest still contains `REPLACE_WITH_C
 - Connected Atlassian site access is confirmed. Read-only check confirms synthetic request `CR2-1` exists and remains `To Do`; it was not changed.
 - **Still not submission-ready:** the CareBridge Forge App ID placeholder remains in the manifest. Registration, authenticated `forge lint`, deployment, Jira/Confluence installation, live Rovo testing, five real screenshots, and the public demo video are outstanding.
 - Best Agents eligibility must not be claimed until the deployed and installed Rovo agent is visible and tested.
-- Continue with the authenticated Codespaces sequence in [CAREBRIDGE_CODESPACES_HANDOFF.md](CAREBRIDGE_CODESPACES_HANDOFF.md). Do not reuse HatBridge's App ID or register a duplicate. Keep all test data synthetic and preserve `CR2-1`.
+- Continue with the guarded GitHub Actions sequence in [CAREBRIDGE_FORGE_SETUP.md](CAREBRIDGE_FORGE_SETUP.md). Codespaces is optional. Do not reuse HatBridge's App ID or register a duplicate. Keep all test data synthetic and preserve `CR2-1`.
 
 
 ## Submission status refresh — 2026-12-18
