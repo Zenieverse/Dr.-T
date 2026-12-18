@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Dr. T — CareBridge Atlassian Forge App (JSM, Confluence & Rovo Care Navigation) for Codegeist 2026",
   "private": true,
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
