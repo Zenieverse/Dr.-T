@@ -127,3 +127,36 @@ This checkpoint supersedes earlier dated status snapshots in this document.
 **Competition deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time). The official rules require an installable Forge app, judge access/install instructions, a public YouTube demo under five minutes, category/bonus selections, and a complete Devpost form. Do not claim Best Agents eligibility until the installed Rovo agent is visible and its actions are exercised.
 
 **Safety:** synthetic test data only; no real patient data; no credentials in logs/screenshots; do not modify `CR2-1`; do not register more than once.
+
+
+## Authoritative release checkpoint — 2026-12-18 (after PR #45)
+
+This section supersedes the earlier PR #43-only checkpoint above.
+
+### Merged engineering and verification
+- PR #41: source-availability and Rovo knowledge privacy protections merged.
+- PR #42: partial JSM request-type failures are isolated per service desk; fabricated fallback desk/type IDs removed. CareBridge Forge Verification #80 passed.
+- PR #43: Codespaces-free GitHub Actions registration path merged. CareBridge Forge Verification #81 passed.
+- PR #45: persistent fail-closed registration lock and separate Jira/Confluence development installation workflow merged. CareBridge Forge Verification #89 passed.
+- PR #40 and PR #44 were closed as superseded; their useful source/release improvements are represented by the merged changes.
+- Development deployment and installation workflows use protected `carebridge-development` environment secrets. The install workflow requires explicit scope review and product selection, targets development only, and uses `--upgrade`.
+
+### Still NOT registered, deployed, or installed
+- `manifest.yml` still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`.
+- The registration workflow has not been manually dispatched. The persistent repository variable `CAREBRIDGE_REGISTRATION_CLAIMED` is claimed only immediately before registration; if it exists, stop and inspect the prior run and Developer Console before doing anything else.
+- PR/CI success does not establish Forge registration, deployment, installation, or Rovo visibility.
+- The registration workflow uploads the registered manifest immediately after registration, before strict post-registration lint, so the App ID can be recovered if lint fails. It does not deploy or install.
+- The existing Jira request `CR2-1` was read-only checked and remains `To Do`; it must remain unchanged.
+
+### Remaining release sequence
+1. Confirm GitHub environment `carebridge-development` contains `FORGE_EMAIL` and a Forge-scoped `FORGE_API_TOKEN`. Do not share either value in chat.
+2. Run **Actions → CareBridge Forge Registration — No Codespaces Required** with `inspect_spaces`. Inspect Atlassian Developer Console under the same account for an existing CareBridge app and recover its exact App ID if found.
+3. Only if no app exists, run `register_once` with the exact Developer Space ID and `confirm_no_existing_app=true`. The workflow sets a persistent one-time lock before registration. Never retry an uncertain run or clear the lock until Developer Console confirms no app was created. Download the recovery artifact and commit the real App ID.
+4. Run **CareBridge Forge Manual Development Deploy** with its explicit development confirmation. Confirm strict manifest validation and Forge lint pass.
+5. Review scopes, then run **CareBridge Forge Development Installation** with `confirm_scope_review=true` and only the approved Jira/Confluence selections. Verify the installation inventory.
+6. Live-test all five Forge surfaces and all four Rovo actions; verify Custom Entity Store TTL and atomic `FAIL_IF_EXISTS` with synthetic data. Perform one separately approved synthetic JSM create/read-back only if needed. Do not change `CR2-1`.
+7. Capture five genuine signed-in screenshots, record a public YouTube demo under five minutes, provide the judge installation link and configuration instructions, and complete Devpost.
+
+**Deadline:** December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam). The official Codegeist rules require a real installable Forge app, judge access/setup instructions, a public YouTube demo under five minutes, category/bonus selections, and a complete submission. Best Agents eligibility must not be claimed until the installed Rovo agent is visible and exercised.
+
+**Safety:** no real patient data; no credentials in code, logs, or screenshots; no duplicate Forge registration; no modification of `CR2-1`.
