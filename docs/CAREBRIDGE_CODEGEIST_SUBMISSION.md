@@ -168,3 +168,23 @@ Official deadline remains December 22, 2026, 12:00 PM Pacific Time.
 7. Capture five genuine screenshots, publish a public YouTube demo under five minutes, provide judge installation/setup instructions, and complete Devpost.
 
 **No screenshots, video, judge installation link, or Devpost submission are claimed to exist.** The official deadline is December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time).
+
+
+## Authoritative submission status — 2026-12-18 (after PR #50)
+
+CareBridge's Codespaces-free release route is now repaired and merged. PR #50 corrected the one-time Forge registration lock: the workflow now claims the fixed repository tag `carebridge-forge-registration-claimed` using `contents: write`, instead of attempting the Actions Variables API with an insufficient `GITHUB_TOKEN`. CareBridge Forge Verification run #93 passed on the PR head; merge commit is `8fd8e551744ea315e2c425cdb37b1c0c70d5a1a2`.
+
+**Still not judge-ready:** the manifest continues to contain `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. No authenticated Forge registration, lint, development deployment, Jira/Confluence installation, live Rovo action acceptance, Custom Entity Store runtime verification, judge installation link, genuine screenshots, public YouTube demo, or Devpost submission is evidenced.
+
+**Next sequence without Codespaces:**
+1. Configure/verify `FORGE_EMAIL` and Forge-scoped `FORGE_API_TOKEN` in GitHub environment `carebridge-development`.
+2. Dispatch the Forge registration workflow in `inspect_spaces` mode.
+3. Inspect Developer Console under the same Atlassian account. Recover an existing CareBridge App ID if one exists; do not register a second app.
+4. Only if no app exists, dispatch `register_once` with the exact Developer Space ID and explicit confirmation. Keep the one-time Git tag; never retry an uncertain registration.
+5. Download and review the `carebridge-registered-manifest` artifact, commit the real App ID, then run the manual development deployment workflow.
+6. Review scopes and run the development installation workflow for Jira and Confluence.
+7. Complete live acceptance, capture evidence, publish the under-five-minute YouTube demo, verify the judge installation path, and submit before the deadline.
+
+Existing JSM request `CR2-1` remains a read-only synthetic baseline in `To Do` and must not be modified. Best Agents bonus eligibility is conditional on the installed Rovo agent being visible and tested.
+
+**Official deadline:** December 22, 2026, 12:00 PM Pacific Time.
