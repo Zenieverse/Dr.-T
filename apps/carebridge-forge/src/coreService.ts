@@ -36,7 +36,7 @@ export interface ForgeJsmServiceDeskSummary {
   projectKey: string;
   projectName: string;
   requestTypes: Array<{ id: string; name: string }>;
-  requestTypesStatus: 'available' | 'empty' | 'unavailable';
+  requestTypesStatus?: 'available' | 'empty' | 'unavailable';
 }
 
 /**
