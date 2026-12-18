@@ -219,3 +219,15 @@ This checkpoint supersedes all earlier statements in this README that say the Ca
 - CR2-4 is administrative only and contains no patient or clinical details. Do not modify CR2-1, CR2-2, or CR2-3.
 - Do not claim Best Agents eligibility until a judge-eligible account can see and use the installed Rovo agent and its actions.
 - Deadline recorded in the submission dossier: December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam).
+
+
+## Current authoritative status — 2026-12-18 (after PR #70)
+
+Use [the current release status](../../docs/CAREBRIDGE_RELEASE_STATUS_2026-12-18.md) and [live acceptance evidence](../../docs/CAREBRIDGE_LIVE_ACCEPTANCE_2026-12-18.md) as the source of truth. Earlier dated checkpoints in this README are historical and superseded.
+
+- Development deployment and Jira/Confluence installation are verified; do not describe the app as unregistered, undeployed, or uninstalled.
+- PR #70 merged at `e79590b564067ce15c8a8cec8fca0167fb8eda0f`; CareBridge Forge Verification #121 passed on its head commit.
+- Jira global page rendering and synthetic JSM request CR2-4 create/read-back are evidenced. Portal module mounting is evidenced, but inner portal and Jira issue-panel functionality remain open.
+- Confluence UI/content action, live Rovo visibility and four action invocations, task-ledger persistence, Custom Entity Store TTL and concurrent `FAIL_IF_EXISTS`, judge sharing/link, screenshots, demo, and Devpost remain open.
+- Production is not deployed and remains gated by development acceptance and separate explicit approval.
+- Preserve CR2-1, CR2-2, and CR2-3; use synthetic administrative text only.
