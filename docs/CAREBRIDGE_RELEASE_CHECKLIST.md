@@ -147,7 +147,7 @@ The Forge manifest still contains the unregistered placeholder. No Forge registr
 - PR #45 merged: persistent one-time registration lock and explicit development Jira/Confluence install workflow; Verification #89 passed.
 - PR #40 and #44 closed as superseded.
 - Manifest App ID remains the unregistered placeholder. No registration, deployment, installation, or live Rovo acceptance is claimed.
-- The registration workflow uploads the generated manifest immediately after registration and before lint. The repository variable lock `CAREBRIDGE_REGISTRATION_CLAIMED` must not be cleared or bypassed after an uncertain run.
+- The registration workflow uploads the generated manifest immediately after registration and before strict lint. The fixed Git tag `carebridge-forge-registration-claimed` is the persistent one-time lock; do not delete it or retry an uncertain registration.
 - GitHub environment `carebridge-development` must contain `FORGE_EMAIL` and `FORGE_API_TOKEN`; values must never be pasted into chat.
 - Jira request `CR2-1` was read-only checked and remains `To Do`; preserve it unchanged.
 
