@@ -1,0 +1,91 @@
+name: CareBridge Forge Development Installation
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_scope_review:
+        description: "I reviewed the manifest scopes and authorize the selected development installation(s)"
+        required: true
+        type: boolean
+        default: false
+      install_jira:
+        description: "Install CareBridge in Jira development"
+        required: true
+        type: boolean
+        default: false
+      install_confluence:
+        description: "Install CareBridge in Confluence development"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carebridge-forge-development-install
+  cancel-in-progress: false
+
+jobs:
+  install-development:
+    if: inputs.confirm_scope_review == true && (inputs.install_jira == true || inputs.install_confluence == true)
+    runs-on: ubuntu-latest
+    environment: carebridge-development
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+    defaults:
+      run:
+        working-directory: apps/carebridge-forge
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Require registered CareBridge App ID and credentials
+        run: |
+          set -euo pipefail
+          APP_ID="$(awk '/^app:$/ { in_app=1; next } in_app && /^  id: / { sub(/^  id: /, ""); print; exit }' manifest.yml)"
+          case "$APP_ID" in
+            ari:cloud:ecosystem::app/*) ;;
+            *) echo "::error::CareBridge manifest does not contain a valid registered App ID"; exit 1 ;;
+          esac
+          case "$APP_ID" in
+            *REPLACE_*) echo "::error::CareBridge manifest still contains the placeholder"; exit 1 ;;
+          esac
+          test -n "$FORGE_EMAIL" || { echo "::error::Missing FORGE_EMAIL in environment carebridge-development"; exit 1; }
+          test -n "$FORGE_API_TOKEN" || { echo "::error::Missing FORGE_API_TOKEN in environment carebridge-development"; exit 1; }
+          echo "Registered App ID and protected Forge credentials are present."
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/carebridge-forge/package-lock.json
+
+      - name: Install locked dependencies and Forge CLI
+        run: |
+          npm ci
+          npm install --global @forge/cli@16.0.0
+
+      - name: Validate and lint the deployed app identity
+        run: |
+          npm run validate:manifest
+          forge lint --non-interactive
+
+      - name: Install selected development products
+        env:
+          INSTALL_JIRA: ${{ inputs.install_jira }}
+          INSTALL_CONFLUENCE: ${{ inputs.install_confluence }}
+        run: |
+          set -euo pipefail
+          if [ "$INSTALL_JIRA" = "true" ]; then
+            forge install --site zenieverse.atlassian.net --product jira --environment development --confirm-scopes --non-interactive
+          fi
+          if [ "$INSTALL_CONFLUENCE" = "true" ]; then
+            forge install --site zenieverse.atlassian.net --product confluence --environment development --confirm-scopes --non-interactive
+          fi
+          echo "Final development installation inventory:"
+          forge install list --environment development --json
