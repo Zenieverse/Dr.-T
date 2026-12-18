@@ -53,7 +53,7 @@ Dr. T — CareBridge pairs a responsive iPad- and desktop-ready **8-section Care
 - Healthcare-adjacent workflows in specialized industries demand explicit human confirmation before external ticket creation, strict provenance labeling on every AI sentence, and honest state reporting (`Unavailable` / `Unauthorized` / `Permission Denied` / `Connected`) rather than optimistic status flags.
 
 ### 7. What's next for Dr. T — CareBridge
-- Live Forge registration, deployment, and installation onto `https://zenieverse.atlassian.net` (`CareBridge2` / `CR2`) from GitHub Codespaces (`docs/CAREBRIDGE_FORGE_SETUP.md`), followed by clinic coordinator usability testing and Devpost submission prior to **December 22, 2026 (12:00 PM PST)**.
+- Live Forge registration, development deployment, and Jira/Confluence installation onto `https://zenieverse.atlassian.net` (`CareBridge2` / `CR2`) through the guarded GitHub Actions workflows in `.github/workflows/` (Codespaces is no longer required). Follow `docs/CAREBRIDGE_FORGE_SETUP.md` and `docs/CAREBRIDGE_RELEASE_CHECKLIST.md`; then complete live Rovo acceptance, clinic-coordinator usability testing, screenshots, the public demo, judge installation path, and Devpost submission before **December 22, 2026 (12:00 PM PST)**.
 
 ---
 
@@ -144,3 +144,27 @@ PR #33 is merged at c1c8b5ef9ba5e75259bdee6ce72cefd54384ee38. CareBridge Forge V
 **Still not judge-ready:** the manifest still contains the CareBridge registration placeholder. No authenticated Forge registration, lint, development deployment, Jira/Confluence installation, live Rovo action acceptance, or judge installation link is verified. Five genuine screenshots, a public YouTube demo under five minutes, and Devpost submission remain outstanding. Do not claim Best Agents eligibility until the deployed and installed Rovo agent is visible and tested. Do not use CR2-1 as a write-test fixture; use synthetic records only.
 
 Official deadline remains December 22, 2026, 12:00 PM Pacific Time.
+
+
+## Authoritative release checkpoint — 2026-12-18 (after PR #45)
+
+- PR #41 merged the source-availability and Rovo knowledge privacy fixes.
+- PR #42 merged per-service-desk request-type failure isolation and removal of hard-coded JSM IDs; CareBridge Forge Verification #80 passed.
+- PR #43 merged the initial Codespaces-free registration workflow; Verification #81 passed.
+- PR #45 merged persistent registration replay protection and a separately dispatched Jira/Confluence development installation workflow; Verification #89 passed. Main documentation refresh Verification #91 also passed.
+- PR #40 and PR #44 were closed as superseded. There are no open CareBridge PRs at this checkpoint.
+- The manifest still contains the unregistered App ID placeholder. The registration workflow has not been dispatched; deployment and installation are not evidenced.
+- The registration workflow uses a persistent repository Actions variable lock and uploads the registered manifest immediately after registration, before strict lint. If the lock exists or a run is uncertain, inspect Developer Console and the prior run; do not retry or clear the lock blindly.
+- GitHub environment `carebridge-development` must contain `FORGE_EMAIL` and a Forge-scoped `FORGE_API_TOKEN`. Never share either secret in chat.
+- The Jira synthetic request `CR2-1` remains `To Do` and unchanged. It is not a write-test fixture.
+
+### Remaining work
+1. Verify the protected GitHub environment secrets exist.
+2. Run the registration workflow in `inspect_spaces` mode and inspect Developer Console for an existing CareBridge app.
+3. Only if none exists, run `register_once` with the selected Developer Space ID and explicit no-existing-app confirmation. Preserve the persistent lock.
+4. Commit the registered manifest artifact; then run development deployment and confirm strict manifest validation and Forge lint.
+5. Review scopes and run the development installation workflow for only approved Jira and/or Confluence products.
+6. Verify all five Forge surfaces, four Rovo actions, Custom Entity Store TTL and atomic `FAIL_IF_EXISTS`, plus an explicitly approved synthetic JSM create/read-back if needed.
+7. Capture five genuine screenshots, publish a public YouTube demo under five minutes, provide judge installation/setup instructions, and complete Devpost.
+
+**No screenshots, video, judge installation link, or Devpost submission are claimed to exist.** The official deadline is December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time).
