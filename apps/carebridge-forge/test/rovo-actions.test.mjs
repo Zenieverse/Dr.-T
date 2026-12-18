@@ -58,13 +58,15 @@ test('knowledge retrieval reports no-match instead of inventing guidance', async
   assert.match(result.missingInformation.join(' '), /No authorized Confluence pages matched/);
 });
 
-test('knowledge retrieval fails closed when Confluence is unavailable', async () => {
+test('knowledge retrieval distinguishes Confluence outage from a successful no-match search', async () => {
   const f = fixture({ searchConfluencePages: async () => { throw new Error('synthetic outage'); } });
   const result = await dispatchCareRovoAction(f.adapters, {
     actionKey: 'retrieve-care-knowledge', query: 'appointment coordination',
   });
+  assert.equal(result.sourceAvailability, 'unavailable');
   assert.deepEqual(result.verifiedSourcePages, []);
-  assert.match(result.missingInformation.join(' '), /No authorized Confluence pages matched/);
+  assert.match(result.missingInformation.join(' '), /search is currently unavailable/);
+  assert.doesNotMatch(result.missingInformation.join(' '), /No authorized Confluence pages matched/);
 });
 
 test('follow-up summary identifies empty user-scoped vault as missing context', async () => {
