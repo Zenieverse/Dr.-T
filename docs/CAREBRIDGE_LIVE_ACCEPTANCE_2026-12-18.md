@@ -33,7 +33,7 @@ Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as t
 | Jira global page | User supplied rendered signed-in CareBridge page | LIVE RENDERED |
 | Jira issue panel | CR2-4 Jira issue detail is visible with expected summary, description, status, and SLA; CareBridge issue-panel content/interaction not shown | ISSUE DETAIL VISIBLE; APP PANEL OPEN |
 | JSM portal request-detail module | CR2-4 portal detail shows the embedded CareBridge — Portal Follow-Up Status module; inner content/interaction not supplied | LIVE MOUNTED; FUNCTIONAL CHECK OPEN |
-| Confluence global page | Not yet demonstrated | OPEN |
+| Confluence global page | Connected site lists Project Management and personal Zen Zen spaces; Rovo semantic search and CQL searches for CareBridge/follow-up checklist returned no matching page | NO MATCH FOUND; UI ACCEPTANCE OPEN |
 | Confluence content action | Not yet demonstrated | OPEN |
 | Rovo agent visibility | Not yet demonstrated in Rovo UI | OPEN |
 | Four Rovo actions | No live invocation evidence yet | OPEN |
@@ -47,7 +47,7 @@ Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as t
 
 ## Next execution order
 
-1. Finish browser acceptance for Jira issue panel, the inner content and interaction of the JSM portal module, Confluence global page, and Confluence content action.
+1. Locate the intended Confluence follow-up checklist in the signed-in browser or confirm its exact page title/space; connected search found no matching page. Then finish browser acceptance for the Confluence global page/content action, Jira issue panel, and inner content/interaction of the JSM portal module.
 2. Open the Rovo agent and invoke each of the four actions with synthetic, non-clinical prompts. Capture the returned action output and verify provenance, missing-context behavior, and the non-diagnostic notice.
 3. Exercise the CareBridge task-ledger save with a synthetic administrative task, then refresh and confirm it persists only in the signed-in user's workspace.
 4. Validate Custom Entity Store TTL expiry and concurrent `FAIL_IF_EXISTS` behavior with isolated synthetic keys; do not infer runtime semantics from mocked unit tests.
