@@ -89,7 +89,7 @@ async function renderCareBridgeForgeUi() {
 
     // Never invent Service Desk or Request Type IDs: use only values returned
     // by the current authenticated Atlassian API response.
-    const defaultDesk = snapshot.serviceDesks?.[0];
+    const defaultDesk = snapshot.serviceDesks?.find((desk) => desk.requestTypesStatus === 'available') || snapshot.serviceDesks?.[0];
     const defaultType = defaultDesk?.requestTypes?.[0];
 
     root.innerHTML = `
@@ -108,6 +108,10 @@ async function renderCareBridgeForgeUi() {
 
         ${snapshot.sourceAvailability && Object.values(snapshot.sourceAvailability).some((state) => state === 'unavailable')
           ? `<div class="cb-card cb-error" role="alert"><strong>Atlassian source unavailable.</strong> One or more Jira/Confluence records could not be verified. CareBridge will not treat an access failure as an empty result. Check permissions or service status and retry.</div>`
+          : ''
+        }
+        ${snapshot.serviceDesks?.some((desk) => desk.requestTypesStatus === 'unavailable')
+          ? '<div class="cb-card cb-warning" role="status">Some Service Desk request types could not be verified. CareBridge has retained other readable desks and selected a desk with verified request types where available.</div>'
           : ''
         }
 
