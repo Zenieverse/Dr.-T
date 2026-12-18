@@ -82,14 +82,19 @@ if (declaredFunctions.size < 5) {
 
 for (const [fnKey, handlerSpec] of declaredFunctions.entries()) {
   const [moduleBase, exportName] = handlerSpec.split('.');
-  const tsPath = path.join(forgeRoot, 'src', `${moduleBase}.ts`);
+  const sourceModule = moduleBase.replace(/^dist\\//, '');
+  const tsPath = path.join(forgeRoot, 'src', `${sourceModule}.ts`);
+  const jsPath = path.join(forgeRoot, `${moduleBase}.js`);
   if (!fs.existsSync(tsPath)) {
-    fail(`Handler file missing for function "${fnKey}": ${tsPath}`);
+    fail(`Handler source file missing for function "${fnKey}": ${tsPath}`);
+  }
+  if (!fs.existsSync(jsPath)) {
+    fail(`Compiled Forge handler missing for function "${fnKey}": ${jsPath} (run npm run build)`);
   }
   const srcText = fs.readFileSync(tsPath, 'utf8');
   const exportRegex = new RegExp(`export\\s+(?:async\\s+function|const|function)\\s+${exportName}\\b`);
   if (!exportRegex.test(srcText)) {
-    fail(`Handler "${handlerSpec}" referenced by function "${fnKey}" is not exported in src/${moduleBase}.ts`);
+    fail(`Handler "${handlerSpec}" referenced by function "${fnKey}" is not exported in src/${sourceModule}.ts`);
   }
 }
 
