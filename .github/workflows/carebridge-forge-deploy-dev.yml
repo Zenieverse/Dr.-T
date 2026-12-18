@@ -63,12 +63,20 @@ jobs:
       - name: Require registered CareBridge App ID
         run: npm run validate:manifest
 
+      - name: Prepare manually packaged Forge backend and production dependencies
+        run: |
+          set -euo pipefail
+          test -f dist/index.js
+          cp package.json dist/package.json
+          npm install --omit=dev --prefix ./dist --no-audit --no-fund
+          test -d dist/node_modules/@forge/api
+
       - name: Authenticate Forge CLI
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
         run: |
-          npm install --global @forge/cli@16.0.0
+          npm install --global @forge/cli@16.2.0
           forge settings set usage-analytics false
           forge settings set non-interactive on
           forge whoami
