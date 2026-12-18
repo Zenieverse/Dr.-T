@@ -148,9 +148,9 @@ modules:
 
   function:
     - key: carebridge-resolver
-      handler: dist/index.handler
+      handler: index.handler
     - key: rovo-care-context
-      handler: dist/rovoActions.summarizeCareContext
+      handler: rovoActions.summarizeCareContext
     - key: rovo-care-knowledge
       handler: dist/rovoActions.retrieveCareKnowledge
     - key: rovo-followup-tasks
@@ -168,6 +168,9 @@ app:
   runtime:
     name: nodejs22.x
   id: ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda
+  package:
+    bundler: manual@2026
+    path: dist
   storage:
     entities:
       - name: carebridge-approval-claims

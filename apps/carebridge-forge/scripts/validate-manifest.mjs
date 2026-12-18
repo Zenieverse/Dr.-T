@@ -84,7 +84,7 @@ for (const [fnKey, handlerSpec] of declaredFunctions.entries()) {
   const [moduleBase, exportName] = handlerSpec.split('.');
   const sourceModule = moduleBase.startsWith('dist/') ? moduleBase.slice('dist/'.length) : moduleBase;
   const tsPath = path.join(forgeRoot, 'src', `${sourceModule}.ts`);
-  const jsPath = path.join(forgeRoot, `${moduleBase}.js`);
+  const jsPath = path.join(forgeRoot, 'dist', `${sourceModule}.js`);
   if (!fs.existsSync(tsPath)) {
     fail(`Handler source file missing for function "${fnKey}": ${tsPath}`);
   }
