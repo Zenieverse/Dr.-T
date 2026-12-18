@@ -237,3 +237,11 @@ The official deadline is December 22, 2026, 12:00 PM Pacific (December 23, 3:00 
 - [ ] Capture five genuine screenshots, publish the public YouTube demo under five minutes, write judge setup instructions, and submit Devpost.
 
 Official deadline: December 22, 2026, 12:00 PM Pacific (December 23, 3:00 AM Vietnam). Target Apps for Specialized Industries + Best Agents; do not claim bonus eligibility until the installed Rovo agent is visible and tested.
+
+
+## Release update — 2026-12-18 (PR #55)
+
+- PR #55 merged: development deployment now pins Forge CLI `16.0.0`, matching the registration, development installation, and production deployment workflows. CareBridge Forge Verification run #98 passed on PR head `fae3cd477beb5db776a24ede243e97a34aeaa97b`; merge commit: `d3e6a93a04c52037cc6326655b02babd5f254378`.
+- This is a deterministic tooling correction only. It does not establish Forge registration, deployment, installation, production release, or judge access.
+- The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. Continue with the protected GitHub Actions registration workflow: inspect Developer Spaces, check Developer Console for an existing CareBridge app, and register exactly once only if none exists. Preserve the fixed registration-lock tag.
+- Connected Atlassian read-only verification confirms synthetic JSM issue `CR2-1` remains `To Do`; no JSM write was performed. Keep it unchanged.
