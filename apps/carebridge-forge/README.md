@@ -6,7 +6,7 @@
 
 ## Codespaces-free release
 
-Use [the no-Codespaces Forge setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md). The GitHub Actions registration workflow includes Developer Space inspection and a persistent one-time registration lock. It uploads the manifest artifact immediately after registration, before strict post-registration lint, so a created App ID can still be recovered if lint later fails. After the registered App ID is committed and development deployment succeeds, use **CareBridge Forge Development Installation** to install only the explicitly approved Jira/Confluence development products.
+Use [the no-Codespaces Forge setup guide](../../docs/CAREBRIDGE_FORGE_SETUP.md). The GitHub Actions registration workflow includes Developer Space inspection and a persistent one-time registration lock. It uploads the manifest artifact immediately after registration, before strict post-registration lint, so a created App ID can still be recovered if lint later fails. After the registered App ID is committed and development deployment succeeds, use **CareBridge Forge Development Installation** to install only the explicitly approved Jira/Confluence development products. After development acceptance, use **CareBridge Forge Production Deploy — Explicit Release Gate** only with both confirmations; then enable **Sharing** in Developer Console and copy the judge installation link.
 
 ## Modules in the manifest
 
@@ -160,3 +160,30 @@ This section supersedes the earlier PR #43-only checkpoint above.
 **Deadline:** December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam). The official Codegeist rules require a real installable Forge app, judge access/setup instructions, a public YouTube demo under five minutes, category/bonus selections, and a complete submission. Best Agents eligibility must not be claimed until the installed Rovo agent is visible and exercised.
 
 **Safety:** no real patient data; no credentials in code, logs, or screenshots; no duplicate Forge registration; no modification of `CR2-1`.
+
+
+## Authoritative release checkpoint — 2026-12-18 (after PR #50 and PR #51)
+
+- PR #41 merged source-availability and Rovo knowledge privacy protections.
+- PR #42 merged partial JSM request-type failure isolation and removed hard-coded desk/type IDs; Verification #80 passed.
+- PR #43 and PR #45 merged the Codespaces-free registration, development deployment, and scoped Jira/Confluence installation workflows; Verification #81 and #89 passed.
+- PR #50 replaced the Actions Variables API lock with a fixed one-time Git tag `carebridge-forge-registration-claimed`, created before `forge register`; Verification #93 passed. Keep the tag; never delete it or retry an uncertain registration.
+- PR #51 added a double-confirmed production deployment workflow; PR verification #94 passed and main verification #95 passed.
+- PR #40, #44, #48, and #47 were closed as superseded; no open CareBridge PRs remain at this checkpoint.
+- The manifest still contains the unregistered CareBridge App ID placeholder. Registration, development deployment, development installation, production deployment, distribution sharing, live Rovo acceptance, screenshots, video, judge link, and Devpost submission are NOT claimed.
+- The registration workflow is manual-only. It first lists Developer Spaces; only after a Developer Console check confirming no existing CareBridge app may the owner dispatch `register_once`. The persistent tag is the replay lock. The workflow uploads the registered manifest before strict post-registration lint so the App ID can be recovered if lint fails.
+- GitHub environments `carebridge-development` and `carebridge-production` must contain `FORGE_EMAIL` and `FORGE_API_TOKEN`; never share secret values in chat.
+- Jira request `CR2-1` was read-only checked and remains `To Do`; do not modify it.
+
+### Remaining release sequence
+1. Verify the protected secrets in both GitHub environments.
+2. Run registration workflow `inspect_spaces`; inspect Developer Console for an existing CareBridge identity.
+3. Only if none exists, run `register_once` with the exact Developer Space ID and explicit confirmation. Keep the fixed tag. Recover the App ID from the artifact and commit the manifest.
+4. Run development deployment; confirm strict manifest validation and authenticated Forge lint pass.
+5. Review scopes; install Jira and Confluence development modules through the explicit installation workflow.
+6. Complete live acceptance of all five Forge surfaces, four Rovo actions, Custom Entity Store TTL and atomic `FAIL_IF_EXISTS`, plus a separately approved synthetic JSM write/read-back only if needed.
+7. Only after development acceptance, run the double-confirmed production deployment workflow using `carebridge-production` secrets.
+8. In Developer Console Distribution, choose **Sharing** (not organization-only for external judges), select Jira and Confluence, save, and copy the installation link. The judges' site admin must install both products.
+9. Capture five genuine screenshots, publish a public YouTube demo under five minutes, provide judge setup instructions, and submit Devpost.
+
+**Deadline:** December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam). Target category: Apps for Specialized Industries. Target bonus: Best Agents, because the manifest declares `rovo:agent` plus four Rovo actions. Do not claim the bonus until the installed agent is visible and exercised by judges. Best MCP, Teamwork Graph, and Marketplace bonuses are not implemented/claimed.
