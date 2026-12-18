@@ -1,0 +1,88 @@
+name: CareBridge Forge Production Deploy — Explicit Release Gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_development_acceptance:
+        description: "I completed and reviewed the live development acceptance tests"
+        required: true
+        type: boolean
+        default: false
+      confirm_production_deploy:
+        description: "I explicitly authorize deployment of CareBridge to the Forge production environment"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carebridge-forge-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    if: inputs.confirm_development_acceptance == true && inputs.confirm_production_deploy == true
+    runs-on: ubuntu-latest
+    environment: carebridge-production
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+    defaults:
+      run:
+        working-directory: apps/carebridge-forge
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Require registered CareBridge identity and production credentials
+        run: |
+          set -euo pipefail
+          APP_ID="$(awk '/^app:$/ { in_app=1; next } in_app && /^  id: / { sub(/^  id: /, ""); print; exit }' manifest.yml)"
+          case "$APP_ID" in
+            ari:cloud:ecosystem::app/*) ;;
+            *) echo "::error::CareBridge manifest does not contain a valid registered App ID"; exit 1 ;;
+          esac
+          case "$APP_ID" in
+            *REPLACE_*) echo "::error::CareBridge manifest still contains the registration placeholder"; exit 1 ;;
+          esac
+          test -n "$FORGE_EMAIL" || { echo "::error::Missing FORGE_EMAIL in GitHub environment carebridge-production"; exit 1; }
+          test -n "$FORGE_API_TOKEN" || { echo "::error::Missing FORGE_API_TOKEN in GitHub environment carebridge-production"; exit 1; }
+          echo "Registered CareBridge identity and protected production credentials are present."
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/carebridge-forge/package-lock.json
+
+      - name: Install locked dependencies and pinned Forge CLI
+        run: |
+          npm ci
+          npm install --global @forge/cli@16.0.0
+          forge --version
+
+      - name: Run full release verification
+        run: |
+          npm run typecheck
+          npm run test:all
+          npm run build:ui
+          npm run validate:manifest
+          forge lint --non-interactive
+
+      - name: Deploy explicitly to production
+        run: |
+          set -euo pipefail
+          forge deploy --environment production --non-interactive
+          {
+            echo "## CareBridge production deployment completed"
+            echo ""
+            echo "- Environment: production"
+            echo "- Deployment was explicitly authorized by both workflow confirmations."
+            echo "- No site installation or distribution sharing was performed by this workflow."
+            echo "- Next: open Atlassian Developer Console → CareBridge → Distribution; enable **Sharing** (not organization-only if judges are external), select Jira and Confluence, save, and copy the installation link."
+          } >> "$GITHUB_STEP_SUMMARY"
