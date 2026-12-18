@@ -116,6 +116,8 @@ jobs:
           # GitHub repository refs are protected by contents:write. Creating the same
           # fixed tag a second time is rejected by GitHub, giving us an atomic lock
           # without requiring the separate Actions Variables API permission.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a carebridge-forge-registration-claimed -m "One-time CareBridge Forge registration claimed by run ${GITHUB_RUN_ID}"
           git push origin refs/tags/carebridge-forge-registration-claimed
           echo "One-time registration lock tag created. Keep this tag; never retry registration blindly."
