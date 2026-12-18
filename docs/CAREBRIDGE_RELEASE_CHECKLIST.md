@@ -214,3 +214,26 @@ The official deadline is December 22, 2026, 12:00 PM Pacific (December 23, 3:00 
 - [ ] Capture five genuine screenshots, publish a public YouTube demo under five minutes, test judge installation instructions, and submit Devpost.
 
 **Competition deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time). Do not claim Best Agents eligibility until the deployed and installed Rovo agent is visible and tested.
+
+
+## Authoritative release checkpoint — 2026-12-18 (PRs #50 and #51)
+
+- PR #50 merged the persistent one-time registration lock using the fixed Git tag `carebridge-forge-registration-claimed`; CareBridge Forge Verification #93 passed.
+- PR #51 merged the explicit production deployment and judge-sharing release gate; PR verification #94 and main verification #95 passed.
+- PR #41, #42, #43, and #45 remain merged. PR #40, #44, #47, and #48 are closed as superseded. No open CareBridge PRs remain.
+- The manifest still contains the unregistered App ID placeholder. No registration, development deployment, installation, production deployment, or judge sharing is evidenced.
+- The registration workflow uploads the manifest artifact before strict post-registration lint. The fixed Git tag is created before registration; if it exists or a run is uncertain, inspect Developer Console and logs. Do not delete the tag or retry blindly.
+- Development and production GitHub environments must contain `FORGE_EMAIL` and `FORGE_API_TOKEN`. Do not paste secrets into chat.
+- `CR2-1` remains `To Do` and unchanged.
+
+### Final external gates
+- [ ] Verify protected Forge secrets in `carebridge-development` and `carebridge-production`.
+- [ ] Inspect Developer Spaces and Developer Console; recover an existing CareBridge ID or register exactly once.
+- [ ] Commit the registered App ID; pass authenticated Forge lint.
+- [ ] Deploy and install in development; complete all five Forge surface and four Rovo action acceptance tests.
+- [ ] Verify Custom Entity Store TTL and atomic `FAIL_IF_EXISTS`; preserve `CR2-1`.
+- [ ] Run the double-confirmed production deployment only after development acceptance.
+- [ ] Enable Developer Console **Sharing**, select Jira + Confluence, and capture the judge installation link.
+- [ ] Capture five genuine screenshots, publish the public YouTube demo under five minutes, write judge setup instructions, and submit Devpost.
+
+Official deadline: December 22, 2026, 12:00 PM Pacific (December 23, 3:00 AM Vietnam). Target Apps for Specialized Industries + Best Agents; do not claim bonus eligibility until the installed Rovo agent is visible and tested.
