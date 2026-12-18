@@ -39,7 +39,7 @@ Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as t
 | Four Rovo actions | No live invocation evidence yet | OPEN |
 | Custom Entity Store TTL | Source uses entity TTL; live expiry behavior not tested | OPEN |
 | Atomic `FAIL_IF_EXISTS` | Source uses Custom Entity Store `FAIL_IF_EXISTS`; live concurrency behavior not tested | OPEN |
-| CareBridge task-ledger save | No live task save/read-back demonstrated | OPEN |
+| CareBridge task-ledger save | User confirmed CB-TASK-TEST-001 remained visible after refresh; independent read-back not supplied | USER-CONFIRMED PASS (refresh persistence) |
 | Synthetic JSM create/read-back | CR2-4 created and read back successfully | LIVE VERIFIED |
 | Production deployment | Deliberately not performed | GATED |
 | Developer Console Sharing / judge install link | Not yet configured or evidenced | OPEN |
@@ -84,7 +84,7 @@ The supplied screen also shows the Record Non-Emergency Follow-Up Task priority 
 | --- | --- | --- |
 | Jira global page and 4-bucket brief | Rendered signed-in content with Jira/Confluence source references and explicit empty-task state | LIVE RENDERED; SOURCE-PROVENANCE VISIBLE |
 | Confluence knowledge retrieval | Brief displays four authorized PM Confluence source references | SOURCES RETURNED IN BRIEF; GLOBAL PAGE / CONTENT ACTION UI STILL OPEN |
-| Task-ledger UI | Priority controls and Save control visible; empty state shown | UI VISIBLE; SAVE/REFRESH/READ-BACK OPEN |
+| Task-ledger UI | CB-TASK-TEST-001 remained visible after refresh per user confirmation | USER-CONFIRMED PASS; independent read-back / duplicate inspection open |
 | JSM creation control | Consent/confirmation copy and create control visible; CR2-4 already exists | UI VISIBLE; NO NEW WRITE CLAIMED |
 
 
@@ -102,3 +102,8 @@ The user confirmed completion of **CB-TASK-TEST-001 — Verify non-emergency adm
 - **Duplicate-display follow-up:** The user-provided text excerpt repeats the same task content multiple times. The excerpt does not establish whether the UI contains duplicate task records or whether the repeated text is a rendering/copy artifact. Inspect the task list before asserting duplicate records or changing/deleting anything.
 
 The task-ledger acceptance matrix is updated accordingly. Keep the task synthetic and administrative; do not add patient/clinical details.
+
+
+### Implementation and record-verification boundary — CB-TASK-TEST-001
+
+Source inspection confirms `CareBridgeTask.responsibleAssignee` is persisted as part of the task record; the task-entry form defaults it to `Care Navigation Coordinator`, and the ledger renders assignee and due date. This does not independently confirm the live record's assignee. The user-described task remains Open, Routine, with no due date specified. Exact-ID and exact-title Jira searches returned no issues; the CareBridge ledger is separate from Jira. No duplicate record or completion has been established. Do not modify/delete records without live task-list inspection.
