@@ -137,3 +137,28 @@ Preserve the existing JSM request `CR2-1` unchanged. Use synthetic test data onl
 - [ ] Capture five genuine screenshots, public YouTube demo under five minutes, judge installation link/instructions, and Devpost submission.
 
 The Forge manifest still contains the unregistered placeholder. No Forge registration, deployment, installation, live Rovo acceptance, screenshots, video, or submission is claimed. Deadline: Dec 22, 2026, 12:00 PM Pacific (Dec 23, 3:00 AM Vietnam).
+
+
+## Latest authoritative checkpoint — 2026-12-18 (PRs #41–#45)
+
+- **PR #41 merged** to main; source-availability reporting and Rovo knowledge privacy sanitization are present.
+- **PR #42 merged** to main; JSM service-desk request-type failures are isolated per desk, fabricated fallback IDs are removed, and CareBridge Forge Verification run #80 passed.
+- **PR #43 merged** to main; the Forge registration workflow now runs on GitHub-hosted Actions, supports Developer Space inspection, and no longer depends on Codespaces. Its Forge verification run #83 passed.
+- **PR #45 merged** to main at `61338e282499e9939360d0a11cf180db6fa33818`; it adds persistent one-time registration replay protection, a scope-confirmed Jira/Confluence development installation workflow, and updated no-Codespaces instructions. CareBridge Forge Verification run #89 passed on PR head and run #90 passed on the resulting main merge.
+- PR #44 was closed as a duplicate/superseded proposal; its duplicate registration workflow was not merged.
+- Read-only Atlassian check on 2026-12-18 confirms synthetic request `CR2-1` remains **To Do** with no edits or transitions.
+
+### Remaining release gates
+
+- [ ] Configure GitHub environment `carebridge-development` with `FORGE_EMAIL` and `FORGE_API_TOKEN` (do not paste either secret into chat).
+- [ ] Manually dispatch **CareBridge Forge Registration — No Codespaces Required** in `inspect_spaces` mode.
+- [ ] Inspect Developer Console under the same Atlassian account. If CareBridge already exists, recover its exact App ID and do not register again.
+- [ ] Only if no CareBridge app exists, dispatch `register_once` with the exact Developer Space ID and explicit confirmation. The repository variable `CAREBRIDGE_REGISTRATION_CLAIMED` locks registration after the first attempt; do not clear it or retry an uncertain run.
+- [ ] Download and commit the registered manifest artifact, then require strict manifest validation and authenticated Forge lint to pass.
+- [ ] Dispatch **CareBridge Forge Manual Development Deploy** with development confirmation.
+- [ ] Review manifest scopes and dispatch **CareBridge Forge Development Installation** for the explicitly approved Jira and Confluence products.
+- [ ] Verify five Forge surfaces, four Rovo actions, and live Custom Entity Store TTL / atomic `FAIL_IF_EXISTS` behavior.
+- [ ] If needed, perform one separately approved synthetic JSM create/read-back test. Preserve `CR2-1` and all pre-existing records.
+- [ ] Capture five genuine screenshots, publish the public YouTube demo under five minutes, verify the judge installation path, and submit Devpost.
+
+**Current truth:** The manifest still contains the CareBridge registration placeholder. No Forge registration, deployment, installation, live Rovo availability, screenshots, demo video, judge install link, or Devpost submission is claimed. Automated CI is green but does not replace the live gates above. Deadline: December 22, 2026, 12:00 PM Pacific Time (December 23, 3:00 AM Vietnam time).
