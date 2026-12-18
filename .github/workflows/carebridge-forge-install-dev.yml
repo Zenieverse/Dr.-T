@@ -68,13 +68,17 @@ jobs:
       - name: Install locked dependencies and Forge CLI
         run: |
           npm ci
-          npm install --global @forge/cli@16.0.0
+          npm run build
+          cp package.json dist/package.json
+          npm install --omit=dev --prefix ./dist --no-audit --no-fund
+          npm install --global @forge/cli@16.2.0
           forge settings set usage-analytics false
           forge settings set non-interactive on
 
       - name: Validate and lint the deployed app identity
         run: |
           npm run validate:manifest
+          test -d dist/node_modules/@forge/api
           forge lint --non-interactive
 
       - name: Install selected development products
