@@ -27,8 +27,7 @@ on:
         default: false
 
 permissions:
-  contents: read
-  actions: write
+  contents: write
 
 concurrency:
   group: carebridge-forge-registration
@@ -112,18 +111,14 @@ jobs:
 
       - name: Claim persistent one-time registration lock
         if: inputs.operation == 'register_once'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          existing="$(gh variable list --json name --jq '.[] | select(.name == "CAREBRIDGE_REGISTRATION_CLAIMED") | .name')"
-          if [ -n "$existing" ]; then
-            echo "::error::The one-time registration lock already exists. Inspect Developer Console and the prior workflow run; never retry an uncertain registration."
-            exit 1
-          fi
-          # Persist before calling Forge: a later failure must not allow an accidental second registration.
-          gh variable set CAREBRIDGE_REGISTRATION_CLAIMED --body "claimed-by-run-${GITHUB_RUN_ID}"
-          echo "One-time registration lock claimed. It remains set after this run."
+          # GitHub repository refs are protected by contents:write. Creating the same
+          # fixed tag a second time is rejected by GitHub, giving us an atomic lock
+          # without requiring the separate Actions Variables API permission.
+          git tag -a carebridge-forge-registration-claimed -m "One-time CareBridge Forge registration claimed by run ${GITHUB_RUN_ID}"
+          git push origin refs/tags/carebridge-forge-registration-claimed
+          echo "One-time registration lock tag created. Keep this tag; never retry registration blindly."
 
       - name: Register CareBridge exactly once
         if: inputs.operation == 'register_once'
@@ -146,7 +141,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload registered manifest for reviewed commit
-        if: always() && inputs.operation == 'register_once'
+        if: success() && inputs.operation == 'register_once'
         uses: actions/upload-artifact@v4
         with:
           name: carebridge-registered-manifest
