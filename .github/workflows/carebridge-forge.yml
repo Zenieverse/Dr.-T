@@ -8,6 +8,7 @@ on:
       - '.github/workflows/carebridge-forge-deploy-dev.yml'
       - '.github/workflows/carebridge-forge-register.yml'
       - '.github/workflows/carebridge-forge-install-dev.yml'
+      - '.github/workflows/carebridge-forge-deploy-prod.yml'
   push:
     branches: [main]
     paths:

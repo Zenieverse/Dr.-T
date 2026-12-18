@@ -20,6 +20,19 @@ The registration workflow deliberately refuses to register unless the manifest s
 
 The registration workflow now creates the fixed Git tag `carebridge-forge-registration-claimed` immediately before calling `forge register`. GitHub rejects a second push of the same tag, so this provides a persistent one-time lock using the workflow's `contents: write` permission without relying on the separate Actions Variables API permission. If a run fails after the tag is created, inspect Developer Console and the workflow log before taking action. Do not delete the tag or retry unless you have confirmed no app was registered and no App ID needs recovery.
 
+
+### Production release and judge installation link
+
+Development deployment and installation are for acceptance testing only. Codegeist judges need a shareable installation link. Atlassian requires the app to be deployed to the **production** Forge environment before enabling distribution sharing.
+
+1. Finish the live development acceptance tests first; do not skip the five Forge surfaces, four Rovo actions, storage TTL/atomic-claim checks, and synthetic-only safety review.
+2. Configure GitHub environment `carebridge-production` with `FORGE_EMAIL` and `FORGE_API_TOKEN`. Keep the values secret; they may be the same Atlassian owner credentials, but store them separately from development.
+3. Open **Actions → CareBridge Forge Production Deploy — Explicit Release Gate**. Run only after checking both `confirm_development_acceptance` and `confirm_production_deploy`. The workflow reruns typecheck, all Forge tests, UI build, strict manifest validation, and Forge lint before `forge deploy --environment production`.
+4. After successful production deployment, open Atlassian Developer Console → CareBridge → **Distribution** → **Distribution controls → Edit**. Choose **Sharing** (not “Sharing within organization” if judges are outside the owner's organization), select both Jira and Confluence, and save.
+5. Copy the generated installation link and include it with the judge setup instructions in Devpost. The site admin installing the link must install both products if both were selected.
+
+The production workflow does not install the app on a site or enable sharing; those are deliberate, separately reviewed steps. Never deploy to production before development acceptance is complete.
+
 ### Development installation without a local CLI
 
 After the app ID is committed to `main` and the existing **CareBridge Forge Manual Development Deploy** workflow succeeds, use `.github/workflows/carebridge-forge-install-dev.yml` from GitHub Actions. It requires an explicit scope-review confirmation and separate Jira/Confluence selections, uses the `carebridge-development` environment secrets, targets development only, and reports the resulting installation inventory. It does not deploy or touch production.

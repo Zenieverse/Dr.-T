@@ -53,7 +53,7 @@ Dr. T — CareBridge pairs a responsive iPad- and desktop-ready **8-section Care
 - Healthcare-adjacent workflows in specialized industries demand explicit human confirmation before external ticket creation, strict provenance labeling on every AI sentence, and honest state reporting (`Unavailable` / `Unauthorized` / `Permission Denied` / `Connected`) rather than optimistic status flags.
 
 ### 7. What's next for Dr. T — CareBridge
-- Live Forge registration, development deployment, and Jira/Confluence installation onto `https://zenieverse.atlassian.net` (`CareBridge2` / `CR2`) through the guarded GitHub Actions workflows in `.github/workflows/` (Codespaces is no longer required). Follow `docs/CAREBRIDGE_FORGE_SETUP.md` and `docs/CAREBRIDGE_RELEASE_CHECKLIST.md`; then complete live Rovo acceptance, clinic-coordinator usability testing, screenshots, the public demo, judge installation path, and Devpost submission before **December 22, 2026 (12:00 PM PST)**.
+- Live Forge registration, development deployment and installation, production deployment, and Developer Console sharing to create a judge installation link—all through guarded GitHub Actions workflows and the Atlassian Developer Console (Codespaces is no longer required). Follow `docs/CAREBRIDGE_FORGE_SETUP.md`; do not deploy to production until development acceptance passes. Then complete live Rovo acceptance, clinic-coordinator usability testing, screenshots, the public demo, judge installation path, and Devpost submission before **December 22, 2026 (12:00 PM PST)**.
 
 ---
 
