@@ -40,6 +40,7 @@ jobs:
     env:
       FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
       FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+      FORGE_NON_INTERACTIVE: 'on'
     defaults:
       run:
         working-directory: apps/carebridge-forge
@@ -71,8 +72,8 @@ jobs:
           forge --version
           # Forge CLI 16 asks for analytics consent on first use. Set an explicit
           # privacy-preserving opt-out so authenticated commands work in headless CI.
-          forge settings set usage-analytics false
-          forge whoami
+          forge settings set usage-analytics false --non-interactive
+          forge whoami --non-interactive
 
       - name: Inspect Developer Spaces
         id: spaces
