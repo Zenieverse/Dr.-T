@@ -62,7 +62,7 @@ jobs:
 
       - name: Install Forge CLI and locked app dependencies
         run: |
-          npm install --global @forge/cli@latest
+          npm install --global @forge/cli@16.0.0
           npm ci
 
       - name: Verify Forge identity and install selected products
@@ -78,9 +78,9 @@ jobs:
           npm run validate:manifest
           forge lint --non-interactive
           if [ "$INSTALL_JIRA" = "true" ]; then
-            forge install --site zenieverse.atlassian.net --product jira --environment development --confirm-scopes --non-interactive
+            forge install --site zenieverse.atlassian.net --product jira --environment development --upgrade --confirm-scopes --non-interactive
           fi
           if [ "$INSTALL_CONFLUENCE" = "true" ]; then
-            forge install --site zenieverse.atlassian.net --product confluence --environment development --confirm-scopes --non-interactive
+            forge install --site zenieverse.atlassian.net --product confluence --environment development --upgrade --confirm-scopes --non-interactive
           fi
           forge install list --environment development --json
