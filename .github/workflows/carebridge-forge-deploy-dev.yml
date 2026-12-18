@@ -79,6 +79,6 @@ jobs:
         run: |
           echo "Development deployment completed."
           echo "After reviewing requested scopes, an Atlassian site admin may install using:"
-          echo "forge install --site zenieverse.atlassian.net --product Jira --environment development --non-interactive"
-          echo "forge install --site zenieverse.atlassian.net --product Confluence --environment development --non-interactive"
+          echo "forge install --site zenieverse.atlassian.net --product jira --environment development --non-interactive"
+          echo "forge install --site zenieverse.atlassian.net --product confluence --environment development --non-interactive"
           echo "Use the Forge CLI install command for Jira and Confluence after deployment; do not install until scope approval is reviewed."

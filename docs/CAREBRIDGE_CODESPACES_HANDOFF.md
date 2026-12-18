@@ -176,3 +176,15 @@ Preconditions:
 - Workflow dispatch is manually confirmed for development only.
 
 The workflow installs locked dependencies, runs typecheck and approval/security tests, builds the Custom UI, validates the registered manifest, authenticates Forge CLI, runs `forge lint`, and deploys only to the development environment. It does not auto-install on Jira or Confluence. Review requested scopes and perform installation explicitly as an authorized site admin after the development deployment succeeds.
+
+
+## Latest verified checkpoint — 2026-12-18 (PR #33 / CareBridge CI #63)
+
+- PR #33 merged into main at c1c8b5ef9ba5e75259bdee6ce72cefd54384ee38.
+- CareBridge Forge Verification run #63 passed on that exact merge commit. Locked dependency install, TypeScript, backend build and approval/security tests, Custom UI build, manifest structural/registration-gate validation, and Rovo limit checks all passed.
+- Combined approval + Rovo tests: 19 passed, 0 failed. Coverage includes all four Rovo actions, source provenance, missing/unavailable data, task filtering, four-bucket handoff, non-diagnostic notices, and no automatic JSM creation.
+- The manifest still contains REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID. CI does not register, deploy, or install Forge.
+
+**Next:** In authenticated Codespaces, run forge login and forge whoami; inspect Developer Console and forge install list for an existing CareBridge ID; recover it or register exactly once only if absent; never reuse HatBridge's ID. Then run npm ci, typecheck, test:approval, build:ui, validate:manifest, and authenticated forge lint. Deploy to development only; have the site admin review scopes and explicitly install Jira and Confluence. Verify five surfaces, four Rovo actions, and Custom Entity Store TTL/FAIL_IF_EXISTS using synthetic data. Preserve CR2-1 unchanged. Capture five genuine screenshots, a public YouTube demo under five minutes, test the judge install path, and submit by Dec 22 2026 12:00 PM Pacific (Dec 23 3:00 AM Vietnam).
+
+**Still outstanding:** Forge registration, lint, deployment, installation, live Rovo/storage acceptance, approved production Firebase configuration, signed-in browser acceptance, screenshots, video, judge installation link, and Devpost submission. Do not claim Best Agents eligibility until installed Rovo is visible and tested.

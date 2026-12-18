@@ -105,3 +105,14 @@ Preserve the existing JSM request `CR2-1` unchanged. Use synthetic test data onl
 - The Forge manifest still contains the App ID placeholder. Registration, `forge lint`, deployment, Jira/Confluence installation, and live Rovo actions remain unverified.
 
 **Next release gate:** authenticated Codespaces session; inspect existing Developer Console app identity before any one-time registration; strict manifest validation; `forge lint`; development deployment; Jira and Confluence installation; five-surface and four-action live acceptance. Do not alter `CR2-1`. Use synthetic-only data for any new write test. Evidence and Devpost submission remain outstanding.
+
+
+## Latest verified release status — 2026-12-18 (PR #33 / CI #63)
+
+- **Merged main:** c1c8b5ef9ba5e75259bdee6ce72cefd54384ee38 (PR #33).
+- **CareBridge Forge Verification #63:** PASS on the exact main commit. Locked dependencies, TypeScript, backend + approval/security tests, Custom UI bundle, manifest registration gate, and Rovo limit checks all passed.
+- **Rovo acceptance coverage:** combined test run reports 19 passed / 0 failed, including all four action handlers, provenance, missing/unavailable data, task filtering, handoff, non-diagnostic boundary, and no automatic JSM creation.
+- **Registration/deployment:** NOT COMPLETE. Manifest still has REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID; no Forge deploy or install is evidenced by CI.
+- **Next:** authenticated Developer Console identity check; recover existing CareBridge ID or register exactly once; authenticated lint; development deploy; explicit Jira + Confluence installs; live Rovo and Custom Entity Store tests; screenshots; public demo under five minutes; judge installation path; Devpost submission.
+- **Preserve:** never reuse HatBridge App ID; never expose tokens; use synthetic data only; leave CR2-1 unchanged.
+- **Deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 3:00 AM Vietnam time).

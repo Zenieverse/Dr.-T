@@ -135,3 +135,12 @@ This is repository CI evidence only. The manifest still contains `REPLACE_WITH_C
 - **Still not submission-ready:** the CareBridge Forge App ID placeholder remains in the manifest. Registration, authenticated `forge lint`, deployment, Jira/Confluence installation, live Rovo testing, five real screenshots, and the public demo video are outstanding.
 - Best Agents eligibility must not be claimed until the deployed and installed Rovo agent is visible and tested.
 - Continue with the authenticated Codespaces sequence in [CAREBRIDGE_CODESPACES_HANDOFF.md](CAREBRIDGE_CODESPACES_HANDOFF.md). Do not reuse HatBridge's App ID or register a duplicate. Keep all test data synthetic and preserve `CR2-1`.
+
+
+## Submission status refresh — 2026-12-18
+
+PR #33 is merged at c1c8b5ef9ba5e75259bdee6ce72cefd54384ee38. CareBridge Forge Verification run #63 passed on that exact main commit. The combined approval/security and Rovo action suite reports 19 passed, 0 failed. This is repository CI evidence only.
+
+**Still not judge-ready:** the manifest still contains the CareBridge registration placeholder. No authenticated Forge registration, lint, development deployment, Jira/Confluence installation, live Rovo action acceptance, or judge installation link is verified. Five genuine screenshots, a public YouTube demo under five minutes, and Devpost submission remain outstanding. Do not claim Best Agents eligibility until the deployed and installed Rovo agent is visible and tested. Do not use CR2-1 as a write-test fixture; use synthetic records only.
+
+Official deadline remains December 22, 2026, 12:00 PM Pacific Time.
