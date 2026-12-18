@@ -72,7 +72,7 @@ if (!functionBlockMatch) {
   fail('Could not locate modules.function block in manifest.yml');
 }
 const declaredFunctions = new Map();
-for (const m of functionBlockMatch[1].matchAll(/- key:\s*([a-z0-9-]+)\s*\n\s*handler:\s*([a-zA-Z0-9_.-]+)/g)) {
+for (const m of functionBlockMatch[1].matchAll(/- key:\s*([a-z0-9-]+)\s*\n\s*handler:\s*([a-zA-Z0-9_./-]+)/g)) {
   if (m[1].length > 23) fail(`Function key "${m[1]}" exceeds 23 characters (${m[1].length})`);
   declaredFunctions.set(m[1], m[2]);
 }
