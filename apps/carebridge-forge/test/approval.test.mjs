@@ -10,7 +10,7 @@ import {
 } from '../dist/coreService.js';
 import { CareBridgeForgeError, assertMinimizedFollowUpText, privacySafeSourceText, sanitizeSearchQuery } from '../dist/privacyGuard.js';
 
-function makeAdapters() {
+function makeAdapters(overrides = {}) {
   const store = new Map();
   let createCalls = 0;
   let accountId = 'atlassian-account-1';
@@ -47,6 +47,7 @@ function makeAdapters() {
     },
     searchConfluencePages: async () => [],
     fetchConfluencePageById: async () => null,
+    ...overrides,
   };
   return {
     adapters,
@@ -249,4 +250,38 @@ test('withholds sensitive text in authorized source records and legacy stored ta
   assert.equal(vault.tasks[0].contextRef, 'Context withheld by CareBridge privacy guard.');
   assert.equal(vault.tasks[0].description, 'Task description withheld by CareBridge privacy guard.');
   assert.equal(vault.tasks[0].responsibleAssignee, 'Care Coordinator');
+});
+
+test('workspace snapshot distinguishes unavailable Atlassian sources from empty results', async () => {
+  const f = makeAdapters({
+    fetchJsmServiceDesks: async () => { throw new Error('synthetic JSM outage'); },
+    fetchJsmRequests: async () => { throw new Error('synthetic JSM outage'); },
+    searchConfluencePages: async () => { throw new Error('synthetic Confluence outage'); },
+  });
+  const snapshot = await getCareWorkspaceSnapshot(f.adapters);
+  assert.equal(snapshot.sourceAvailability.serviceDesks, 'unavailable');
+  assert.equal(snapshot.sourceAvailability.recentRequests, 'unavailable');
+  assert.equal(snapshot.sourceAvailability.recentPages, 'unavailable');
+  assert.deepEqual(snapshot.serviceDesks, []);
+  assert.deepEqual(snapshot.recentRequests, []);
+  assert.deepEqual(snapshot.recentPages, []);
+});
+
+test('four-bucket brief distinguishes source outages from successful empty searches', async () => {
+  const f = makeAdapters({
+    fetchJsmRequests: async () => { throw new Error('synthetic JSM outage'); },
+    searchConfluencePages: async () => { throw new Error('synthetic Confluence outage'); },
+  });
+  const brief = await buildCareReentryBriefInForge(f.adapters);
+  assert.deepEqual(brief.sourceAvailability, { jsm: 'unavailable', confluence: 'unavailable' });
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /Jira Service Management requests are unavailable/.test(item)));
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /Confluence knowledge search is unavailable/.test(item)));
+  assert.doesNotMatch(brief.missingOrUnavailableContext.join(' '), /No authorized Jira Service Management follow-up requests/);
+  assert.doesNotMatch(brief.missingOrUnavailableContext.join(' '), /No matching Confluence clinical knowledge pages/);
+});
+
+test('four-bucket brief labels successful empty source results as empty', async () => {
+  const f = makeAdapters();
+  const brief = await buildCareReentryBriefInForge(f.adapters);
+  assert.deepEqual(brief.sourceAvailability, { jsm: 'empty', confluence: 'empty' });
 });
