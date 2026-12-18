@@ -1,5 +1,10 @@
 # Dr. T — CareBridge Atlassian Forge App
 
+## Release without GitHub Codespaces
+
+Use the [Codespaces-free Forge release runbook](../../docs/CAREBRIDGE_NO_CODESPACES_RUNBOOK.md). GitHub Actions can inspect Developer Spaces, perform a guarded one-time registration only after Developer Console review, deploy to development, and install Jira/Confluence after explicit scope confirmation.
+
+
 **Competition:** Codegeist 2026  
 **Track:** Apps for Specialized Industries — Healthcare Care-Navigation & Follow-Up Continuity  
 **Forge app identity:** Independent from `apps/hatbridge-forge/`. The manifest currently contains the explicit unregistered CareBridge placeholder; no App ID is claimed until recovered or issued by Atlassian.
