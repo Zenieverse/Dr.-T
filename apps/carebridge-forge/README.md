@@ -187,3 +187,35 @@ This section supersedes the earlier PR #43-only checkpoint above.
 9. Capture five genuine screenshots, publish a public YouTube demo under five minutes, provide judge setup instructions, and submit Devpost.
 
 **Deadline:** December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam). Target category: Apps for Specialized Industries. Target bonus: Best Agents, because the manifest declares `rovo:agent` plus four Rovo actions. Do not claim the bonus until the installed agent is visible and exercised by judges. Best MCP, Teamwork Graph, and Marketplace bonuses are not implemented/claimed.
+
+
+## Authoritative live release checkpoint — 2026-12-18 (after PR #68/#69 and live JSM acceptance)
+
+This checkpoint supersedes all earlier statements in this README that say the CareBridge app is unregistered, undeployed, or uninstalled.
+
+### Confirmed development lifecycle
+- The manifest contains the registered CareBridge App ID: `ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda`.
+- PR #68 fixed the Forge Node 22/CommonJS backend runtime compatibility issue. Verification #118 passed; development deployment workflow #5 completed successfully. The user confirmed the Forge Bridge error no longer appears.
+- PR #69 added the explicit upgrade path for existing Jira and Confluence development installations. Verification #119 passed.
+- Development installation workflow [run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/50236303770) completed successfully. Its logs confirm manifest validation, Forge lint with no issues, and Jira plus Confluence development installations at `Up-to-date`.
+- PR #70 is the live-acceptance evidence PR. Its addendum is [docs/CAREBRIDGE_LIVE_ACCEPTANCE_2026-12-18.md](../../docs/CAREBRIDGE_LIVE_ACCEPTANCE_2026-12-18.md).
+
+### Live acceptance confirmed so far
+- Jira global page: user supplied signed-in rendered CareBridge page.
+- JSM request: separately approved synthetic administrative request CR2-4 was created and read back with matching summary, request type, description, and To Do status. [Portal request](https://zenieverse.atlassian.net/servicedesk/customer/portal/2/CR2-4) · [Jira issue](https://zenieverse.atlassian.net/browse/CR2-4).
+- JSM portal request-detail module: CareBridge — Portal Follow-Up Status is visible in the CR2-4 portal request Apps section. Inner content and interaction remain unverified.
+- Jira issue detail: CR2-4 issue view is visible with the expected summary, requester, API origin, administrative description, To Do status, and SLA fields. The CareBridge issue-panel content and interaction remain unverified.
+
+### Remaining acceptance and submission gates
+1. Verify the inner JSM portal panel and Jira issue panel render useful content and behave correctly.
+2. Verify Confluence global page and Confluence content action.
+3. Verify the installed Rovo agent `carebridge-navigator` is visible, then invoke all four declared actions with synthetic, non-clinical prompts and retain truthful outputs.
+4. Verify task-ledger save and refresh persistence using a synthetic administrative task.
+5. Verify Custom Entity Store TTL expiry and concurrent `FAIL_IF_EXISTS` behavior with isolated synthetic keys; source code and CI tests are not live-runtime proof.
+6. Capture five genuine signed-in screenshots, publish a public demo under five minutes, configure Developer Console Sharing and confirm the judge installation path, then complete Devpost.
+
+### Release controls
+- Development is deployed and Jira/Confluence are installed. Production has NOT been deployed and remains gated pending separate explicit approval after development acceptance.
+- CR2-4 is administrative only and contains no patient or clinical details. Do not modify CR2-1, CR2-2, or CR2-3.
+- Do not claim Best Agents eligibility until a judge-eligible account can see and use the installed Rovo agent and its actions.
+- Deadline recorded in the submission dossier: December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam).
