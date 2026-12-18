@@ -95,11 +95,8 @@ export interface CareBridgeForgeAdapters {
   fetchConfluencePageById: (pageId: string) => Promise<ForgeConfluencePageSummary | null>;
 }
 
-export type CareBridgeSourceAvailability = 'available' | 'empty' | 'unavailable' | 'not_requested' | 'not_found';
-
 export interface CareBridgeFourBucketBrief {
   generatedAt: string;
-  sourceAvailability: { jsm: CareBridgeSourceAvailability; confluence: CareBridgeSourceAvailability };
   navigationContext: string;
   nonClinicalNotice: string;
   verifiedSourceInformation: Array<{ label: string; detail: string; openUrl?: string }>;
@@ -110,6 +107,10 @@ export interface CareBridgeFourBucketBrief {
     humanReviewed: false;
   };
   missingOrUnavailableContext: string[];
+  sourceAvailability: {
+    jsmRequests: 'available' | 'empty' | 'not_found' | 'unavailable';
+    confluence: 'available' | 'empty' | 'unavailable';
+  };
 }
 
 export function vaultKeyForUser(accountId: string): string {
@@ -174,25 +175,25 @@ export async function getCareWorkspaceSnapshot(
 ) {
   const vault = await loadCareVault(adapters);
 
-  const [requestResult, pageResult, desksResult, requestsResult, pagesResult] = await Promise.allSettled([
+  const settled = await Promise.allSettled([
     opts?.issueKey ? adapters.fetchJsmRequestByKey(validateIssueKey(opts.issueKey)) : Promise.resolve(null),
     opts?.pageId ? adapters.fetchConfluencePageById(validateNumericId(opts.pageId, 'Page ID')) : Promise.resolve(null),
     adapters.fetchJsmServiceDesks(),
     adapters.fetchJsmRequests(),
     adapters.searchConfluencePages(''),
   ]);
-  const currentRequest = requestResult.status === 'fulfilled' ? requestResult.value : null;
-  const currentPage = pageResult.status === 'fulfilled' ? pageResult.value : null;
-  const serviceDesks = desksResult.status === 'fulfilled' ? desksResult.value : [];
-  const recentRequests = requestsResult.status === 'fulfilled' ? requestsResult.value : [];
-  const recentPages = pagesResult.status === 'fulfilled' ? pagesResult.value : [];
+  const currentRequest = settled[0].status === 'fulfilled' ? settled[0].value : null;
+  const currentPage = settled[1].status === 'fulfilled' ? settled[1].value : null;
+  const serviceDesks = settled[2].status === 'fulfilled' ? settled[2].value : [];
+  const recentRequests = settled[3].status === 'fulfilled' ? settled[3].value : [];
+  const recentPages = settled[4].status === 'fulfilled' ? settled[4].value : [];
   const sourceAvailability = {
-    currentRequest: !opts?.issueKey ? 'not_requested' as const : requestResult.status === 'rejected' ? 'unavailable' as const : currentRequest ? 'available' as const : 'not_found' as const,
-    currentPage: !opts?.pageId ? 'not_requested' as const : pageResult.status === 'rejected' ? 'unavailable' as const : currentPage ? 'available' as const : 'not_found' as const,
-    serviceDesks: desksResult.status === 'rejected' ? 'unavailable' as const : serviceDesks.length ? 'available' as const : 'empty' as const,
-    recentRequests: requestsResult.status === 'rejected' ? 'unavailable' as const : recentRequests.length ? 'available' as const : 'empty' as const,
-    recentPages: pagesResult.status === 'rejected' ? 'unavailable' as const : recentPages.length ? 'available' as const : 'empty' as const,
-  };
+    currentRequest: !opts?.issueKey ? 'not_requested' : settled[0].status === 'rejected' ? 'unavailable' : currentRequest ? 'available' : 'not_found',
+    currentPage: !opts?.pageId ? 'not_requested' : settled[1].status === 'rejected' ? 'unavailable' : currentPage ? 'available' : 'not_found',
+    serviceDesks: settled[2].status === 'rejected' ? 'unavailable' : serviceDesks.length ? 'available' : 'empty',
+    recentRequests: settled[3].status === 'rejected' ? 'unavailable' : recentRequests.length ? 'available' : 'empty',
+    recentPages: settled[4].status === 'rejected' ? 'unavailable' : recentPages.length ? 'available' : 'empty',
+  } as const;
 
   const safeRequest = (request: ForgeJsmRequestSummary): ForgeJsmRequestSummary => ({
     ...request,
@@ -488,7 +489,7 @@ export async function buildCareReentryBriefInForge(
   const verifiedSourceInformation: CareBridgeFourBucketBrief['verifiedSourceInformation'] = [];
   const missingOrUnavailableContext: string[] = [];
 
-  let jsmAvailability: CareBridgeSourceAvailability = 'not_requested';
+  let jsmAvailability: CareBridgeFourBucketBrief['sourceAvailability']['jsmRequests'];
   if (opts?.issueKey) {
     const cleanKey = validateIssueKey(opts.issueKey);
     try {
@@ -496,37 +497,40 @@ export async function buildCareReentryBriefInForge(
       jsmAvailability = req ? 'available' : 'not_found';
       if (req) {
         verifiedSourceInformation.push({
-          label: 'JSM ' + req.issueKey + ' (' + req.status + ')',
+          label: `JSM ${req.issueKey} (${req.status})`,
           detail: privacySafeSourceText(req.summary, 'Request summary withheld by CareBridge privacy guard.'),
           openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
         });
       } else {
-        missingOrUnavailableContext.push('Requested JSM issue ' + cleanKey + ' was not found or is not authorized.');
+        missingOrUnavailableContext.push(`Requested JSM issue ${cleanKey} was not found in current user scope.`);
       }
     } catch {
       jsmAvailability = 'unavailable';
-      missingOrUnavailableContext.push('Jira Service Management is unavailable or access to requested issue ' + cleanKey + ' could not be confirmed. No request data was retrieved.');
+      missingOrUnavailableContext.push(`Jira Service Management lookup for ${cleanKey} is unavailable or access could not be confirmed. No request details were retrieved.`);
     }
   } else {
+    let requests: ForgeJsmRequestSummary[] = [];
     try {
-      const requests = await adapters.fetchJsmRequests();
+      requests = await adapters.fetchJsmRequests();
       jsmAvailability = requests.length ? 'available' : 'empty';
-      for (const req of requests.slice(0, 4)) {
-        verifiedSourceInformation.push({
-          label: 'JSM ' + req.issueKey + ' (' + req.status + ')',
-          detail: privacySafeSourceText(req.summary, 'Request summary withheld by CareBridge privacy guard.'),
-          openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
-        });
-      }
-      if (requests.length === 0) missingOrUnavailableContext.push('No authorized Jira Service Management follow-up requests found in current user scope.');
     } catch {
       jsmAvailability = 'unavailable';
-      missingOrUnavailableContext.push('Jira Service Management requests are unavailable or access could not be confirmed. No request data was retrieved.');
+      missingOrUnavailableContext.push('Jira Service Management requests are unavailable or access could not be confirmed. No request details were retrieved.');
+    }
+    for (const req of requests.slice(0, 4)) {
+      verifiedSourceInformation.push({
+        label: `JSM ${req.issueKey} (${req.status})`,
+        detail: privacySafeSourceText(req.summary, 'Request summary withheld by CareBridge privacy guard.'),
+        openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
+      });
+    }
+    if (jsmAvailability === 'empty') {
+      missingOrUnavailableContext.push('No authorized Jira Service Management follow-up requests found in current user scope.');
     }
   }
 
   let pages: ForgeConfluencePageSummary[] = [];
-  let confluenceAvailability: CareBridgeSourceAvailability;
+  let confluenceAvailability: CareBridgeFourBucketBrief['sourceAvailability']['confluence'];
   try {
     pages = await adapters.searchConfluencePages(sanitizeSearchQuery(opts?.query || ''));
     confluenceAvailability = pages.length ? 'available' : 'empty';
@@ -536,12 +540,14 @@ export async function buildCareReentryBriefInForge(
   }
   for (const pg of pages.slice(0, 4)) {
     verifiedSourceInformation.push({
-      label: 'Confluence ' + pg.id + ' — ' + privacySafeSourceText(pg.title, 'Page title withheld by CareBridge privacy guard.'),
-      detail: privacySafeSourceText(pg.excerpt || ('Space ' + pg.spaceKey), 'Page excerpt withheld by CareBridge privacy guard.'),
+      label: `Confluence ${pg.id} — ${privacySafeSourceText(pg.title, 'Page title withheld by CareBridge privacy guard.')}`,
+      detail: privacySafeSourceText(pg.excerpt || `Space ${pg.spaceKey}`, 'Page excerpt withheld by CareBridge privacy guard.'),
       openUrl: sanitizeAtlassianOpenUrl(pg.openUrl),
     });
   }
-  if (confluenceAvailability === 'empty') missingOrUnavailableContext.push('No matching Confluence clinical knowledge pages retrieved in current user scope.');
+  if (confluenceAvailability === 'empty') {
+    missingOrUnavailableContext.push('No matching Confluence clinical knowledge pages retrieved in current user scope.');
+  }
 
   const userRecordedInformation = vault.tasks.map((t) => ({
     taskId: t.id,
@@ -562,7 +568,6 @@ export async function buildCareReentryBriefInForge(
 
   return {
     generatedAt: new Date().toISOString(),
-    sourceAvailability: { jsm: jsmAvailability, confluence: confluenceAvailability },
     navigationContext: vault.navigationContext,
     nonClinicalNotice:
       'CareBridge provides non-emergency administrative care-navigation support only. Never treat summaries as medical diagnosis or treatment instructions.',
@@ -574,5 +579,6 @@ export async function buildCareReentryBriefInForge(
       humanReviewed: false,
     },
     missingOrUnavailableContext,
+    sourceAvailability: { jsmRequests: jsmAvailability, confluence: confluenceAvailability },
   };
 }

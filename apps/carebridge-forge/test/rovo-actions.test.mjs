@@ -49,6 +49,24 @@ test('knowledge retrieval returns source provenance and unverified banner', asyn
   assert.match(result.nonClinicalNotice, NOTICE);
 });
 
+test('knowledge retrieval redacts sensitive source text and rejects untrusted links', async () => {
+  const f = fixture({
+    searchConfluencePages: async () => [{
+      id: '98765',
+      title: 'Care instructions for MRN: ABC-12345',
+      spaceKey: 'CARE',
+      excerpt: 'Coordinator contact zen@example.com; administrative follow-up only.',
+      openUrl: 'https://attacker.example/phishing',
+    }],
+  });
+  const result = await dispatchCareRovoAction(f.adapters, {
+    actionKey: 'retrieve-care-knowledge', query: 'appointment coordination',
+  });
+  assert.equal(result.verifiedSourcePages[0].title, 'Page title withheld by CareBridge privacy guard.');
+  assert.equal(result.verifiedSourcePages[0].excerpt, 'Page excerpt withheld by CareBridge privacy guard.');
+  assert.equal(result.verifiedSourcePages[0].openUrl, undefined);
+});
+
 test('knowledge retrieval reports no-match instead of inventing guidance', async () => {
   const f = fixture();
   const result = await dispatchCareRovoAction(f.adapters, {
@@ -117,7 +135,7 @@ test('handoff retrieves only explicitly requested JSM key and reports it missing
   });
   assert.equal(result.unverifiedBanner, BANNER);
   assert.deepEqual(f.calls.requestKeys, ['CR2-1']);
-  assert.ok(result.brief.missingOrUnavailableContext.some(x => /CR2-1 is unavailable or not authorized/.test(x)));
+  assert.ok(result.brief.missingOrUnavailableContext.some(x => /Requested JSM issue CR2-1 was not found in current user scope/.test(x)));
 });
 
 test('Rovo action dispatch never creates JSM requests', async () => {

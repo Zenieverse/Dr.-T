@@ -90,7 +90,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
       const resp = await api
         .asUser()
         .requestJira(route`/rest/servicedeskapi/servicedesk?limit=15`, { method: 'GET' });
-      if (!resp.ok) throw new CareBridgeForgeError('JSM_SERVICE_DESKS_UNAVAILABLE', 'Jira Service Management service desks unavailable (HTTP ' + resp.status + ').');
+      if (!resp.ok) throw new CareBridgeForgeError('JSM_SERVICE_DESKS_UNAVAILABLE', `Jira Service Management service desks unavailable (HTTP ${resp.status}).`);
       const data = await resp.json();
       const values = Array.isArray(data?.values) ? data.values : [];
       const desks: ForgeJsmServiceDeskSummary[] = [];
@@ -100,7 +100,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
         const rtResp = await api
           .asUser()
           .requestJira(route`/rest/servicedeskapi/servicedesk/${deskId}/requesttype?limit=15`, { method: 'GET' });
-        if (!rtResp.ok) throw new CareBridgeForgeError('JSM_REQUEST_TYPES_UNAVAILABLE', 'Jira Service Management request types unavailable (HTTP ' + rtResp.status + ').');
+        if (!rtResp.ok) throw new CareBridgeForgeError('JSM_REQUEST_TYPES_UNAVAILABLE', `Jira Service Management request types unavailable (HTTP ${rtResp.status}).`);
         const rtData = await rtResp.json();
         desks.push({
           id: deskId,
@@ -121,7 +121,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
       const resp = await api
         .asUser()
         .requestJira(route`/rest/servicedeskapi/request?limit=12`, { method: 'GET' });
-      if (!resp.ok) throw new CareBridgeForgeError('JSM_REQUESTS_UNAVAILABLE', 'Jira Service Management requests unavailable (HTTP ' + resp.status + ').');
+      if (!resp.ok) throw new CareBridgeForgeError('JSM_REQUESTS_UNAVAILABLE', `Jira Service Management requests unavailable (HTTP ${resp.status}).`);
       const data = await resp.json();
       return Array.isArray(data?.values)
         ? data.values.map((req: any) => ({
@@ -144,7 +144,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
         .asUser()
         .requestJira(route`/rest/servicedeskapi/request/${issueKey}`, { method: 'GET' });
       if (resp.status === 404) return null;
-      if (!resp.ok) throw new CareBridgeForgeError('JSM_REQUEST_LOOKUP_UNAVAILABLE', 'Jira Service Management request lookup unavailable (HTTP ' + resp.status + ').');
+      if (!resp.ok) throw new CareBridgeForgeError('JSM_REQUEST_LOOKUP_UNAVAILABLE', `Jira Service Management request lookup unavailable (HTTP ${resp.status}).`);
       const req = await resp.json();
       const key = String(req.issueKey || issueKey);
       return {
@@ -199,7 +199,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
         .requestConfluence(route`/wiki/rest/api/content/search?cql=${cql}&limit=10&expand=space`, {
           method: 'GET',
         });
-      if (!resp.ok) throw new CareBridgeForgeError('CONFLUENCE_SEARCH_UNAVAILABLE', 'Confluence knowledge search unavailable (HTTP ' + resp.status + ').');
+      if (!resp.ok) throw new CareBridgeForgeError('CONFLUENCE_SEARCH_UNAVAILABLE', `Confluence knowledge search unavailable (HTTP ${resp.status}).`);
       const data = await resp.json();
       return Array.isArray(data?.results)
         ? data.results.map((pg: any) => {
@@ -229,7 +229,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
           method: 'GET',
         });
       if (resp.status === 404) return null;
-      if (!resp.ok) throw new CareBridgeForgeError('CONFLUENCE_PAGE_LOOKUP_UNAVAILABLE', 'Confluence page lookup unavailable (HTTP ' + resp.status + ').');
+      if (!resp.ok) throw new CareBridgeForgeError('CONFLUENCE_PAGE_LOOKUP_UNAVAILABLE', `Confluence page lookup unavailable (HTTP ${resp.status}).`);
       const pg = await resp.json();
       const id = String(pg.id || pageId);
       const rawWebUi = typeof pg?._links?.webui === 'string' ? pg._links.webui : '';

@@ -10,7 +10,11 @@ import {
   ForgeConfluencePageSummary,
   loadCareVault,
 } from './coreService.js';
-import { sanitizeSearchQuery } from './privacyGuard.js';
+import {
+  privacySafeSourceText,
+  sanitizeAtlassianOpenUrl,
+  sanitizeSearchQuery,
+} from './privacyGuard.js';
 
 export type CareRovoActionKey =
   | 'summarize-care-context'
@@ -61,10 +65,10 @@ export async function dispatchCareRovoAction(
       sourceAvailability: searchUnavailable ? 'unavailable' : 'available',
       verifiedSourcePages: pages.map((pg) => ({
         id: pg.id,
-        title: pg.title,
+        title: privacySafeSourceText(pg.title, 'Page title withheld by CareBridge privacy guard.'),
         spaceKey: pg.spaceKey,
-        excerpt: pg.excerpt,
-        openUrl: pg.openUrl,
+        excerpt: privacySafeSourceText(pg.excerpt, 'Page excerpt withheld by CareBridge privacy guard.'),
+        openUrl: sanitizeAtlassianOpenUrl(pg.openUrl),
       })),
       missingInformation: searchUnavailable
         ? ['Confluence knowledge search is currently unavailable or access could not be confirmed. No guidance was retrieved. Try again later or ask an authorized administrator to verify access.']
