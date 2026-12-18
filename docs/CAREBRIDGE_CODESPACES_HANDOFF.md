@@ -1,6 +1,6 @@
 # CareBridge — Historical Codespaces Release Handoff
 
-> **Superseded on 2026-12-18:** Codespaces is no longer required. Use [the current Forge setup guide](CAREBRIDGE_FORGE_SETUP.md) and [the Codespaces-free release runbook](CAREBRIDGE_FORGE_SETUP.md). The current path uses guarded GitHub Actions workflows for one-time registration, development deployment, and Jira/Confluence installation. This historical handoff is retained only for reference; do not follow its Codespaces-only steps.
+> **Superseded on 2026-12-18:** Codespaces is no longer required. Use [the current Forge setup guide](CAREBRIDGE_FORGE_SETUP.md) and [the current Codespaces-free Forge setup instructions](CAREBRIDGE_FORGE_SETUP.md). The current path uses guarded GitHub Actions workflows for one-time registration, development deployment, and Jira/Confluence installation. This historical handoff is retained only for reference; do not follow its Codespaces-only steps.
 
 
 This checklist completes the remaining **interactive Atlassian Forge release steps** for Dr. T — CareBridge. It is intentionally separate from the Dr. T web deployment and from HatBridge.
