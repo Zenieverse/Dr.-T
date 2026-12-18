@@ -12,9 +12,18 @@ Workflow: `.github/workflows/carebridge-forge-register.yml`
 4. Only if no CareBridge app exists, run the workflow again with `register_once`, provide a Developer Space ID from step 2, and explicitly check `confirm_no_existing_app`. This is a one-time identity operation.
 5. The workflow runs locked dependencies, typecheck, tests, UI build, registration, strict manifest validation, and Forge lint. It uploads `carebridge-registered-manifest` as a short-lived artifact; no automatic commit or deployment occurs.
 6. Download that artifact, commit the registered `apps/carebridge-forge/manifest.yml` to `main` (or ask the repository agent to commit the exact App ID), then run **CareBridge Forge Manual Development Deploy** with its development confirmation enabled.
-7. Review requested scopes and install Jira and Confluence explicitly as an authorized site admin. Verify with `forge install list`.
+7. Review requested scopes, then use **Repository → Actions → CareBridge Forge Development Installation → Run workflow**. Set `confirm_scope_review=true` and select only the Jira and/or Confluence product(s) approved for development. The workflow installs through the GitHub-hosted runner and prints `forge install list`.
 
 The registration workflow deliberately refuses to register unless the manifest still has the placeholder and the operator confirms that Developer Console has no existing CareBridge app. If the registration outcome is uncertain, stop and inspect Developer Console before retrying.
+
+### Registration replay protection
+
+The registration workflow now claims the repository Actions variable `CAREBRIDGE_REGISTRATION_CLAIMED` immediately before calling `forge register`. Once claimed, it deliberately blocks another registration run. If a run fails after the lock is set, inspect Developer Console and the workflow log before taking action. Do not delete the lock or retry unless you have confirmed no app was registered and no App ID needs recovery. This prevents a duplicate app identity from being created when a workflow fails after Atlassian has already registered the first one.
+
+### Development installation without a local CLI
+
+After the app ID is committed to `main` and the existing **CareBridge Forge Manual Development Deploy** workflow succeeds, use `.github/workflows/carebridge-forge-install-dev.yml` from GitHub Actions. It requires an explicit scope-review confirmation and separate Jira/Confluence selections, uses the `carebridge-development` environment secrets, targets development only, and reports the resulting installation inventory. It does not deploy or touch production.
+
 
 
 ---
