@@ -131,9 +131,8 @@ jobs:
           APP_NAME: ${{ inputs.app_name }}
           DEVELOPER_SPACE_ID: ${{ inputs.developer_space_id }}
         run: |
+          set -euo pipefail
           forge register "$APP_NAME" --developer-space-id "$DEVELOPER_SPACE_ID" --non-interactive --accept-terms
-          npm run validate:manifest
-          forge lint --non-interactive
           APP_ID="$(grep -Eo 'ari:cloud:ecosystem::app/[A-Za-z0-9-]+' manifest.yml | head -n 1)"
           test -n "$APP_ID" || { echo "::error::Forge registration completed but no valid App ID was found in manifest.yml."; exit 1; }
           echo "Registered CareBridge App ID: $APP_ID"
@@ -147,10 +146,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload registered manifest for reviewed commit
-        if: inputs.operation == 'register_once'
+        if: always() && inputs.operation == 'register_once'
         uses: actions/upload-artifact@v4
         with:
           name: carebridge-registered-manifest
           path: apps/carebridge-forge/manifest.yml
           if-no-files-found: error
           retention-days: 7
+
+      - name: Validate registered manifest and run Forge lint
+        if: success() && inputs.operation == 'register_once'
+        run: |
+          npm run validate:manifest
+          forge lint --non-interactive
