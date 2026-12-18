@@ -201,3 +201,11 @@ PR #50 merged the persistent one-time registration lock using the fixed Git tag 
 **Submission strategy:** Apps for Specialized Industries + Best Agents (the manifest contains `rovo:agent` and four actions). Do not claim MCP, Teamwork Graph, or Marketplace bonus eligibility. The demo must be public on YouTube and under five minutes, and the submission must include a working judge installation link and detailed setup instructions.
 
 **Official deadline:** December 22, 2026, 12:00 PM Pacific Time (December 23, 2026, 3:00 AM Vietnam time).
+
+
+## Release update — 2026-12-18 (PR #55)
+
+- PR #55 merged: development deployment now pins Forge CLI `16.0.0`, matching the registration, development installation, and production deployment workflows. CareBridge Forge Verification run #98 passed on PR head `fae3cd477beb5db776a24ede243e97a34aeaa97b`; merge commit: `d3e6a93a04c52037cc6326655b02babd5f254378`.
+- This is a deterministic tooling correction only. It does not establish Forge registration, deployment, installation, production release, or judge access.
+- The manifest still contains `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID`. Continue with the protected GitHub Actions registration workflow: inspect Developer Spaces, check Developer Console for an existing CareBridge app, and register exactly once only if none exists. Preserve the fixed registration-lock tag.
+- Connected Atlassian read-only verification confirms synthetic JSM issue `CR2-1` remains `To Do`; no JSM write was performed. Keep it unchanged.
