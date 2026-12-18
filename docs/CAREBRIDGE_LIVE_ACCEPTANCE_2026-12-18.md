@@ -1,0 +1,63 @@
+# CareBridge Forge — Live Acceptance Addendum (2026-12-18)
+
+This addendum supersedes older release-checklist statements that still describe the Forge app as unregistered, undeployed, or uninstalled. It records only evidence available on 2026-12-18. It does not convert CI checks into live acceptance.
+
+## Confirmed repository and Forge lifecycle
+
+- PR #68 merged the Forge Node 22/CommonJS backend compatibility fix at `1d762e6ef67587a6229c0b2061dc66c5be0b659a`. CareBridge Forge Verification #118 passed, and the development deployment workflow #5 completed successfully.
+- PR #69 merged the explicit development-install upgrade workflow at `2816e1ef0f584ff7a8d6b744a24edb3f2e159824`. Verification #119 passed.
+- Development installation workflow run #4 completed successfully: [GitHub Actions run 50236303770](https://github.com/Zenieverse/Dr.-T/actions/runs/50236303770). Its log reports successful manifest validation, Forge lint with no issues, and Jira + Confluence development installations at `Up-to-date`.
+- The user confirmed the Atlassian Forge Bridge error no longer appears.
+- The user supplied the rendered signed-in **Dr. T — CareBridge Navigator** Jira global-page UI. This verifies that one Forge surface is rendering; it does not verify the other surfaces or Rovo execution.
+
+## Live JSM write evidence
+
+A separately and explicitly approved synthetic administrative request was created and immediately read back through Jira Service Management:
+
+- **Request:** [CR2-4 — CareBridge non-emergency administrative follow-up coordination](https://zenieverse.atlassian.net/servicedesk/customer/portal/2/CR2-4)
+- **Agent view:** [CR2-4 in Jira](https://zenieverse.atlassian.net/browse/CR2-4)
+- **Request type:** Ask a question (service desk 2 / request type 6).
+- **Status at read-back:** To Do.
+- **Created:** 2026-12-18.
+- **Content:** Administrative checklist review and coordination only; no patient or clinical information.
+- Read-back returned the matching issue key, summary, request type, service desk, description, and status.
+
+Existing requests CR2-1, CR2-2, and CR2-3 were not modified. Preserve CR2-1 as the original synthetic baseline. No task was saved through the separate CareBridge task-ledger control.
+
+## Live acceptance matrix
+
+| Requirement | Current evidence | Status |
+| --- | --- | --- |
+| Jira global page | User supplied rendered signed-in CareBridge page | LIVE RENDERED |
+| Jira issue panel | Not yet demonstrated on an issue | OPEN |
+| JSM portal request-detail panel | Not yet demonstrated on a portal request | OPEN |
+| Confluence global page | Not yet demonstrated | OPEN |
+| Confluence content action | Not yet demonstrated | OPEN |
+| Rovo agent visibility | Not yet demonstrated in Rovo UI | OPEN |
+| Four Rovo actions | No live invocation evidence yet | OPEN |
+| Custom Entity Store TTL | Source uses entity TTL; live expiry behavior not tested | OPEN |
+| Atomic `FAIL_IF_EXISTS` | Source uses Custom Entity Store `FAIL_IF_EXISTS`; live concurrency behavior not tested | OPEN |
+| CareBridge task-ledger save | No live task save/read-back demonstrated | OPEN |
+| Synthetic JSM create/read-back | CR2-4 created and read back successfully | LIVE VERIFIED |
+| Production deployment | Deliberately not performed | GATED |
+| Developer Console Sharing / judge install link | Not yet configured or evidenced | OPEN |
+| Five genuine screenshots / demo video / Devpost submission | Not captured or submitted | OPEN |
+
+## Next execution order
+
+1. Finish browser acceptance for the four remaining Forge surfaces: Jira issue panel, JSM portal request detail, Confluence global page, and Confluence content action.
+2. Open the Rovo agent and invoke each of the four actions with synthetic, non-clinical prompts. Capture the returned action output and verify provenance, missing-context behavior, and the non-diagnostic notice.
+3. Exercise the CareBridge task-ledger save with a synthetic administrative task, then refresh and confirm it persists only in the signed-in user's workspace.
+4. Validate Custom Entity Store TTL expiry and concurrent `FAIL_IF_EXISTS` behavior with isolated synthetic keys; do not infer runtime semantics from mocked unit tests.
+5. Capture five genuine signed-in screenshots and record a truthful demo under five minutes. Keep credentials, account identifiers, and patient information off-screen.
+6. Configure Developer Console Sharing and verify the judge installation path.
+7. Submit the Devpost entry only after the evidence and installation path are real and checked.
+
+## Release safeguards
+
+- Development is deployed and installed; production remains gated. Do not deploy production without a separate explicit approval after development acceptance.
+- Never expose Forge credentials or tokens.
+- Do not modify CR2-1, CR2-2, or CR2-3 as test fixtures.
+- Use synthetic-only administrative text. No patient information, diagnoses, treatment instructions, or clinical triage.
+- Do not claim Best Agents eligibility until the installed Rovo agent and its actions have been exercised live.
+- Deadline recorded in the submission dossier: December 22, 2026, 12:00 PM Pacific (December 23, 2026, 3:00 AM Vietnam).
