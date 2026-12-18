@@ -22,6 +22,7 @@ const OFFICIAL_ALLOWED_SCOPES = new Set([
   'write:servicedesk-request',
   'read:page:confluence',
   'read:confluence-content.summary',
+  'search:confluence',
   'read:confluence-space.summary',
   'storage:app',
 ]);
