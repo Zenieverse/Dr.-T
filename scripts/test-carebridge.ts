@@ -107,7 +107,8 @@ async function main() {
     const cbManifest = fs.readFileSync(path.resolve('apps/carebridge-forge/manifest.yml'), 'utf8');
     const hbManifest = fs.readFileSync(path.resolve('apps/hatbridge-forge/manifest.yml'), 'utf8');
 
-    assert.ok(cbManifest.includes('REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID'));
+    assert.ok(cbManifest.includes('ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda'));
+    assert.ok(!cbManifest.includes('REPLACE_'));
     assert.ok(!cbManifest.includes('REPLACE_WITH_FORGE_REGISTER_APP_ID'));
     assert.ok(hbManifest.includes('REPLACE_WITH_FORGE_REGISTER_APP_ID'));
     assert.ok(cbManifest.includes('jiraServiceManagement:portalRequestDetailPanel:'));

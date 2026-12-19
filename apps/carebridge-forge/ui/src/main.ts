@@ -126,7 +126,9 @@ async function renderCareBridgeForgeUi() {
             ? `<section class="cb-card">
                 <div class="cb-card-head">
                   <h2>Current JSM Request: ${escapeHtml(snapshot.currentRequest.issueKey)}</h2>
-                  <button type="button" class="cb-btn cb-btn-link" data-open-url="${escapeHtml(snapshot.currentRequest.openUrl)}">Open in JSM</button>
+                  ${sanitizeOpenTarget(snapshot.currentRequest.openUrl)
+                    ? `<button type="button" class="cb-btn cb-btn-link" data-open-url="${escapeHtml(sanitizeOpenTarget(snapshot.currentRequest.openUrl) || '')}">Open in JSM</button>`
+                    : ''}
                 </div>
                 <p class="cb-text">${escapeHtml(snapshot.currentRequest.summary)} · <strong>${escapeHtml(snapshot.currentRequest.status)}</strong></p>
               </section>`
@@ -140,7 +142,9 @@ async function renderCareBridgeForgeUi() {
                   <h2>Current Confluence Knowledge Page</h2>
                   <div class="cb-actions">
                     <button id="cb-link-page-btn" type="button" class="cb-btn cb-btn-primary">Link Guidance to CareBridge</button>
-                    <button type="button" class="cb-btn cb-btn-link" data-open-url="${escapeHtml(snapshot.currentPage.openUrl)}">Open Page</button>
+                    ${sanitizeOpenTarget(snapshot.currentPage.openUrl)
+                      ? `<button type="button" class="cb-btn cb-btn-link" data-open-url="${escapeHtml(sanitizeOpenTarget(snapshot.currentPage.openUrl) || '')}">Open Page</button>`
+                      : ''}
                   </div>
                 </div>
                 <p class="cb-text">${escapeHtml(snapshot.currentPage.title)} (${escapeHtml(snapshot.currentPage.spaceKey)})</p>
@@ -339,7 +343,8 @@ function escapeHtml(input: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 void renderCareBridgeForgeUi();

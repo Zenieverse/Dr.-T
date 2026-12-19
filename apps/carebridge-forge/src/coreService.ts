@@ -353,7 +353,7 @@ export async function linkConfluencePageInForge(
       id: `cb-audit-${Date.now().toString(36)}`,
       timestamp: now,
       action: 'confluence_linked',
-      summary: `Linked authorized Confluence guidance page ${page.id} (${page.title}).`,
+      summary: `Linked authorized Confluence guidance page ${page.id} (${privacySafeSourceText(page.title, 'title withheld by CareBridge privacy guard')}).`,
     },
     ...vault.auditLog,
   ].slice(0, 80);
