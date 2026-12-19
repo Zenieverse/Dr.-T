@@ -49,13 +49,15 @@
 
 ## 4. Dependency Vulnerability Audit (`npm audit --omit=dev`)
 
-Command executed in `apps/carebridge-forge/`: `npm audit --omit=dev --audit-level=low` (against locked `package-lock.json`).
+Command executed in `apps/carebridge-forge/`: `npm audit --omit=dev --audit-level=low` and `npm ls --all prosemirror-view cheerio css-select css-what glob minimatch` (against locked `package-lock.json`).
 
 - **Summary:** `12` vulnerabilities reported (`0` critical, `5` high, `7` moderate, `0` low).
-- **Root Cause:** **100% transitive** inside `@forge/bridge` (`^7.4.0`):
-  - **High (5):** `prosemirror-view` paste-handling advisory (`@atlaskit/editor-prosemirror` → `@atlaskit/adf-schema-generator` → `@atlaskit/adf-schema` → `@forge/bridge`). CareBridge Custom UI does **not** render a ProseMirror rich-text editor; it uses plain form inputs and `escapeHtml()`.
-  - **Moderate (7):** `css-what` / `css-select` / `cheerio-select` / `cheerio` → `@forge/manifest` → `@forge/bridge`; plus `glob` and `minimatch` (`ReDoS`/ignore-pattern advisories).
-- **Remediation Status:** `npm audit fix --force` proposes downgrading `@forge/bridge` to breaking major version `5.8.0`, which is unsafe. Track upstream `@forge/bridge` updates and re-audit on each dependency bump.
+- **Exact Transitive Chains:**
+  - **High (5) — `prosemirror-view@1.41.5` (`GHSA-c8x8-7fp4-3x9w`, paste XSS):** `@forge/bridge@7.4.0` → `@atlaskit/adf-schema@56.7.3` → `@atlaskit/adf-schema-generator@4.0.4` → `@atlaskit/editor-prosemirror@9.0.0` (and `@8.0.3`) → `prosemirror-view@1.41.5`.
+  - **Moderate (5) — `css-what@6.2.2` / `css-select@5.2.2` / `cheerio-select@2.1.0` / `cheerio@1.2.0` (`GHSA-4x64-245j-54h4`, `GHSA-2xp8-p559-r942`, `GHSA-9j36-46c5-8qff`):** `@forge/api@8.5.1` → `@forge/manifest@13.9.1` → `cheerio@1.2.0` → `cheerio-select@2.1.0` → `css-select@5.2.2` → `css-what@6.2.2`.
+  - **Moderate (2) — `glob@13.0.7` (`GHSA-qxr8-q827-836c`, `GHSA-c6wh-w8c3-cv3g`) and `minimatch@10.2.6` (`GHSA-g3hv-75wg-m249`, `GHSA-c859-jr93-m5j4`):** `@forge/api@8.5.1` → `@forge/manifest@13.9.1` → `glob@13.0.7` → `minimatch@10.2.6`.
+- **Bundle & Runtime Reachability Proof:** Searching the compiled Custom UI bundle (`apps/carebridge-forge/static/carebridge-ui/app.js`) returned **0 matches** for `prosemirror`, `cheerio`, `css-select`, `css-what`, `minimatch`, and `glob(`. CareBridge Custom UI uses plain HTML inputs + `escapeHtml()` (no ProseMirror editor), and Forge backend handlers in `src/` never import manifest/HTML parser tooling.
+- **Upgrade Check:** Latest `@forge/bridge@7.5.1` still depends on `@forge/manifest@13.11.0` and `@atlaskit/adf-schema@^56.7.0`. `npm audit fix --force` proposes downgrading `@forge/bridge` to breaking major version `5.8.0`, which is unsafe and rejected. Track upstream Atlassian Forge SDK releases and re-audit on each update.
 
 ---
 

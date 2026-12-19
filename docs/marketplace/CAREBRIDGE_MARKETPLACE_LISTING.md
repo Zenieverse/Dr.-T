@@ -97,11 +97,11 @@ No. All four Rovo actions are strictly read-only (`actionVerb: GET`). Creating a
 
 ## 5. Visual Assets & Screenshot Checklist
 
-### Brand Artwork Generated In-Session (No Atlassian Logos / No Fake UI)
-Three cohesive Zenieverse-branded visuals were generated in this session for Partner Portal upload (save from the chat preview and upload directly, or commit under `docs/marketplace/assets/`):
-- **App Logo (`1:1`)** — Zenieverse CareBridge geometric emblem matching `apps/carebridge-forge/static/icons/carebridge.svg`.
-- **Listing Banner (`16:9`)** — Conceptual banner illustrating organized administrative pathways.
-- **4-Bucket Workflow Illustration (`16:9`)** — Conceptual visual of the 4-bucket provenance separation model.
+### Brand Artwork Committed in `6be3ac66` (No Atlassian Logos / No Fake UI)
+Three cohesive Zenieverse-branded visuals are committed in `6be3ac66` (currently located under Android resource path `app/src/main/res/drawable/`; optional cleanup to move/copy into `docs/marketplace/assets/`):
+- **App Logo (`1:1`):** `app/src/main/res/drawable/carebridge_marketplace_logo_1797654810999.jpg` (`307,197` bytes) — matches `apps/carebridge-forge/static/icons/carebridge.svg`.
+- **Listing Banner (`16:9`):** `app/src/main/res/drawable/carebridge_listing_banner_1797654811567.jpg` (`433,351` bytes) — conceptual banner illustrating organized administrative pathways.
+- **4-Bucket Workflow Illustration (`16:9`):** `app/src/main/res/drawable/carebridge_workflow_overview_1797654811485.jpg` (`389,521` bytes) — conceptual visual of the 4-bucket provenance separation model.
 
 ### Genuine Signed-In Screenshots Still Required (Account Owner Must Capture)
 Do **not** substitute mockups or generated art for Marketplace product screenshots. Capture these directly from a signed-in Atlassian Cloud site using synthetic administrative data only (hide credentials, tokens, personal emails, and account IDs):

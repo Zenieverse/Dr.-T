@@ -5,11 +5,20 @@ import {
   buildCareReentryBriefInForge,
   createJsmFollowUpConfirmedInForge,
   getCareWorkspaceSnapshot,
+  linkConfluencePageInForge,
   loadCareVault,
   prepareJsmFollowUpApprovalInForge,
   recordCareTaskInForge,
 } from '../dist/coreService.js';
-import { CareBridgeForgeError, assertMinimizedFollowUpText, privacySafeSourceText, sanitizeSearchQuery } from '../dist/privacyGuard.js';
+import {
+  CareBridgeForgeError,
+  assertMinimizedFollowUpText,
+  privacySafeSourceText,
+  sanitizeAtlassianOpenUrl,
+  sanitizeSearchQuery,
+  validateIssueKey,
+  validateNumericId,
+} from '../dist/privacyGuard.js';
 
 function makeAdapters() {
   const store = new Map();
@@ -308,4 +317,98 @@ test('preserves readable service desks when an individual request-type lookup fa
   assert.equal(result[1].requestTypesStatus, 'unavailable');
   assert.deepEqual(result[2].requestTypes, []);
   assert.equal(result[2].requestTypesStatus, 'empty');
+});
+
+test('passes documented TTL values (300s challenge, 600s replay tombstone) to Custom Entity Store', async () => {
+  const f = makeAdapters();
+  const recordedTtls = [];
+  f.adapters.kvsSetApproval = async (key, value, ttlSeconds) => {
+    recordedTtls.push({ kind: 'challenge', key, ttlSeconds });
+    f.store.set(key, value);
+  };
+  f.adapters.kvsSetIfAbsent = async (key, value, ttlSeconds) => {
+    recordedTtls.push({ kind: 'tombstone', key, ttlSeconds });
+    if (f.store.has(key)) return false;
+    f.store.set(key, value);
+    return true;
+  };
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, payload);
+  await createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken });
+  assert.equal(recordedTtls.length, 2);
+  assert.equal(recordedTtls[0].kind, 'challenge');
+  assert.equal(recordedTtls[0].ttlSeconds, 300);
+  assert.equal(recordedTtls[1].kind, 'tombstone');
+  assert.equal(recordedTtls[1].ttlSeconds, 600);
+  assert.ok(recordedTtls[1].key.endsWith(':consumed'));
+});
+
+test('enforces single-winner atomic FAIL_IF_EXISTS semantics under 5-way concurrency', async () => {
+  const f = makeAdapters();
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, payload);
+  const attempts = Array.from({ length: 5 }, () =>
+    createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, approvalToken: approval.approvalToken })
+  );
+  const results = await Promise.allSettled(attempts);
+  const fulfilled = results.filter((r) => r.status === 'fulfilled');
+  const rejected = results.filter((r) => r.status === 'rejected');
+  assert.equal(fulfilled.length, 1);
+  assert.equal(rejected.length, 4);
+  for (const failure of rejected) {
+    assert.ok(
+      failure.reason instanceof CareBridgeForgeError &&
+        (failure.reason.code === 'APPROVAL_ALREADY_USED' || failure.reason.code === 'APPROVAL_EXPIRED_OR_INVALID')
+    );
+  }
+  assert.equal(f.getCreateCalls(), 1);
+});
+
+test('persists task-ledger round-trip and isolates vaults per Atlassian accountId', async () => {
+  const f = makeAdapters();
+  const created = await recordCareTaskInForge(f.adapters, {
+    contextRef: 'Post-visit coordination',
+    description: 'Verify non-emergency administrative follow-up',
+    priority: 'routine',
+    dueDate: '2026-12-22',
+    responsibleAssignee: 'Care Navigation Coordinator',
+  });
+  const readBackA = await loadCareVault(f.adapters);
+  assert.equal(readBackA.tasks.length, 1);
+  assert.equal(readBackA.tasks[0].id, created.id);
+  assert.equal(readBackA.tasks[0].responsibleAssignee, 'Care Navigation Coordinator');
+  assert.equal(readBackA.tasks[0].status, 'open');
+
+  f.setAccountId('atlassian-account-2');
+  const readBackB = await loadCareVault(f.adapters);
+  assert.equal(readBackB.tasks.length, 0);
+  assert.equal(readBackB.auditLog.length, 0);
+});
+
+test('redacts sensitive Confluence page titles before persisting them in the audit log', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchConfluencePageById = async (pageId) => ({
+    id: pageId,
+    title: 'Follow-up checklist for patient@example.invalid MRN: 12345',
+    spaceKey: 'CARE',
+    excerpt: 'Administrative guidance',
+    openUrl: '/wiki/pages/' + pageId,
+    updatedAt: new Date().toISOString(),
+  });
+  await linkConfluencePageInForge(f.adapters, '131277');
+  const rawVault = f.store.get('carebridge:v1:user:atlassian-account-1:workspace');
+  assert.ok(rawVault);
+  assert.equal(rawVault.auditLog.length, 1);
+  assert.doesNotMatch(rawVault.auditLog[0].summary, /patient@example\.invalid|12345/);
+  assert.match(rawVault.auditLog[0].summary, /title withheld by CareBridge privacy guard/);
+});
+
+test('validates issue keys, numeric IDs, and Atlassian navigation URLs strictly', () => {
+  assert.equal(validateIssueKey('cr2-4'), 'CR2-4');
+  assert.throws(() => validateIssueKey('bad key!'), (e) => e instanceof CareBridgeForgeError && e.code === 'INVALID_ISSUE_KEY');
+  assert.equal(validateNumericId('131277', 'Page ID'), '131277');
+  assert.throws(() => validateNumericId('13abc', 'Page ID'), (e) => e instanceof CareBridgeForgeError && e.code === 'INVALID_NUMERIC_ID');
+  assert.equal(sanitizeAtlassianOpenUrl('/servicedesk/customer/portal/2/CR2-4'), '/servicedesk/customer/portal/2/CR2-4');
+  assert.equal(sanitizeAtlassianOpenUrl('https://zenieverse.atlassian.net/browse/CR2-4'), 'https://zenieverse.atlassian.net/browse/CR2-4');
+  assert.equal(sanitizeAtlassianOpenUrl('//evil.example/phish'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('javascript:alert(1)'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('https://evil.example/browse/CR2-4'), undefined);
 });
