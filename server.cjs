@@ -22961,7 +22961,7 @@ var require_application = __commonJS({
     var finalhandler = require_finalhandler();
     var debug = require_src3()("express:application");
     var View = require_view();
-    var http3 = require("node:http");
+    var http4 = require("node:http");
     var methods = require_utils3().methods;
     var compileETag = require_utils3().compileETag;
     var compileQueryParser = require_utils3().compileQueryParser;
@@ -23194,7 +23194,7 @@ var require_application = __commonJS({
       tryRender(view, renderOptions, done);
     };
     app2.listen = function listen() {
-      var server = http3.createServer(this);
+      var server = http4.createServer(this);
       var args = slice.call(arguments);
       if (typeof args[args.length - 1] === "function") {
         var done = args[args.length - 1] = once(args[args.length - 1]);
@@ -24044,12 +24044,12 @@ var require_request = __commonJS({
     var accepts = require_accepts();
     var isIP2 = require("node:net").isIP;
     var typeis = require_type_is();
-    var http3 = require("node:http");
+    var http4 = require("node:http");
     var fresh = require_fresh();
     var parseRange = require_range_parser();
     var parse = require_parseurl();
     var proxyaddr = require_proxy_addr();
-    var req = Object.create(http3.IncomingMessage.prototype);
+    var req = Object.create(http4.IncomingMessage.prototype);
     module2.exports = req;
     req.get = req.header = function header(name) {
       if (!name) {
@@ -25675,7 +25675,7 @@ var require_response = __commonJS({
     var deprecate3 = require_depd()("express");
     var encodeUrl = require_encodeurl();
     var escapeHtml = require_escape_html();
-    var http3 = require("node:http");
+    var http4 = require("node:http");
     var onFinished = require_on_finished();
     var mime = require_mime_types();
     var path14 = require("node:path");
@@ -25691,7 +25691,7 @@ var require_response = __commonJS({
     var resolve = path14.resolve;
     var vary = require_vary();
     var { Buffer: Buffer5 } = require("node:buffer");
-    var res = Object.create(http3.ServerResponse.prototype);
+    var res = Object.create(http4.ServerResponse.prototype);
     module2.exports = res;
     res.status = function status(code) {
       if (!Number.isInteger(code)) {
@@ -28008,7 +28008,7 @@ var require_helpers = __commonJS({
     };
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.req = exports2.json = exports2.toBuffer = void 0;
-    var http3 = __importStar(require("http"));
+    var http4 = __importStar(require("http"));
     var https2 = __importStar(require("https"));
     async function toBuffer(stream) {
       let length = 0;
@@ -28034,7 +28034,7 @@ var require_helpers = __commonJS({
     exports2.json = json2;
     function req(url, opts = {}) {
       const href = typeof url === "string" ? url : url.href;
-      const req2 = (href.startsWith("https:") ? https2 : http3).request(url, opts);
+      const req2 = (href.startsWith("https:") ? https2 : http4).request(url, opts);
       const promise = new Promise((resolve, reject) => {
         req2.once("response", resolve).once("error", reject).end();
       });
@@ -28082,11 +28082,11 @@ var require_dist5 = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Agent = void 0;
     var net = __importStar(require("net"));
-    var http3 = __importStar(require("http"));
+    var http4 = __importStar(require("http"));
     var https_1 = require("https");
     __exportStar(require_helpers(), exports2);
     var INTERNAL = /* @__PURE__ */ Symbol("AgentBaseInternalState");
-    var Agent = class extends http3.Agent {
+    var Agent = class extends http4.Agent {
       constructor(opts) {
         super(opts);
         this[INTERNAL] = {};
@@ -28158,7 +28158,7 @@ var require_dist5 = __commonJS({
         const fakeSocket = this.incrementSockets(name);
         Promise.resolve().then(() => this.connect(req, connectOpts)).then((socket2) => {
           this.decrementSockets(name, fakeSocket);
-          if (socket2 instanceof http3.Agent) {
+          if (socket2 instanceof http4.Agent) {
             try {
               return socket2.addRequest(req, connectOpts);
             } catch (err) {
@@ -47363,7 +47363,7 @@ var require_websocket = __commonJS({
     "use strict";
     var EventEmitter = require("events");
     var https2 = require("https");
-    var http3 = require("http");
+    var http4 = require("http");
     var net = require("net");
     var tls = require("tls");
     var { randomBytes: randomBytes2, createHash } = require("crypto");
@@ -47905,7 +47905,7 @@ var require_websocket = __commonJS({
       }
       const defaultPort = isSecure ? 443 : 80;
       const key = randomBytes2(16).toString("base64");
-      const request = isSecure ? https2.request : http3.request;
+      const request = isSecure ? https2.request : http4.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
       opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
@@ -48401,7 +48401,7 @@ var require_websocket_server = __commonJS({
   "node_modules/ws/lib/websocket-server.js"(exports2, module2) {
     "use strict";
     var EventEmitter = require("events");
-    var http3 = require("http");
+    var http4 = require("http");
     var { Duplex } = require("stream");
     var { createHash } = require("crypto");
     var extension2 = require_extension();
@@ -48482,8 +48482,8 @@ var require_websocket_server = __commonJS({
           );
         }
         if (options.port != null) {
-          this._server = http3.createServer((req, res) => {
-            const body = http3.STATUS_CODES[426];
+          this._server = http4.createServer((req, res) => {
+            const body = http4.STATUS_CODES[426];
             res.writeHead(426, {
               "Content-Length": body.length,
               "Content-Type": "text/plain"
@@ -48772,7 +48772,7 @@ var require_websocket_server = __commonJS({
       this.destroy();
     }
     function abortHandshake(socket2, code, message, headers) {
-      message = message || http3.STATUS_CODES[code];
+      message = message || http4.STATUS_CODES[code];
       headers = {
         Connection: "close",
         "Content-Type": "text/html",
@@ -48781,7 +48781,7 @@ var require_websocket_server = __commonJS({
       };
       socket2.once("finish", socket2.destroy);
       socket2.end(
-        `HTTP/1.1 ${code} ${http3.STATUS_CODES[code]}\r
+        `HTTP/1.1 ${code} ${http4.STATUS_CODES[code]}\r
 ` + Object.keys(headers).map((h12) => `${h12}: ${headers[h12]}`).join("\r\n") + "\r\n\r\n" + message
       );
     }
@@ -112071,7 +112071,7 @@ var require_http_proxy = __commonJS({
     var logging_1 = require_logging();
     var constants_1 = require_constants3();
     var resolver_1 = require_resolver();
-    var http3 = require("http");
+    var http4 = require("http");
     var tls = require("tls");
     var logging = require_logging();
     var subchannel_address_1 = require_subchannel_address();
@@ -112221,7 +112221,7 @@ var require_http_proxy = __commonJS({
       const proxyAddressString = (0, subchannel_address_1.subchannelAddressToString)(address);
       trace("Using proxy " + proxyAddressString + " to connect to " + options.path);
       return new Promise((resolve, reject) => {
-        const request = http3.request(options);
+        const request = http4.request(options);
         request.once("connect", (res, socket2, head) => {
           var _a3;
           request.removeAllListeners();
@@ -119828,6 +119828,7 @@ __export(server_impl_exports, {
   app: () => app
 });
 module.exports = __toCommonJS(server_impl_exports);
+var import_http = __toESM(require("http"), 1);
 var import_express4 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_path11 = __toESM(require("path"), 1);
@@ -202698,9 +202699,13 @@ async function setupApp() {
   const hasDist = import_fs13.default.existsSync(import_path11.default.join(distPath, "index.html"));
   const isDev = (process.env.npm_lifecycle_event === "dev" || process.argv.includes("--port")) && process.env.NODE_ENV !== "production";
   const isProduction = !isDev && (process.env.NODE_ENV === "production" || Boolean(process.env.K_SERVICE) || PORT !== 3e3 || hasDist);
+  const httpServer = import_http.default.createServer(app);
   if (!isProduction) {
     const vite = await (0, import_vite.createServer)({
-      server: { middlewareMode: true, hmr: false },
+      server: {
+        middlewareMode: true,
+        hmr: { server: httpServer }
+      },
       appType: "spa"
     });
     app.use(vite.middlewares);
@@ -202713,7 +202718,7 @@ async function setupApp() {
       res.sendFile(import_path11.default.join(distPath, "index.html"));
     });
   }
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`\u{1FA7A} Dr. T Platform Server running on http://0.0.0.0:${PORT} (Mode: ${isProduction ? "Production Static" : "Vite Dev"})`);
   });
   void persistencePromise;

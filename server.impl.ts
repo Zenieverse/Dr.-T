@@ -1,3 +1,4 @@
+import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -6940,9 +6941,14 @@ async function setupApp() {
     hasDist
   );
 
+  const httpServer = http.createServer(app);
+
   if (!isProduction) {
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
+      server: {
+        middlewareMode: true,
+        hmr: { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -6957,7 +6963,7 @@ async function setupApp() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`🩺 Dr. T Platform Server running on http://0.0.0.0:${PORT} (Mode: ${isProduction ? 'Production Static' : 'Vite Dev'})`);
   });
 

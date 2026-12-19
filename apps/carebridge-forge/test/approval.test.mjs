@@ -412,3 +412,67 @@ test('validates issue keys, numeric IDs, and Atlassian navigation URLs strictly'
   assert.equal(sanitizeAtlassianOpenUrl('javascript:alert(1)'), undefined);
   assert.equal(sanitizeAtlassianOpenUrl('https://evil.example/browse/CR2-4'), undefined);
 });
+
+test('blocks backslash-relative, control-character, and malformed Atlassian host URLs', () => {
+  assert.equal(sanitizeAtlassianOpenUrl('/\\evil.example/phish'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('/wiki/pages/131277\r\nSet-Cookie: a=b'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('/wiki/pages/131277\tbad'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('https://.atlassian.net/browse/CR2-4'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('https://zenieverse..atlassian.net/browse/CR2-4'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('https://evil.example?.atlassian.net/browse/CR2-4'), undefined);
+  assert.equal(sanitizeAtlassianOpenUrl('https://sub.zenieverse.atlassian.net/wiki/pages/131277'), 'https://sub.zenieverse.atlassian.net/wiki/pages/131277');
+});
+
+test('sanitizes returned title, excerpt, and openUrl when linking a Confluence page', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchConfluencePageById = async (pageId) => ({
+    id: pageId,
+    title: 'Guide for patient@example.invalid',
+    spaceKey: 'CARE',
+    excerpt: 'DOB: 01/02/1980',
+    openUrl: 'https://evil.example/phish',
+    updatedAt: new Date().toISOString(),
+  });
+  const linked = await linkConfluencePageInForge(f.adapters, '131277');
+  assert.equal(linked.title, 'Page title withheld by CareBridge privacy guard.');
+  assert.equal(linked.excerpt, 'Page excerpt withheld by CareBridge privacy guard.');
+  assert.equal(linked.openUrl, '');
+});
+
+test('strips untrusted openUrl values from workspace snapshot requests and Confluence pages', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequests = async () => [{
+    issueId: '4', issueKey: 'CR2-4', serviceDeskId: '2', requestTypeId: '6',
+    summary: 'Administrative coordination check', status: 'To Do',
+    createdDate: new Date().toISOString(), openUrl: 'https://evil.example/redirect',
+  }];
+  f.adapters.searchConfluencePages = async () => [{
+    id: '131277', title: 'Template - Status report', spaceKey: 'PM',
+    excerpt: 'Administrative template', openUrl: '/\\evil.example/wiki',
+    updatedAt: new Date().toISOString(),
+  }];
+  const snapshot = await getCareWorkspaceSnapshot(f.adapters);
+  assert.equal(snapshot.recentRequests[0].openUrl, '');
+  assert.equal(snapshot.recentPages[0].openUrl, '');
+});
+
+test('sanitizes returned summary and openUrl after confirmed JSM follow-up creation', async () => {
+  const f = makeAdapters();
+  f.adapters.createJsmRequest = async (input) => ({
+    issueId: '9', issueKey: 'CR2-9',
+    serviceDeskId: input.serviceDeskId,
+    requestTypeId: input.requestTypeId,
+    summary: 'Contact patient@example.invalid',
+    status: 'Waiting for support',
+    createdDate: new Date().toISOString(),
+    openUrl: 'https://evil.example/browse/CR2-9',
+  });
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, payload);
+  const created = await createJsmFollowUpConfirmedInForge(f.adapters, {
+    ...payload,
+    approvalToken: approval.approvalToken,
+  });
+  assert.equal(created.summary, 'Request summary withheld by CareBridge privacy guard.');
+  assert.equal(created.openUrl, '');
+});
+

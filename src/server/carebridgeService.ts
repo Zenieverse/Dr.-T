@@ -974,11 +974,13 @@ export function registerCareBridgeRoutes(
           const aiOut = await runCareBridgeAiAssist(
             {
               actionType: 'followup_status_summary',
-              prompt: sanitizeText(
-                body.prompt ||
-                  `Summarize the current administrative status (${currentStatus}) for JSM request ${requestKey} ("${sanitizedSummary}"), list any missing admin details, and draft a concise human-reviewed administrative follow-up note.`,
-                800
-              ),
+              prompt: scanAndRedactCareBridgePhi(
+                sanitizeText(
+                  body.prompt ||
+                    `Summarize the current administrative status (${currentStatus}) for JSM request ${requestKey} ("${sanitizedSummary}"), list any missing admin details, and draft a concise human-reviewed administrative follow-up note.`,
+                  800
+                )
+              ).redactedText,
               geminiConsentGranted: true,
               rovoConsentGranted: true,
               navigationContext: `JSM Follow-Up ${requestKey} (CR2)`,

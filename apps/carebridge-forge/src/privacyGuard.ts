@@ -80,9 +80,9 @@ export function assertNoSensitiveIdentifiers(text: string, fieldLabel = 'Text'):
 
 export function sanitizeAtlassianOpenUrl(raw?: string): string | undefined {
   const val = (raw || '').trim();
-  if (!val) return undefined;
+  if (!val || /[\\\r\n\t]/.test(val)) return undefined;
   if (val.startsWith('/') && !val.startsWith('//')) return val;
-  if (/^https:\/\/[a-zA-Z0-9.-]+\.atlassian\.net(\/|$)/i.test(val)) return val;
+  if (/^https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.atlassian\.net(\/|$)/i.test(val)) return val;
   return undefined;
 }
 

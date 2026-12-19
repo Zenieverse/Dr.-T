@@ -64,9 +64,9 @@ let statusNotice = '';
 
 function sanitizeOpenTarget(url?: string): string | null {
   const val = (url || '').trim();
-  if (!val) return null;
+  if (!val || /[\\\r\n\t]/.test(val)) return null;
   if (val.startsWith('/') && !val.startsWith('//')) return val;
-  if (/^https:\/\/[a-zA-Z0-9.-]+\.atlassian\.net(\/|$)/i.test(val)) return val;
+  if (/^https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.atlassian\.net(\/|$)/i.test(val)) return val;
   return null;
 }
 
@@ -165,7 +165,7 @@ async function renderCareBridgeForgeUi() {
                           (item) =>
                             `<li><strong>${escapeHtml(item.label)}:</strong> ${escapeHtml(item.detail)}${
                               sanitizeOpenTarget(item.openUrl)
-                                ? ` <button type="button" class="cb-inline-open" data-open-url="${escapeHtml(item.openUrl || '')}">Source</button>`
+                                ? ` <button type="button" class="cb-inline-open" data-open-url="${escapeHtml(sanitizeOpenTarget(item.openUrl) || '')}">Source</button>`
                                 : ''
                             }</li>`
                         )

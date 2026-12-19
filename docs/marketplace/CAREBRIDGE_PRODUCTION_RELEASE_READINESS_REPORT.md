@@ -21,7 +21,7 @@
   - Root test update: `scripts/test-carebridge.ts` (asserts registered App ID instead of placeholder)
   - Validator: `apps/carebridge-forge/scripts/validate-marketplace-docs.mjs`
   - All `7` Marketplace docs under `docs/marketplace/`
-  - `3` generated JPG brand assets under **`app/src/main/res/drawable/`** (Android resource path — recommend copying/moving to `docs/marketplace/assets/` in a follow-up cleanup commit)
+  - `3` generated JPG brand assets originally under `app/src/main/res/drawable/` in `6be3ac66` (relocated locally to **`docs/marketplace/assets/`** to remove the stray Android directory from repo root)
 - **Gap Caught in `6be3ac66`:** `apps/carebridge-forge/test/approval.test.mjs` was **not** included in `6be3ac66` (remote still has `15` tests instead of `20`). Those `5` missing regression tests (TTL `300s`/`600s`, 5-way atomic `FAIL_IF_EXISTS`, task-ledger round-trip/isolation, Confluence audit-log redaction, URL/ID validation) have been restored locally in this workspace and await the next GitHub sync.
 - **CI Verification:**
   - `6be3ac66` — **[CareBridge Forge Verification run 50445018679](https://github.com/Zenieverse/Dr.-T/actions/runs/50445018679):** `completed/success` (`04:45:37Z`–`04:45:51Z`).
@@ -107,7 +107,7 @@ app:
 | Terms of Service / EULA | `https://github.com/Zenieverse/Dr.-T/blob/main/docs/CAREBRIDGE_TERMS_OF_SERVICE.md` |
 | Privacy & Security tab | Complete all questionnaire fields + paste all 9 scope justifications from `CAREBRIDGE_PERMISSION_JUSTIFICATION.md` + note zero external egress (`Runs on Atlassian`) |
 | Reviewer instructions | Paste `CAREBRIDGE_REVIEWER_TEST_GUIDE.md` + synthetic-only fixtures (no real patient data) |
-| Brand assets | Upload logo (`1:1`), banner (`16:9`), workflow overview (`16:9`) from `app/src/main/res/drawable/` + **5 genuine signed-in screenshots** |
+| Brand assets | Upload logo (`1:1`), banner (`16:9`), workflow overview (`16:9`) from `docs/marketplace/assets/` + **5 genuine signed-in screenshots** |
 | Testing warning | **Always test paid builds on a development/staging environment** — installing a paid production app on your live billing site triggers charges |
 
 ---
@@ -121,14 +121,14 @@ app:
 | Manifest & Scopes | **HOLD** | Registered ID verified; `write:jira-work` needs `forge lint` test; `app.licensing`/`app.compatibility` await owner decision |
 | Production Deploy (`6be3ac66`) | **GATED** | `21ad52b2` is live in prod (`50439172847`); do **not** deploy `6be3ac66` until explicit owner approval |
 | Live Browser & Rovo Acceptance | **OPEN** | Inner Jira issue panel, JSM portal panel (`CR2-4`), Confluence global page/action, task-ledger read-back (`CB-TASK-TEST-001`), live Rovo agent + 4 actions, live Custom Entity Store TTL & `FAIL_IF_EXISTS` |
-| Marketplace Assets & Screenshots | **PARTIAL** | 3 brand graphics committed (`app/src/main/res/drawable/`); **5 real signed-in screenshots & demo video (<5 min) missing** |
+| Marketplace Assets & Screenshots | **PARTIAL** | 3 brand graphics preserved (`docs/marketplace/assets/`); **5 real signed-in screenshots & demo video (<5 min) missing** |
 | Marketplace Listing & Review Ticket | **NOT SUBMITTED** | Requires Partner Portal account-owner actions above |
 
 ---
 
 ## 7. Prioritized Execution Order for Account Owner
 
-1. **Sync local restored tests** (`apps/carebridge-forge/test/approval.test.mjs`) and updated docs (`docs/marketplace/`) to GitHub `main`. Optionally move the 3 JPGs from `app/src/main/res/drawable/` to `docs/marketplace/assets/`.
+1. **Sync local restored tests** (`apps/carebridge-forge/test/approval.test.mjs`), relocated brand assets (`docs/marketplace/assets/` + removal of `app/`), and updated docs (`docs/marketplace/`) to GitHub `main`.
 2. **Decide licensing/compatibility config** (Paid multi-product `app.licensing.enabled: true` + `app.compatibility`), test `write:jira-work` removal feasibility on a dev branch with `forge lint`, and **explicitly approve** production deploy of the verified commit.
 3. **Close live acceptance gaps** (using synthetic data only; preserve `CR2-1`, `CR2-2`, `CR2-3`):
    - Jira issue panel & JSM portal panel (`CR2-4`) inner content/interaction

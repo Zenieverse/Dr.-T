@@ -225,11 +225,13 @@ export async function getCareWorkspaceSnapshot(
   const safeRequest = (request: ForgeJsmRequestSummary): ForgeJsmRequestSummary => ({
     ...request,
     summary: privacySafeSourceText(request.summary, 'Request summary withheld by CareBridge privacy guard.'),
+    openUrl: sanitizeAtlassianOpenUrl(request.openUrl) || '',
   });
   const safePage = (page: ForgeConfluencePageSummary): ForgeConfluencePageSummary => ({
     ...page,
     title: privacySafeSourceText(page.title, 'Page title withheld by CareBridge privacy guard.'),
     excerpt: privacySafeSourceText(page.excerpt, 'Page excerpt withheld by CareBridge privacy guard.'),
+    openUrl: sanitizeAtlassianOpenUrl(page.openUrl) || '',
   });
 
   return {
@@ -348,6 +350,9 @@ export async function linkConfluencePageInForge(
     vault.linkedPageIds = [page.id, ...vault.linkedPageIds].slice(0, 25);
   }
   const now = new Date().toISOString();
+  const sanitizedTitle = privacySafeSourceText(page.title, 'Page title withheld by CareBridge privacy guard.');
+  const sanitizedExcerpt = privacySafeSourceText(page.excerpt, 'Page excerpt withheld by CareBridge privacy guard.');
+  const sanitizedOpenUrl = sanitizeAtlassianOpenUrl(page.openUrl) || '';
   vault.auditLog = [
     {
       id: `cb-audit-${Date.now().toString(36)}`,
@@ -358,7 +363,12 @@ export async function linkConfluencePageInForge(
     ...vault.auditLog,
   ].slice(0, 80);
   await saveCareVault(adapters, vault);
-  return page;
+  return {
+    ...page,
+    title: sanitizedTitle,
+    excerpt: sanitizedExcerpt,
+    openUrl: sanitizedOpenUrl,
+  };
 }
 
 interface JsmFollowUpApprovalPayload {
@@ -505,7 +515,11 @@ export async function createJsmFollowUpConfirmedInForge(
     ...vault.auditLog,
   ].slice(0, 80);
   await saveCareVault(adapters, vault);
-  return created;
+  return {
+    ...created,
+    summary: privacySafeSourceText(created.summary, 'Request summary withheld by CareBridge privacy guard.'),
+    openUrl: sanitizeAtlassianOpenUrl(created.openUrl) || '',
+  };
 }
 
 export async function buildCareReentryBriefInForge(

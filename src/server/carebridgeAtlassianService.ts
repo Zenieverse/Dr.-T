@@ -831,7 +831,19 @@ export async function searchConfluenceCareKnowledge(params: {
           .slice(0, 280) || 'Authorized Confluence knowledge article.',
       lastUpdated: String(page.version?.when || page.createdAt || new Date().toISOString()),
       author: page.version?.by?.displayName ? String(page.version.by.displayName) : undefined,
-      url: rawWebUi.startsWith('http') ? rawWebUi : `${webBase}${webUi}`,
+      url: (() => {
+        if (rawWebUi.startsWith('https://')) {
+          try {
+            const parsed = new URL(rawWebUi);
+            if (parsed.protocol === 'https:' && !parsed.username && !parsed.password && VALID_ATLASSIAN_HOST_REGEX.test(parsed.hostname)) {
+              return rawWebUi;
+            }
+          } catch {
+            // fall through to verified webBase path
+          }
+        }
+        return `${webBase}${webUi}`;
+      })(),
       dataOrigin: 'live_confluence',
     };
   });

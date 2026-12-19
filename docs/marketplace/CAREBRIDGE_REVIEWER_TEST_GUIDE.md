@@ -92,7 +92,7 @@ Open Rovo Chat (if enabled on the site), select **CareBridge Care Navigator**, a
 - **Native `window.confirm()` prompt:** Final JSM creation uses `window.confirm()` in Custom UI; ensure browser pop-up/modal blockers are disabled when testing Scenario E.
 - **External Rovo availability:** Rovo agent testing requires a site with Atlassian Rovo enabled.
 - **Non-clinical scope:** CareBridge intentionally blocks medical diagnostic/prescribing inputs.
-- **Production vs. local hardening:** GitHub Actions run `50439172847` deployed commit `21ad52b2a26348f2a9cb258d170468f0708862ff` to Forge production. Local workspace privacy/security hardening patches prepared on 2026-12-18 should be deployed before final review if testing the latest branch commit.
+- **Production vs. candidate commit:** GitHub Actions run `50439172847` deployed commit `21ad52b2a26348f2a9cb258d170468f0708862ff` to Forge production. Remote `main` (`68884e0d4f99c085ef57d1c9790b3d8898e7183f`) passed `CareBridge Forge Verification` (run `50445738465`), and additional URL/return-value sanitization hardening prepared locally should be synced and deployed after dev acceptance before final Marketplace review.
 
 ---
 
