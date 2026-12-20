@@ -3,58 +3,78 @@
 **App Name:** CareBridge Navigator — Care Coordination  
 **Publisher:** Zenieverse (`Zen Zen`)  
 **Forge App ID:** `ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda`  
-**Repository:** `https://github.com/Zenieverse/Dr.-T`  
-**Submission Status:** **NOT SUBMITTED** (No Partner Portal listing or review ticket exists yet)
+**Repository / Synced `main` HEAD:** `https://github.com/Zenieverse/Dr.-T` at **`318693ebcdbc9427a5f51f8808740ce6aab93e80`**  
+**CareBridge CI Run:** `CareBridge Forge Verification` run **#128** — [run 50484923311](https://github.com/Zenieverse/Dr.-T/actions/runs/50484923311) (`completed/success`)  
+**Partner Portal Distribution URL:** https://developer.atlassian.com/console/myapps/ffcf37e7-dc12-4199-9be4-363d7f477cda/distribution  
+**Submission Status:** **NOT SUBMITTED** (no Marketplace listing URL or review ticket URL exists yet)
+
+> **Competition Bonus Requirement:** Codegeist Marketplace bonus requires a **genuine Marketplace listing URL or real review ticket URL**. Do **not** substitute the GitHub repo, install link, or deployment URL.
 
 ---
 
-## 1. Documentation & Artwork Checklist
+## 1. Documentation & Brand Assets
 
-- [x] **Product description & positioning:** Ready in `docs/marketplace/CAREBRIDGE_MARKETPLACE_LISTING.md` (non-emergency administrative scope, zero clinical/diagnostic claims).
-- [x] **Feature matrix:** Ready in `docs/marketplace/CAREBRIDGE_FEATURE_MATRIX.md`.
-- [x] **All 9 Forge scope justifications:** Ready in `docs/marketplace/CAREBRIDGE_PERMISSION_JUSTIFICATION.md` (covers all 9 declared scopes + Custom Entity Store `carebridge-approval-claims`).
-- [x] **Security disclosure & zero-egress posture:** Ready in `docs/marketplace/CAREBRIDGE_SECURITY_DISCLOSURE.md` (includes 12 transitive dependency audit details and `0` reachability in `app.js`).
-- [x] **Installation guide:** Ready in `docs/marketplace/CAREBRIDGE_INSTALLATION_GUIDE.md`.
-- [x] **Reviewer test guide:** Ready in `docs/marketplace/CAREBRIDGE_REVIEWER_TEST_GUIDE.md` (reconciled to `68884e0d` + local hardening).
-- [x] **Privacy Policy URL:** `https://github.com/Zenieverse/Dr.-T/blob/main/docs/CAREBRIDGE_PRIVACY_POLICY.md`
-- [x] **Terms of Service URL:** `https://github.com/Zenieverse/Dr.-T/blob/main/docs/CAREBRIDGE_TERMS_OF_SERVICE.md`
-- [x] **Support channel:** `https://github.com/Zenieverse/Dr.-T/issues` *(Owner: add dedicated partner support email & SLA before submission)*.
-- [x] **Brand artwork (3 JPGs in `docs/marketplace/assets/`):**
-  - `carebridge_marketplace_logo_1797654810999.jpg` (`1:1`, `307,197` bytes)
-  - `carebridge_listing_banner_1797654811567.jpg` (`16:9`, `433,351` bytes)
-  - `carebridge_workflow_overview_1797654811485.jpg` (`16:9`, `389,521` bytes)
-  - *(Note: brand graphics are **not** substitutes for genuine signed-in product screenshots.)*
+- [x] **Product description & positioning:** `docs/marketplace/CAREBRIDGE_MARKETPLACE_LISTING.md` (non-emergency administrative scope, zero clinical/diagnostic claims).
+- [x] **Feature matrix:** `docs/marketplace/CAREBRIDGE_FEATURE_MATRIX.md`.
+- [x] **All 9 Forge scope justifications:** `docs/marketplace/CAREBRIDGE_PERMISSION_JUSTIFICATION.md` (includes `carebridge-approval-claims` Custom Entity Store & `unlicensedAccess`).
+- [x] **Security disclosure:** `docs/marketplace/CAREBRIDGE_SECURITY_DISCLOSURE.md` (zero external egress, `12` transitive deps disclosed, `0` reachability in `app.js`).
+- [x] **Installation & reviewer guides:** `docs/marketplace/CAREBRIDGE_INSTALLATION_GUIDE.md`, `docs/marketplace/CAREBRIDGE_REVIEWER_TEST_GUIDE.md`.
+- [x] **Privacy Policy:** `https://github.com/Zenieverse/Dr.-T/blob/main/docs/CAREBRIDGE_PRIVACY_POLICY.md`.
+- [x] **Terms of Service:** `https://github.com/Zenieverse/Dr.-T/blob/main/docs/CAREBRIDGE_TERMS_OF_SERVICE.md`.
+- [x] **Support channel:** `https://github.com/Zenieverse/Dr.-T/issues` *(Owner: add dedicated support email & SLA before submission)*.
+- [x] **3 brand graphics in `docs/marketplace/assets/`** *(not substitutes for genuine product screenshots)*:
+  - `carebridge_marketplace_logo_1797654810999.jpg` (`1:1`, `307,197` B)
+  - `carebridge_listing_banner_1797654811567.jpg` (`16:9`, `433,351` B)
+  - `carebridge_workflow_overview_1797654811485.jpg` (`16:9`, `389,521` B)
 
 ---
 
-## 2. Missing Evidence Required Before Submission
+## 2. Five Required Genuine Signed-In Screenshots (Owner Must Capture)
 
-- [ ] **5 genuine signed-in product screenshots** (synthetic administrative data only; hide emails, tokens, and account IDs):
-  1. Jira global page (`Dr. T — CareBridge Navigator`) showing the populated 4-bucket Care Re-entry Brief.
-  2. Jira issue panel (`CareBridge — Follow-Up Continuity`) rendered inside `CR2-4` (or a reviewer sandbox issue).
-  3. JSM customer portal request detail panel (`CareBridge — Portal Follow-Up Status`) showing inner status content on `CR2-4`.
-  4. Confluence global page (`Dr. T — CareBridge Knowledge Hub`) or content action (`Link Care Guidance to CareBridge`) linking a synthetic checklist page.
-  5. Rovo agent (`CareBridge Care Navigator`) returning a grounded action result with provenance and unverified-output notice.
-- [ ] **Demo video (<5 minutes, public or unlisted YouTube):** Record end-to-end synthetic workflow using `docs/marketplace/CAREBRIDGE_MARKETPLACE_LISTING.md` Section 5 outline.
+Use synthetic administrative data only; crop or hide personal emails, tokens, and raw account IDs.
 
----
-
-## 3. Licensing, Compatibility & Scope Owner Decisions
-
-- [ ] **Multi-product Jira + Confluence pricing model (Owner Decision):** Multi-product Forge apps declaring a required product must be listed as **Paid via Atlassian**. Confirm and approve adding `app.licensing.enabled: true` and `app.compatibility` (`jira.required: true`, `confluence.required: false`) to `apps/carebridge-forge/manifest.yml` — then validate with `forge lint`.
-- [ ] **`write:jira-work` least-privilege check (Owner Decision):** Test removal on a separate branch with authenticated `forge lint` + dev deploy + synthetic JSM write verification before altering production scopes.
-- [ ] **Deploy latest verified commit to production (Explicit Approval Required):** Current production runs `21ad52b2` (`50439172847`), not `68884e0d` or the local hardening fixes.
+- [ ] **Screenshot 1 — Jira issue panel:** Inner `CareBridge — Follow-Up Continuity` panel rendered inside `CR2-4` (`https://zenieverse.atlassian.net/browse/CR2-4`).
+- [ ] **Screenshot 2 — JSM portal panel:** Inner `CareBridge — Portal Follow-Up Status` panel rendered against `CR2-4` (`https://zenieverse.atlassian.net/servicedesk/customer/portal/2/CR2-4`).
+- [ ] **Screenshot 3 — Confluence global page / content action:** `Dr. T — CareBridge Knowledge Hub` or `Link Care Guidance to CareBridge` content action on a synthetic page.
+- [ ] **Screenshot 4 — CareBridge administrative summary & verified sources:** Populated 4-bucket Care Re-entry Brief showing verified Jira/Confluence source items, unverified AI banner, and missing-context bucket.
+- [ ] **Screenshot 5 — Follow-up task ledger & approval workflow:** Saved synthetic task (`CB-TASK-TEST-001` or new synthetic task) + confirmation-gated JSM follow-up checkbox/prompt (without exposing secrets).
 
 ---
 
-## 4. Exact Partner Portal Submission Steps (Owner Only)
+## 3. Under-5-Minute Demo Video Shot List & Script (Owner Must Record)
 
-1. Open Atlassian Developer Console: `https://developer.atlassian.com/console/myapps/` → select **CareBridge Navigator** (`ffcf37e7-dc12-4199-9be4-363d7f477cda`).
-2. Complete Partner identity verification and configure a dedicated support email + SLA window.
-3. Under **Distribution**, transition from raw Sharing link to **Marketplace listing** (after approving paid multi-product licensing if applicable).
-4. Copy listing name, summary, description, FAQ, and pricing tier from `docs/marketplace/CAREBRIDGE_MARKETPLACE_LISTING.md`.
-5. Complete **Privacy & Security** tab: link Privacy Policy & Terms, note zero external egress (`Runs on Atlassian`), and paste all 9 scope justifications from `docs/marketplace/CAREBRIDGE_PERMISSION_JUSTIFICATION.md`.
-6. Paste reviewer instructions from `docs/marketplace/CAREBRIDGE_REVIEWER_TEST_GUIDE.md` (explicitly noting synthetic-only data and protecting `CR2-1`, `CR2-2`, `CR2-3`).
-7. Upload the 3 brand graphics from `docs/marketplace/assets/` + the **5 genuine signed-in screenshots** + demo video URL.
-8. Submit for Atlassian Marketplace review and record the **real review ticket URL** before updating Devpost.
-9. **Billing warning:** Always test paid builds on a development/staging environment to avoid live-site charges.
+Record real signed-in interactions only. Do **not** hide authentication errors or fake integrations. Upload as Public or Unlisted YouTube (`< 5:00`).
+
+| Time | Scene | Spoken Script / Key Callout |
+| --- | --- | --- |
+| `0:00–0:35` | Title + Jira Global Page disclaimer | *"CareBridge Navigator is a non-emergency administrative care-navigation app on Atlassian Forge. It never diagnoses, triages emergencies, or sends data outside Atlassian."* |
+| `0:35–1:30` | Jira Global Page (`Dr. T — CareBridge Navigator`) & 4-bucket brief | Show Bucket 1 (verified JSM/Confluence sources), Bucket 2 (user-recorded tasks), Bucket 3 (unconfirmed AI suggestion), Bucket 4 (missing/unavailable context). Click a safe `Source` link. |
+| `1:30–2:15` | Jira Issue Panel & JSM Portal Panel on `CR2-4` | Show inner panels loading on synthetic `CR2-4` (noting `CR2-1`–`CR2-3` are untouched fixtures). |
+| `2:15–3:00` | Task ledger & Privacy Guard | First enter `patient@example.invalid` → show `DATA_MINIMIZATION_BLOCKED`. Then save a clean synthetic administrative task, refresh, and confirm persistence. |
+| `3:00–3:40` | Confluence Global Page & Content Action | Open a synthetic checklist page, trigger `⋯ → Link Care Guidance to CareBridge`, click **Link Guidance to CareBridge**, show sanitized confirmation notice. |
+| `3:40–4:25` | Rovo Agent (`CareBridge Care Navigator`) | Run read-only actions (`summarize-care-context`, `retrieve-care-knowledge`), showing source provenance, unverified banner, and zero automatic writes. |
+| `4:25–4:50` | Confirmation-gated JSM follow-up workflow | Show unchecked checkbox blocked, then cancel confirmation dialog (`Request not created`), highlighting `300s`/`600s` single-use approval protection. |
+
+- [ ] **Video recorded & uploaded (`< 5:00`, genuine product UI only)**
+
+---
+
+## 4. Owner Decisions & Repository Hygiene Gates
+
+- [ ] **Rotate Atlassian dev token:** Update `ATLASSIAN_EMAIL` & `ATLASSIAN_API_TOKEN` in AI Studio Settings → Secrets and verify `/api/carebridge/atlassian/verify` passes (currently HTTP `401`/`403`).
+- [ ] **Paid multi-product licensing decision:** Decide on `app.licensing.enabled: true` + `app.compatibility` (`jira.required: true`, `confluence.required: false`) and test via `forge lint` on dev before changing manifest.
+- [ ] **`write:jira-work` least-privilege check:** Run authenticated `forge lint` on a separate branch before removing.
+- [ ] **Separate `.data/population-health-state.json` hygiene commit:** Untrack/gitignore or pseudonymize the `11` pre-existing `@gmail.com` actor/recorder strings in `$.consents[].recordedBy` and `$.auditLogs[].actorId`.
+- [ ] **Production deploy gate:** Keep production on `21ad52b2` until explicit owner approval after dev acceptance.
+
+---
+
+## 5. Exact Partner Portal Submission Steps (Do NOT Submit Without Approval)
+
+1. Open **Distribution:** https://developer.atlassian.com/console/myapps/ffcf37e7-dc12-4199-9be4-363d7f477cda/distribution.
+2. Complete Partner identity verification, support email, and SLA.
+3. Configure licensing tier & compatibility (once decided; test paid builds only on staging/dev).
+4. Paste copy from `CAREBRIDGE_MARKETPLACE_LISTING.md`, all 9 scope justifications from `CAREBRIDGE_PERMISSION_JUSTIFICATION.md`, and reviewer instructions from `CAREBRIDGE_REVIEWER_TEST_GUIDE.md`.
+5. Link Privacy Policy & Terms of Service; confirm zero external egress (`Runs on Atlassian`).
+6. Upload the 3 brand graphics from `docs/marketplace/assets/`, all **5 genuine signed-in screenshots**, and the `< 5:00` demo video URL.
+7. Submit **only after explicit owner sign-off** and record the **real review ticket URL**.
