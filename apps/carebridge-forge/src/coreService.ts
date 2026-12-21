@@ -576,7 +576,7 @@ export async function buildCareReentryBriefInForge(
     try {
       const retrievedRequests = await adapters.fetchJsmRequests();
       requests = retrievedRequests.filter((req) => isMeaningfulCareSourceSummary(req.summary));
-      jsmAvailability = requests.length ? 'available' : retrievedRequests.length ? 'empty' : 'empty';
+      jsmAvailability = retrievedRequests.length ? 'available' : 'empty';
       if (retrievedRequests.length > requests.length) {
         missingOrUnavailableContext.push('Some recent JSM requests were omitted because their summaries were blank, generic, or too short to establish meaningful administrative context.');
       }
@@ -601,7 +601,7 @@ export async function buildCareReentryBriefInForge(
   try {
     const retrievedPages = await adapters.searchConfluencePages(sanitizeSearchQuery(opts?.query || 'care coordination follow-up'));
     pages = retrievedPages.filter(isRelevantCareKnowledgePage);
-    confluenceAvailability = pages.length ? 'available' : 'empty';
+    confluenceAvailability = retrievedPages.length ? 'available' : 'empty';
     if (retrievedPages.length > pages.length) {
       missingOrUnavailableContext.push('Generic project-management pages and pages without clear care-navigation relevance were excluded from verified sources.');
     }
