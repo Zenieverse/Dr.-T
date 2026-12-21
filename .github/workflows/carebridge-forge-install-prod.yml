@@ -72,8 +72,9 @@ jobs:
           forge settings set usage-analytics false
           forge settings set non-interactive on
 
-      - name: Validate manifest and production app identity
+      - name: Build Forge handlers and validate production app identity
         run: |
+          npm run build
           npm run validate:manifest
           forge lint --non-interactive
 
