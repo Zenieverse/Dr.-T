@@ -129,7 +129,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
             serviceDeskId: String(req.serviceDeskId || ''),
             requestTypeId: String(req.requestTypeId || ''),
             summary: String(
-              req.requestFieldValues?.find((f: any) => f.fieldId === 'summary')?.value || 'Care coordination request'
+              req.requestFieldValues?.find((f: any) => f.fieldId === 'summary')?.value || ''
             ),
             status: String(req.currentStatus?.status || 'Open'),
             createdDate: String(req.createdDate?.iso8601 || new Date().toISOString()),
@@ -152,7 +152,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
         serviceDeskId: String(req.serviceDeskId || ''),
         requestTypeId: String(req.requestTypeId || ''),
         summary: String(
-          req.requestFieldValues?.find((f: any) => f.fieldId === 'summary')?.value || 'Care coordination request'
+          req.requestFieldValues?.find((f: any) => f.fieldId === 'summary')?.value || ''
         ),
         status: String(req.currentStatus?.status || 'Open'),
         createdDate: String(req.createdDate?.iso8601 || new Date().toISOString()),

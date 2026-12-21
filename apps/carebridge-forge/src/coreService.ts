@@ -522,6 +522,28 @@ export async function createJsmFollowUpConfirmedInForge(
   };
 }
 
+function isMeaningfulCareSourceSummary(value: string): boolean {
+  const normalized = String(value || '').replace(/\\s+/g, ' ').trim();
+  if (normalized.length < 12) return false;
+  const generic = new Set([
+    'all', 'none', 'n/a', 'na', 'test', 'todo', 'to do', 'request',
+    'care coordination request', 'follow up', 'follow-up', 'help',
+  ]);
+  if (generic.has(normalized.toLowerCase())) return false;
+  return /[a-z]{3}/i.test(normalized) && normalized.split(' ').length >= 3;
+}
+
+function isRelevantCareKnowledgePage(page: ForgeConfluencePageSummary): boolean {
+  const title = String(page.title || '').toLowerCase();
+  const excerpt = String(page.excerpt || '').toLowerCase();
+  const combined = title + ' ' + excerpt;
+  // Generic PM templates are not clinical/care-navigation evidence.
+  if (/template\\s*-\\s*(status report|decision documentation|project plan)|project management/.test(combined)) {
+    return false;
+  }
+  return /care navigation|care coordination|follow.?up|care transition|discharge|patient support|clinical pathway|care plan|appointment coordination|healthcare access/.test(combined);
+}
+
 export async function buildCareReentryBriefInForge(
   adapters: CareBridgeForgeAdapters,
   opts?: { issueKey?: string; query?: string }
@@ -552,8 +574,12 @@ export async function buildCareReentryBriefInForge(
   } else {
     let requests: ForgeJsmRequestSummary[] = [];
     try {
-      requests = await adapters.fetchJsmRequests();
-      jsmAvailability = requests.length ? 'available' : 'empty';
+      const retrievedRequests = await adapters.fetchJsmRequests();
+      requests = retrievedRequests.filter((req) => isMeaningfulCareSourceSummary(req.summary));
+      jsmAvailability = retrievedRequests.length ? 'available' : 'empty';
+      if (retrievedRequests.length > requests.length) {
+        missingOrUnavailableContext.push('Some recent JSM requests were omitted because their summaries were blank, generic, or too short to establish meaningful administrative context.');
+      }
     } catch {
       jsmAvailability = 'unavailable';
       missingOrUnavailableContext.push('Jira Service Management requests are unavailable or access could not be confirmed. No request details were retrieved.');
@@ -573,8 +599,12 @@ export async function buildCareReentryBriefInForge(
   let pages: ForgeConfluencePageSummary[] = [];
   let confluenceAvailability: CareBridgeFourBucketBrief['sourceAvailability']['confluence'];
   try {
-    pages = await adapters.searchConfluencePages(sanitizeSearchQuery(opts?.query || ''));
-    confluenceAvailability = pages.length ? 'available' : 'empty';
+    const retrievedPages = await adapters.searchConfluencePages(sanitizeSearchQuery(opts?.query || 'care coordination follow-up'));
+    pages = retrievedPages.filter(isRelevantCareKnowledgePage);
+    confluenceAvailability = retrievedPages.length ? 'available' : 'empty';
+    if (retrievedPages.length > pages.length) {
+      missingOrUnavailableContext.push('Generic project-management pages and pages without clear care-navigation relevance were excluded from verified sources.');
+    }
   } catch {
     confluenceAvailability = 'unavailable';
     missingOrUnavailableContext.push('Confluence knowledge search is unavailable or access could not be confirmed. No guidance was retrieved.');
