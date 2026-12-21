@@ -523,5 +523,5 @@ test('Rovo read-back returns the exact saved task only within the signed-in acco
   });
   assert.deepEqual(isolated.lookup, { taskId: saved.id, found: false });
   assert.equal(isolated.userRecordedTasks.length, 0);
-  assert.match(isolated.missingInformation[0], /^No saved CareBridge task with ID .* was found in the signed-in user's workspace\\.$/);
+  assert.equal(isolated.missingInformation[0], `No saved CareBridge task with ID ${saved.id} was found in the signed-in user's workspace.`);
 });
