@@ -74,7 +74,19 @@ jobs:
           npm run test:all
           npm run build:ui
           npm run validate:manifest
-          forge lint --non-interactive
+
+      - name: Package Forge backend with production dependencies
+        run: |
+          set -euo pipefail
+          test -f dist/index.js
+          cp package.json dist/package.json
+          npm install --omit=dev --prefix ./dist --no-audit --no-fund
+          test -d dist/node_modules/@forge/api
+          test -d dist/node_modules/@forge/kvs
+          test -d dist/node_modules/@forge/resolver
+
+      - name: Run Forge lint
+        run: forge lint --non-interactive
 
       - name: Deploy explicitly to production
         run: |
