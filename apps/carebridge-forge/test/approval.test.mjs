@@ -476,3 +476,24 @@ test('sanitizes returned summary and openUrl after confirmed JSM follow-up creat
   assert.equal(created.openUrl, '');
 });
 
+
+
+test('care re-entry brief excludes generic JSM summaries and irrelevant Confluence templates', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequests = async () => [
+    { issueId: '1', issueKey: 'CR2-2', serviceDeskId: '2', requestTypeId: '6', summary: 'All', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-2' },
+    { issueId: '2', issueKey: 'CR2-3', serviceDeskId: '2', requestTypeId: '6', summary: '', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-3' },
+    { issueId: '3', issueKey: 'CR2-4', serviceDeskId: '2', requestTypeId: '6', summary: 'CareBridge non-emergency administrative follow-up coordination', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-4' },
+  ];
+  f.adapters.searchConfluencePages = async () => [
+    { id: '131277', title: 'Template - Status report', spaceKey: 'PM', excerpt: 'Project Management', openUrl: '/wiki/pages/131277', updatedAt: new Date().toISOString() },
+    { id: '200001', title: 'Care Coordination Follow-Up Checklist', spaceKey: 'CARE', excerpt: 'Administrative appointment coordination and follow-up continuity', openUrl: '/wiki/pages/200001', updatedAt: new Date().toISOString() },
+  ];
+  const brief = await buildCareReentryBriefInForge(f.adapters);
+  assert.deepEqual(brief.verifiedSourceInformation.map((item) => item.label), [
+    'JSM CR2-4 (To Do)',
+    'Confluence 200001 — Care Coordination Follow-Up Checklist',
+  ]);
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /blank, generic, or too short/.test(item)));
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /Generic project-management pages/.test(item)));
+});
