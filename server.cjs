@@ -188324,15 +188324,150 @@ var VALID_ATLASSIAN_HOST_REGEX = /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.atlassian\.n
 var VALID_CLOUD_ID_REGEX2 = /^[a-fA-F0-9-]{8,64}$/;
 function sanitizeCareBridgeErrorText(raw) {
   let clean = String(raw || "");
-  const envEmail = (process.env.ATLASSIAN_EMAIL || "").trim();
-  const envToken = (process.env.ATLASSIAN_API_TOKEN || "").trim();
-  if (envToken) {
-    clean = clean.split(envToken).join("[REDACTED_TOKEN]");
+  const rawEmail = process.env.ATLASSIAN_EMAIL || "";
+  const rawToken = process.env.ATLASSIAN_API_TOKEN || "";
+  const trimmedEmail = rawEmail.trim();
+  const trimmedToken = rawToken.trim();
+  if (rawToken) {
+    clean = clean.split(rawToken).join("[REDACTED_TOKEN]");
   }
-  if (envEmail) {
-    clean = clean.split(envEmail).join("[REDACTED_EMAIL]");
+  if (trimmedToken && trimmedToken !== rawToken) {
+    clean = clean.split(trimmedToken).join("[REDACTED_TOKEN]");
+  }
+  if (rawEmail && rawToken) {
+    const rawBasic = Buffer.from(`${rawEmail}:${rawToken}`, "utf8").toString("base64");
+    clean = clean.split(rawBasic).join("[REDACTED_BASIC]");
+  }
+  if (trimmedEmail && trimmedToken && (trimmedEmail !== rawEmail || trimmedToken !== rawToken)) {
+    const trimmedBasic = Buffer.from(`${trimmedEmail}:${trimmedToken}`, "utf8").toString("base64");
+    clean = clean.split(trimmedBasic).join("[REDACTED_BASIC]");
+  }
+  if (rawEmail) {
+    clean = clean.split(rawEmail).join("[REDACTED_EMAIL]");
+  }
+  if (trimmedEmail && trimmedEmail !== rawEmail) {
+    clean = clean.split(trimmedEmail).join("[REDACTED_EMAIL]");
   }
   return clean.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "Bearer [REDACTED]").replace(/Basic\s+[A-Za-z0-9+/=]+/gi, "Basic [REDACTED]").replace(/AIza[0-9A-Za-z_-]+/g, "[REDACTED]").replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]").slice(0, 260);
+}
+function inspectEnvVarFormat(key, rawValue) {
+  if (rawValue === void 0 || rawValue.length === 0) {
+    return {
+      key,
+      present: false,
+      length: 0,
+      trimmedLength: 0,
+      hasLeadingOrTrailingWhitespace: false,
+      hasInternalWhitespace: false,
+      hasNewlineOrCr: false,
+      hasControlChars: false,
+      hasNonAscii: false,
+      hasSurroundingQuotes: false,
+      hasBackticks: false,
+      hasKeyPrefix: false,
+      hasAuthSchemePrefix: false,
+      anomalies: ["missing"]
+    };
+  }
+  const trimmed = rawValue.trim();
+  const hasLeadingOrTrailingWhitespace = rawValue !== trimmed;
+  const hasInternalWhitespace = /\s/.test(trimmed);
+  const hasNewlineOrCr = /[\r\n]/.test(rawValue);
+  const hasControlChars = /[\x00-\x1f\x7f]/.test(rawValue);
+  const hasNonAscii = /[^\x20-\x7e]/.test(rawValue);
+  const hasSurroundingQuotes = trimmed.startsWith('"') && trimmed.endsWith('"') || trimmed.startsWith("'") && trimmed.endsWith("'");
+  const hasBackticks = trimmed.includes("`");
+  const hasKeyPrefix = new RegExp(`^${key}=`, "i").test(trimmed);
+  const hasAuthSchemePrefix = /^(Bearer|Basic)\s+/i.test(trimmed);
+  const anomalies = [];
+  if (trimmed.length === 0) anomalies.push("whitespace_only");
+  if (hasLeadingOrTrailingWhitespace) anomalies.push("leading_or_trailing_whitespace");
+  if (hasInternalWhitespace) anomalies.push("internal_whitespace");
+  if (hasNewlineOrCr) anomalies.push("newline_or_carriage_return");
+  if (hasControlChars) anomalies.push("control_characters");
+  if (hasNonAscii) anomalies.push("non_ascii_characters");
+  if (hasSurroundingQuotes) anomalies.push("surrounding_quotes");
+  if (hasBackticks) anomalies.push("backticks_detected");
+  if (hasKeyPrefix) anomalies.push("key_name_prefix");
+  if (hasAuthSchemePrefix) anomalies.push("auth_scheme_prefix");
+  const diag = {
+    key,
+    present: true,
+    length: rawValue.length,
+    trimmedLength: trimmed.length,
+    hasLeadingOrTrailingWhitespace,
+    hasInternalWhitespace,
+    hasNewlineOrCr,
+    hasControlChars,
+    hasNonAscii,
+    hasSurroundingQuotes,
+    hasBackticks,
+    hasKeyPrefix,
+    hasAuthSchemePrefix,
+    anomalies
+  };
+  if (key === "ATLASSIAN_SITE_URL") {
+    let hostname = null;
+    try {
+      const candidate = hasSurroundingQuotes ? trimmed.slice(1, -1) : trimmed;
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "https:" && VALID_ATLASSIAN_HOST_REGEX.test(parsed.hostname)) {
+        hostname = parsed.hostname.toLowerCase();
+      } else {
+        anomalies.push("unexpected_site_url_format");
+      }
+    } catch {
+      anomalies.push("unparseable_site_url");
+    }
+    diag.siteHostname = hostname;
+  }
+  if (key === "ATLASSIAN_EMAIL" && trimmed.length > 0 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
+    anomalies.push("invalid_email_format");
+  }
+  if (key === "ATLASSIAN_API_TOKEN") {
+    if (trimmed.startsWith("ATATT")) {
+      diag.tokenFormat = "classic_atatt";
+    } else if (trimmed.startsWith("ATSTT")) {
+      diag.tokenFormat = "scoped_atstt";
+      anomalies.push("scoped_token_prefix_detected");
+    } else {
+      diag.tokenFormat = "other";
+      anomalies.push("non_classic_token_prefix");
+    }
+    if (trimmed.includes(":")) {
+      anomalies.push("contains_colon");
+    }
+  }
+  return diag;
+}
+function buildCareBridgeConfigDiagnostics(params) {
+  const siteDiag = inspectEnvVarFormat("ATLASSIAN_SITE_URL", process.env.ATLASSIAN_SITE_URL);
+  const emailDiag = inspectEnvVarFormat("ATLASSIAN_EMAIL", process.env.ATLASSIAN_EMAIL);
+  const tokenDiag = inspectEnvVarFormat("ATLASSIAN_API_TOKEN", process.env.ATLASSIAN_API_TOKEN);
+  const variables = [siteDiag, emailDiag, tokenDiag];
+  const isOauth = Boolean(params?.oauthBearerProvided && params?.oauthCloudIdProvided);
+  const allEnvPresent = siteDiag.present && emailDiag.present && tokenDiag.present;
+  const authMethod = isOauth ? "oauth_bearer" : allEnvPresent ? "basic_classic_env" : "none";
+  const credentialSource = isOauth ? "oauth_header" : allEnvPresent ? "process_env" : "none";
+  let siteHostname = siteDiag.siteHostname || null;
+  if (!siteHostname && params?.siteUrl) {
+    try {
+      const parsed = new URL(params.siteUrl);
+      if (VALID_ATLASSIAN_HOST_REGEX.test(parsed.hostname)) {
+        siteHostname = parsed.hostname.toLowerCase();
+      }
+    } catch {
+      siteHostname = null;
+    }
+  }
+  return {
+    authMethod,
+    credentialSource,
+    siteHostname,
+    hasFormattingAnomalies: variables.some((v3) => v3.anomalies.some((a25) => a25 !== "missing")),
+    variables,
+    checkedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
 }
 function validateCareBridgeSiteUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== "string") return null;
@@ -188383,12 +188518,12 @@ function resolveCareBridgeAtlassianConnection(params) {
       accountLabel: "Atlassian OAuth Bearer Session"
     };
   }
-  const envSite = (process.env.ATLASSIAN_SITE_URL || "").trim();
-  const envEmail = (process.env.ATLASSIAN_EMAIL || "").trim();
-  const envToken = (process.env.ATLASSIAN_API_TOKEN || "").trim();
-  if (envSite && envEmail && envToken) {
-    const validatedSite = validateCareBridgeSiteUrl(envSite);
-    const basic = Buffer.from(`${envEmail}:${envToken}`).toString("base64");
+  const rawSite = process.env.ATLASSIAN_SITE_URL || "";
+  const rawEmail = process.env.ATLASSIAN_EMAIL || "";
+  const rawToken = process.env.ATLASSIAN_API_TOKEN || "";
+  if (rawSite.trim() && rawEmail.length > 0 && rawToken.length > 0) {
+    const validatedSite = validateCareBridgeSiteUrl(rawSite);
+    const basic = Buffer.from(`${rawEmail}:${rawToken}`, "utf8").toString("base64");
     return {
       mode: "live_env",
       siteUrl: validatedSite,
@@ -188532,10 +188667,11 @@ async function fetchJsmServiceDesks(params) {
     params.fetchImpl
   );
   if (!desksResp.ok) {
+    const mappedStatus = desksResp.status === 401 ? 401 : desksResp.status === 403 ? 403 : desksResp.status === 404 ? 404 : 502;
     throw new CareBridgeBoundaryError(
-      desksResp.status === 401 || desksResp.status === 403 ? 403 : 502,
-      "JSM_PERMISSION_OR_API_ERROR",
-      `Jira Service Management Service Desk lookup returned HTTP ${desksResp.status}. Verify read:servicedesk-request permission and project access.`
+      mappedStatus,
+      desksResp.status === 401 ? "JSM_UNAUTHORIZED" : "JSM_PERMISSION_OR_API_ERROR",
+      `Jira Service Management Service Desk lookup returned HTTP ${desksResp.status}. Verify classic API token authentication, read:servicedesk-request permission, and project access.`
     );
   }
   const desksJson = await desksResp.json();
@@ -188589,9 +188725,10 @@ async function fetchJsmRequests(params) {
     params.fetchImpl
   );
   if (!resp.ok) {
+    const mappedStatus = resp.status === 401 ? 401 : resp.status === 403 ? 403 : resp.status === 404 ? 404 : 502;
     throw new CareBridgeBoundaryError(
-      resp.status === 401 || resp.status === 403 ? 403 : 502,
-      "JSM_API_ERROR",
+      mappedStatus,
+      resp.status === 401 ? "JSM_UNAUTHORIZED" : "JSM_API_ERROR",
       `Jira Service Management returned HTTP ${resp.status}.`
     );
   }
@@ -188873,10 +189010,11 @@ async function createJsmFollowUpRequestConfirmed(params) {
     params.fetchImpl
   );
   if (!resp.ok) {
+    const mappedStatus = resp.status === 401 ? 401 : resp.status === 403 ? 403 : resp.status === 404 ? 404 : 502;
     throw new CareBridgeBoundaryError(
-      resp.status === 401 || resp.status === 403 ? 403 : 502,
-      "JSM_CREATE_FAILED",
-      `Jira Service Management request creation returned HTTP ${resp.status}. Verify write:servicedesk-request scope and portal permissions.`
+      mappedStatus,
+      resp.status === 401 ? "JSM_UNAUTHORIZED" : "JSM_CREATE_FAILED",
+      `Jira Service Management request creation returned HTTP ${resp.status}. Verify authentication, write:servicedesk-request scope, and portal permissions.`
     );
   }
   const created = await resp.json();
@@ -188921,9 +189059,10 @@ async function searchConfluenceCareKnowledge(params) {
     params.fetchImpl
   );
   if (!resp.ok) {
+    const mappedStatus = resp.status === 401 ? 401 : resp.status === 403 ? 403 : resp.status === 404 ? 404 : 502;
     throw new CareBridgeBoundaryError(
-      resp.status === 401 || resp.status === 403 ? 403 : 502,
-      "CONFLUENCE_API_ERROR",
+      mappedStatus,
+      resp.status === 401 ? "CONFLUENCE_UNAUTHORIZED" : "CONFLUENCE_API_ERROR",
       `Confluence REST API returned HTTP ${resp.status}.`
     );
   }
@@ -188942,7 +189081,18 @@ async function searchConfluenceCareKnowledge(params) {
       excerpt: String(page.excerpt || page.body?.storage?.value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 280) || "Authorized Confluence knowledge article.",
       lastUpdated: String(page.version?.when || page.createdAt || (/* @__PURE__ */ new Date()).toISOString()),
       author: page.version?.by?.displayName ? String(page.version.by.displayName) : void 0,
-      url: rawWebUi.startsWith("http") ? rawWebUi : `${webBase}${webUi}`,
+      url: (() => {
+        if (rawWebUi.startsWith("https://")) {
+          try {
+            const parsed = new URL(rawWebUi);
+            if (parsed.protocol === "https:" && !parsed.username && !parsed.password && VALID_ATLASSIAN_HOST_REGEX.test(parsed.hostname)) {
+              return rawWebUi;
+            }
+          } catch {
+          }
+        }
+        return `${webBase}${webUi}`;
+      })(),
       dataOrigin: "live_confluence"
     };
   });
@@ -188993,6 +189143,11 @@ async function verifyCareBridgeAtlassianConnection(params) {
       checks[idx] = { ...checks[idx], outcome, detail: sanitizeCareBridgeErrorText(detail) };
     }
   };
+  const configDiagnostics = buildCareBridgeConfigDiagnostics({
+    oauthBearerProvided: Boolean(params?.oauthBearerToken?.trim()),
+    oauthCloudIdProvided: Boolean(params?.oauthCloudId?.trim()),
+    siteUrl: params?.siteUrlHint || expectedSiteUrl
+  });
   const buildFailReport = (status, safeError, extra) => ({
     status,
     verifiedAt,
@@ -189004,6 +189159,7 @@ async function verifyCareBridgeAtlassianConnection(params) {
     expectedRequestTypeName,
     allChecksPassed: false,
     safeError,
+    configDiagnostics,
     checks,
     ...extra
   });
@@ -189053,10 +189209,11 @@ async function verifyCareBridgeAtlassianConnection(params) {
     setCheck("credentials", "FAILED", msg);
     return buildFailReport("Unavailable", msg, { siteUrl: configuredSiteUrl });
   }
+  const anomalySummary = configDiagnostics.variables.filter((v3) => v3.anomalies.some((a25) => a25 !== "missing")).map((v3) => `${v3.key}: ${v3.anomalies.filter((a25) => a25 !== "missing").join(", ")}`).join("; ");
   setCheck(
     "credentials",
     "VERIFIED",
-    `Credentials resolved server-side from process.env for ${configuredSiteUrl} with HTTPS host & redirect lock.`
+    anomalySummary ? `Credentials resolved server-side from ${configDiagnostics.credentialSource} (${configDiagnostics.authMethod}) for ${configuredSiteUrl}; formatting anomalies flagged: ${anomalySummary}.` : `Credentials resolved server-side from ${configDiagnostics.credentialSource} (${configDiagnostics.authMethod}) for ${configuredSiteUrl} with HTTPS host & redirect lock.`
   );
   const baseUrl = resolveJsmApiBase(config);
   const mapHttpStatus = (code) => code === 401 ? "Unauthorized" : code === 403 ? "Permission Denied" : "Unavailable";
@@ -189068,9 +189225,24 @@ async function verifyCareBridgeAtlassianConnection(params) {
     );
     if (!meResp.ok) {
       const status = mapHttpStatus(meResp.status);
-      const errMsg = `Atlassian authentication check returned HTTP ${meResp.status} (${status}).`;
+      const upstreamReasonRaw = meResp.headers?.get?.("x-seraph-loginreason") || "";
+      const upstreamReason = upstreamReasonRaw ? sanitizeCareBridgeErrorText(upstreamReasonRaw).slice(0, 80) : void 0;
+      const upstreamTraceRaw = meResp.headers?.get?.("atl-traceid") || meResp.headers?.get?.("x-arequestid") || "";
+      const upstreamTraceId = upstreamTraceRaw ? sanitizeCareBridgeErrorText(upstreamTraceRaw).slice(0, 80) : void 0;
+      const upstreamErrorCode = meResp.status === 401 ? "ATLASSIAN_AUTH_REJECTED" : meResp.status === 403 ? "ATLASSIAN_FORBIDDEN" : "ATLASSIAN_HTTP_ERROR";
+      const detailParts = [`Atlassian authentication check returned HTTP ${meResp.status} (${status}).`];
+      if (upstreamReason) detailParts.push(`Upstream reason: ${upstreamReason}.`);
+      if (upstreamTraceId) detailParts.push(`Trace ID: ${upstreamTraceId}.`);
+      if (anomalySummary) detailParts.push(`Formatting anomalies detected: ${anomalySummary}.`);
+      const errMsg = detailParts.join(" ");
       setCheck("authentication", "FAILED", errMsg);
-      return buildFailReport(status, errMsg, { siteUrl: configuredSiteUrl });
+      return buildFailReport(status, errMsg, {
+        siteUrl: configuredSiteUrl,
+        upstreamStatus: meResp.status,
+        upstreamErrorCode,
+        upstreamReason,
+        upstreamTraceId
+      });
     }
     const meData = await meResp.json();
     if (!meData.accountId || meData.active === false) {
@@ -189330,6 +189502,7 @@ async function verifyCareBridgeAtlassianConnection(params) {
     requestTypeCreatable,
     requestTypeRequiredFields,
     allChecksPassed: true,
+    configDiagnostics,
     checks
   };
 }
@@ -189692,6 +189865,11 @@ function registerCareBridgeRoutes(app2, getGemini2, options) {
           accountLabel,
           forgeManifestPath: "apps/carebridge-forge/manifest.yml"
         },
+        configDiagnostics: buildCareBridgeConfigDiagnostics({
+          oauthBearerProvided: typeof req.headers["x-atlassian-access-token"] === "string" && Boolean(req.headers["x-atlassian-access-token"].trim()),
+          oauthCloudIdProvided: typeof req.headers["x-atlassian-cloud-id"] === "string" && Boolean(req.headers["x-atlassian-cloud-id"].trim()),
+          siteUrl: resolvedSite
+        }),
         safeguards: {
           nonDiagnosticOnly: true,
           phiMinimizedByDefault: true,
@@ -190313,10 +190491,12 @@ function registerCareBridgeRoutes(app2, getGemini2, options) {
           const aiOut = await runCareBridgeAiAssist(
             {
               actionType: "followup_status_summary",
-              prompt: sanitizeText(
-                body.prompt || `Summarize the current administrative status (${currentStatus}) for JSM request ${requestKey} ("${sanitizedSummary}"), list any missing admin details, and draft a concise human-reviewed administrative follow-up note.`,
-                800
-              ),
+              prompt: scanAndRedactCareBridgePhi(
+                sanitizeText(
+                  body.prompt || `Summarize the current administrative status (${currentStatus}) for JSM request ${requestKey} ("${sanitizedSummary}"), list any missing admin details, and draft a concise human-reviewed administrative follow-up note.`,
+                  800
+                )
+              ).redactedText,
               geminiConsentGranted: true,
               rovoConsentGranted: true,
               navigationContext: `JSM Follow-Up ${requestKey} (CR2)`,

@@ -39,9 +39,11 @@ import {
   scrubIdentifiableDetailsForExternalAi,
 } from '../src/server/carebridgeAiService';
 import {
+  buildCareBridgeConfigDiagnostics,
   CareBridgeBoundaryError,
   createJsmFollowUpRequestConfirmed,
   fetchJsmRequestByKey,
+  fetchJsmRequests,
   fetchJsmServiceDesks,
   minimizePayloadForJsm,
   resolveCareBridgeAtlassianConnection,
@@ -723,12 +725,86 @@ async function main() {
       assert.equal(wrongNameReport.status, 'Unavailable');
       assert.equal(wrongNameReport.allChecksPassed, false);
 
-      // State: Unauthorized
+      // State: Unauthorized with upstream reason & trace headers preserved without leaking token/Base64
       const unauthReport = await verifyCareBridgeAtlassianConnection({
-        fetchImpl: async () => new Response('{}', { status: 401 }),
+        fetchImpl: async () =>
+          new Response('Client must be authenticated', {
+            status: 401,
+            headers: {
+              'x-seraph-loginreason': 'AUTHENTICATED_FAILED',
+              'atl-traceid': 'trace-test-401',
+            },
+          }),
       });
       assert.equal(unauthReport.status, 'Unauthorized');
       assert.equal(unauthReport.allChecksPassed, false);
+      assert.equal(unauthReport.upstreamStatus, 401);
+      assert.equal(unauthReport.upstreamErrorCode, 'ATLASSIAN_AUTH_REJECTED');
+      assert.equal(unauthReport.upstreamReason, 'AUTHENTICATED_FAILED');
+      assert.equal(unauthReport.upstreamTraceId, 'trace-test-401');
+      assert.equal(unauthReport.configDiagnostics?.authMethod, 'basic_classic_env');
+      assert.equal(unauthReport.configDiagnostics?.siteHostname, 'zenieverse.atlassian.net');
+      assert.ok(!JSON.stringify(unauthReport).includes('SUPER_SECRET_API_TOKEN_999'));
+      assert.ok(!JSON.stringify(unauthReport).includes('secret-admin@zenieverse.test'));
+
+      // Formatting anomaly diagnostics detect quotes, prefixes, whitespace, newlines & scoped token without leaking values
+      const rawBadToken = ' ATLASSIAN_API_TOKEN="ATSTT_SECRET_VALUE_XYZ"\n';
+      process.env.ATLASSIAN_API_TOKEN = rawBadToken;
+      const badDiag = buildCareBridgeConfigDiagnostics();
+      const tokenDiag = badDiag.variables.find((v) => v.key === 'ATLASSIAN_API_TOKEN')!;
+      assert.equal(badDiag.hasFormattingAnomalies, true);
+      assert.equal(tokenDiag.present, true);
+      assert.equal(tokenDiag.hasLeadingOrTrailingWhitespace, true);
+      assert.equal(tokenDiag.hasNewlineOrCr, true);
+      assert.equal(tokenDiag.hasKeyPrefix, true);
+      assert.equal(tokenDiag.length, rawBadToken.length);
+      assert.ok(!JSON.stringify(badDiag).includes('ATSTT_SECRET_VALUE_XYZ'));
+
+      // Scoped vs classic token classification & Base64 redaction
+      process.env.ATLASSIAN_API_TOKEN = 'ATATT3xClassicFakeTokenForTest';
+      const classicDiag = buildCareBridgeConfigDiagnostics();
+      assert.equal(classicDiag.variables.find((v) => v.key === 'ATLASSIAN_API_TOKEN')?.tokenFormat, 'classic_atatt');
+      const rawBasicPair = Buffer.from('secret-admin@zenieverse.test:ATATT3xClassicFakeTokenForTest', 'utf8').toString('base64');
+      const scrubbedPair = sanitizeCareBridgeErrorText(`header leaked ${rawBasicPair} here`);
+      assert.ok(!scrubbedPair.includes(rawBasicPair));
+      assert.ok(!scrubbedPair.includes('ATATT3xClassicFakeTokenForTest'));
+
+      // Restore clean test token and verify upstream 401 is preserved across JSM/Confluence adapters
+      process.env.ATLASSIAN_API_TOKEN = 'SUPER_SECRET_API_TOKEN_999';
+      const liveCfg = resolveCareBridgeAtlassianConnection();
+      const fetch401: typeof fetch = async () => new Response('{}', { status: 401 });
+      await assert.rejects(
+        () => fetchJsmServiceDesks({ config: liveCfg, fetchImpl: fetch401 }),
+        (err: any) => err instanceof CareBridgeBoundaryError && err.statusCode === 401 && err.code === 'JSM_UNAUTHORIZED'
+      );
+      await assert.rejects(
+        () => fetchJsmRequests({ config: liveCfg, fetchImpl: fetch401 }),
+        (err: any) => err instanceof CareBridgeBoundaryError && err.statusCode === 401 && err.code === 'JSM_UNAUTHORIZED'
+      );
+      await assert.rejects(
+        () =>
+          createJsmFollowUpRequestConfirmed({
+            config: liveCfg,
+            serviceDeskId: '2',
+            requestTypeId: '5',
+            summary: 'Confirm scheduling',
+            minimalNote: 'Administrative follow-up.',
+            jsmConsentGranted: true,
+            userConfirmed: true,
+            fetchImpl: fetch401,
+          }),
+        (err: any) => err instanceof CareBridgeBoundaryError && err.statusCode === 401 && err.code === 'JSM_UNAUTHORIZED'
+      );
+      await assert.rejects(
+        () =>
+          searchConfluenceCareKnowledge({
+            config: liveCfg,
+            queryText: 'status',
+            confluenceReadConsent: true,
+            fetchImpl: fetch401,
+          }),
+        (err: any) => err instanceof CareBridgeBoundaryError && err.statusCode === 401 && err.code === 'CONFLUENCE_UNAUTHORIZED'
+      );
 
       // State: Permission Denied
       const deniedReport = await verifyCareBridgeAtlassianConnection({

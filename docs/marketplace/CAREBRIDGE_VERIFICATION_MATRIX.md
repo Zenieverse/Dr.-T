@@ -1,6 +1,6 @@
 # CareBridge Navigator — Verification Matrix
 
-**Date:** 2026-12-19 (UTC: `2026-12-20T02:46Z`)  
+**Date:** 2026-12-19 (UTC: `2026-12-20T03:56Z`)  
 **Remote `main` HEAD:** `318693ebcdbc9427a5f51f8808740ce6aab93e80` (`2026-12-19T12:02:33Z`)  
 **Dedicated CareBridge CI:** **`CareBridge Forge Verification`** run **#128** (`50484923311`) — **`completed/success`**  
 **Production Forge Deploy SHA:** `21ad52b2a26348f2a9cb258d170468f0708862ff` (`50439172847`)
@@ -49,16 +49,19 @@
 
 ---
 
-## 4. Live Atlassian Acceptance & Dev-Server Checks (`2026-12-20T02:46Z`)
+## 4. Live Atlassian Acceptance & Phase 4 Verification (`2026-12-20T03:56Z`, Active Server `PID 944`)
+
+*No credential values, token fragments, or Base64 encodings were logged or exposed. Fresh `tsx server.ts` worker (`PID 944`, parent `PID 932`, started `2026-12-20T03:56:10Z`) confirmed `configDiagnostics` live (`authMethod: "basic_classic_env"`, `credentialSource: "process_env"`, `siteHostname: "zenieverse.atlassian.net"`, `hasFormattingAnomalies: false`; `ATLASSIAN_SITE_URL` len `33`, `ATLASSIAN_EMAIL` len `20` clean ASCII, `ATLASSIAN_API_TOKEN` len `192`, all `anomalies: []`). **Diagnostic caveat:** per Atlassian docs, `ATATT3...` covers both classic and scoped personal user API tokens (`ATSTT3...` is for service account tokens).*
 
 | Acceptance Item | Observed Evidence | Status |
 | --- | --- | --- |
-| Dev server `/api/health` & `/api/vitalgarden/status` | Both HTTP `200` (`status: ok`, `state: LIVE_READY`) | **PASS** |
-| Dev server `/api/carebridge/status` | HTTP `200`, `atlassianConfigured: true`, `connectionStatus: "Configured (Unverified)"` | **CONFIGURED (UNVERIFIED)** |
-| Dev server `/api/carebridge/atlassian/verify` | `allChecksPassed: false`, `status: "Unauthorized"`, `GET /rest/api/3/myself` → **HTTP 401** | **BLOCKED (HTTP 401)** |
-| Dev server `GET /api/carebridge/atlassian/jsm/desks` | Express **HTTP 403** wrapping upstream Atlassian **HTTP 401** | **BLOCKED (Upstream HTTP 401)** |
-| Dev server `GET /api/carebridge/atlassian/jsm/requests/CR2-4` | **HTTP 401** (`JSM_REQUEST_LOOKUP_FAILED`) | **BLOCKED (HTTP 401)** |
-| Dev server `GET /api/carebridge/atlassian/confluence/pages?consentGranted=true&q=status` | **HTTP 403** (`CONFLUENCE_API_ERROR`) | **BLOCKED (HTTP 403)** |
+| Application Basic Auth audit (`carebridgeAtlassianService.ts` / `carebridgeService.ts` / `server.ts`) | Correct RFC 7617 `Basic base64(rawEmail:rawToken)` over HTTPS to `*.atlassian.net` with `redirect: 'manual'`; no stale fallback; no frontend `x-atlassian-access-token` override; zero `.env` files on disk; zero secret/Base64/hash logging | **PASS (No Code Defect)** |
+| Owner-reported token UI state (`id.atlassian.com`) | Token `CareBridge`, Created `20 December 2026`, Expiry `20 December 2027`, **Last accessed: `Never accessed`**, action `Revoke`; owner reports secret saved in Dr. T AI Studio project and server restarted | **EVIDENCE RECORDED** |
+| Dev server `/api/health` & `/api/carebridge/status` | HTTP `200` (`PID 944`, `03:56:10Z`); `atlassianConfigured: true`, `connectionStatus: "Configured (Unverified)"`, `hasFormattingAnomalies: false` *(independent local `curl` HTTP status was not supplied in chat)* | **PASS (Diagnostics Clean; Auth Unverified)** |
+| `GET /api/carebridge/atlassian/verify` (`zenieverse.atlassian.net/rest/api/3/myself`) | Express wrapper HTTP `200`, `status: "Unauthorized"`, `allChecksPassed: false`, **`upstreamStatus: 401`**, `upstreamErrorCode: "ATLASSIAN_AUTH_REJECTED"`, `upstreamReason: "AUTHENTICATED_FAILED"`, **`upstreamTraceId: "deb91ff7d7a748d3bdaa047e7a8ed1e5"`** | **FAIL (Upstream HTTP 401 — BLOCKED)** |
+| Scoped-token gateway probe (`03:42Z`, `cloudId: 871efd2f-08cf-4eaf-bd18-c4da4ce78d2b`) | Preserved `03:42Z` probe: `GET https://api.atlassian.com/ex/jira/{cloudId}/rest/api/3/myself` → **HTTP `401`** (`{"code":401,"message":"Unauthorized"}`, trace `293633d8a71045e786b4d064d2b55561`); `/rest/servicedeskapi/servicedesk?limit=5` → **HTTP `401`** (trace `fe4546e7c22545ecb4eec1e1fb2beee4`) | **FAIL (Rejected on Both Hosts)** |
+| Jira `CR2-4`, JSM desks, JSM `CR2-4`, Confluence search, Rovo, TTL | **Stopped** immediately after `HTTP 401 AUTHENTICATED_FAILED` per recovery rule *(prior `03:36Z` check verified `jsm/desks` HTTP `401 JSM_UNAUTHORIZED`, `CR2-4` HTTP `401 JSM_REQUEST_LOOKUP_FAILED`, Confluence HTTP `403 CONFLUENCE_API_ERROR`)* | **BLOCKED (Awaiting Auth)** |
+| Preserved trace history (`03:32Z`–`03:42Z`) | Site `/myself` traces: `c55ba560dccc4ccc954cf9778932f1dc` (`03:32Z`), `560adf15e1ca43bc9afcbb7e8a6e4520` (`03:36Z`), `3a377ace0c7b42c897337a4d26ee6485` (`03:39Z`), `ac22fe6524fa4850999f273b8c13dc25` (`03:42Z`); Confluence `403` trace: `304a087865d64f40b19f102ba9256cc4` (`03:32Z`) | **HISTORICAL EVIDENCE** |
 | A. Jira inner issue panel (`CR2-4`) | Requires signed-in browser test & screenshot | **BLOCKED (Owner Browser)** |
 | B. JSM inner portal panel (`CR2-4`) & approval-gated creation | Requires signed-in browser test & screenshot | **BLOCKED (Owner Browser)** |
 | C. Confluence global page & `Link Care Guidance to CareBridge` content action | Requires signed-in browser test & screenshot | **BLOCKED (Owner Browser)** |

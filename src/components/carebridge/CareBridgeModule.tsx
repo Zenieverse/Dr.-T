@@ -483,6 +483,16 @@ export const CareBridgeModule: React.FC<CareBridgeModuleProps> = ({ setActiveTab
           </div>
         </div>
 
+        {bundle.integration.isSampleSandboxActive && (
+          <div
+            role="status"
+            className="mt-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed"
+          >
+            <strong className="font-semibold">Synthetic Sample Preview Sandbox Active:</strong>{' '}
+            Local demonstration fixtures only — <strong className="font-semibold">not</strong> live Jira, Jira Service Management, Confluence, or Rovo API results. Live Atlassian status remains honestly labeled above ({verifyingConnection ? 'Verifying...' : connectionDisplayStatus}), sample fixtures stay out of Verified Source Information, and human approval is required before any follow-up write action.
+          </div>
+        )}
+
         {/* Horizontal scrollable section tabs on mobile/iPad, clean multi-item bar on desktop */}
         <nav
           aria-label="CareBridge sections"

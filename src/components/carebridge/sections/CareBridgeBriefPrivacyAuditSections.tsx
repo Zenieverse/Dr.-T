@@ -187,6 +187,11 @@ export const CareReentryBriefSection: React.FC<BriefSectionProps> = ({
               )}
             </section>
           </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-700 leading-relaxed">
+            <strong className="font-semibold text-slate-900">Human Approval Required &amp; Non-Clinical Scope:</strong>{' '}
+            Verified Atlassian sources (Bucket 1), user-recorded tasks (Bucket 2), unconfirmed AI suggestions (Bucket 3), and missing/unavailable context (Bucket 4) remain strictly separated. CareBridge is non-diagnostic and non-emergency, and never executes consequential follow-up writes without explicit human review, payload preview, and confirmation.
+          </div>
         </div>
       )}
     </div>

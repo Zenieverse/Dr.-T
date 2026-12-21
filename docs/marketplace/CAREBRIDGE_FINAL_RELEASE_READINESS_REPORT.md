@@ -1,6 +1,6 @@
 # CareBridge Navigator — Final Release Readiness Report
 
-**Date:** 2026-12-19 (UTC: `2026-12-20T02:46Z`)  
+**Date:** 2026-12-19 (UTC: `2026-12-20T03:56Z`)  
 **Product / Publisher:** CareBridge Navigator / Zenieverse (`Zen Zen`)  
 **Repository:** `https://github.com/Zenieverse/Dr.-T`  
 **Branch / Remote HEAD:** `main` at **`318693ebcdbc9427a5f51f8808740ce6aab93e80`** (`2026-12-19T12:02:33Z`)  
@@ -17,7 +17,7 @@
 | Gate | Status | Basis |
 | --- | --- | --- |
 | **CODE COMPLETE** | **PASS (Synced to `main`)** | Commit `318693ebcdbc9427a5f51f8808740ce6aab93e80` is pushed to GitHub `main` and passed **`CareBridge Forge Verification` run #128** (`50484923311`, all 10 build/test/manifest steps). Local hardening, 4 new regression tests, and docs are on `main`. *(Only these post-sync release documentation updates await the next doc-only push.)* |
-| **INTEGRATION VERIFIED** | **BLOCKED / PARTIAL** | Fresh read-only dev-server REST checks (`2026-12-20T02:46Z`) returned upstream **HTTP 401 (`Unauthorized`)** on `/api/carebridge/atlassian/verify` and `CR2-4`, Express **HTTP 403** (wrapping upstream **HTTP 401**) on desks, and **HTTP 403** (`CONFLUENCE_API_ERROR`) on Confluence. Signed-in Jira issue panel, JSM portal panel (`CR2-4`), Confluence global page/action, independent `CB-TASK-TEST-001` read-back, live TTL (`300s`/`600s`) & `FAIL_IF_EXISTS` tests, and live Rovo agent + 4 actions remain **BLOCKED / OPEN** pending valid secrets and signed-in browser testing. |
+| **INTEGRATION VERIFIED** | **BLOCKED** | Post-save Phase 4 check (`2026-12-20T03:56Z`, `PID 944`) confirmed clean runtime diagnostics (`basic_classic_env`, len `33`/`20`/`192`, `hasFormattingAnomalies: false`), yet `GET /api/carebridge/atlassian/verify` **still returned upstream HTTP `401 AUTHENTICATED_FAILED` (trace `deb91ff7d7a748d3bdaa047e7a8ed1e5`)**. Downstream Jira/JSM/Confluence/Rovo/TTL checks remain **STOPPED / BLOCKED** pending Atlassian administrator policy review and confirmed upstream HTTP `200`. |
 | **SUBMISSION READY** | **NOT READY** | Blocked by live integration acceptance, authenticated `forge lint`, owner decision on Paid multi-product licensing (`app.licensing`/`app.compatibility`) and `write:jira-work`, **5 genuine signed-in product screenshots**, and **under-5-minute demo video**. |
 | **MARKETPLACE SUBMITTED** | **NOT SUBMITTED** | Partner Portal distribution page not yet submitted; no Marketplace listing URL or review ticket URL exists. |
 | **PRODUCTION RELEASED** | **GATED (Older Commit Live)** | Production Forge runs **`21ad52b2`** (`50439172847`). Do **not** deploy `318693eb` or later commits without explicit owner approval. |
@@ -53,19 +53,34 @@ Total files touched: `19` (`+1,442 / -1,080` lines), including 3 image renames i
 
 ---
 
-## 2. Live Atlassian Authentication Check (`2026-12-20T02:46Z`)
+## 2. Atlassian Authentication Root-Cause Investigation (`2026-12-20T03:42Z`, Active Server `PID 345`)
 
-*Note: Secret values were never printed or logged.*
-- **Environment check (shell vs. running Express server):** Shell sub-process shows `ATLASSIAN_SITE_URL`/`ATLASSIAN_EMAIL`/`ATLASSIAN_API_TOKEN` unset in bash, while the running Express server on `:3000` reports `atlassianConfigured: true` (`connectionStatus: "Configured (Unverified)"`), confirming AI Studio injects the secrets into the dev server process.
-- **Read-only live endpoint checks against `https://zenieverse.atlassian.net`:**
-  - `GET /api/health` → **HTTP 200** (`status: ok`)
-  - `GET /api/vitalgarden/status` → **HTTP 200** (`state: LIVE_READY`)
-  - `GET /api/carebridge/status` → **HTTP 200** (`atlassianConfigured: true`, `connectionStatus: "Configured (Unverified)"`)
-  - `GET /api/carebridge/atlassian/verify` → **FAIL — Upstream HTTP 401 (`Unauthorized`)** on `GET /rest/api/3/myself`
-  - `GET /api/carebridge/atlassian/jsm/desks` → **FAIL — Express HTTP 403** wrapping upstream **HTTP 401** (`JSM_PERMISSION_OR_API_ERROR`)
-  - `GET /api/carebridge/atlassian/jsm/requests/CR2-4` → **FAIL — HTTP 401** (`JSM_REQUEST_LOOKUP_FAILED`)
-  - `GET /api/carebridge/atlassian/confluence/pages?consentGranted=true&q=status` → **FAIL — HTTP 403** (`CONFLUENCE_API_ERROR`)
-- **Action needed:** Rotate the Atlassian API token in your Atlassian account (`https://id.atlassian.com/manage-profile/security/api-tokens`), verify `ATLASSIAN_EMAIL` matches the token owner (`zenieverse@gmail.com`) and `ATLASSIAN_SITE_URL` is `https://zenieverse.atlassian.net`, update both in **AI Studio Settings → Secrets**, restart/refresh the dev server, and re-run `/api/carebridge/atlassian/verify`. Do **not** paste credentials into chat or repo files, and do **not** change production credentials.
+*Note: Secret values, token fragments, and Base64 encodings were never printed, logged, or exported. This sandbox cannot inspect the AI Studio Settings → Secrets UI directly.*
+- **Confirmed technical findings:**
+  - **Application code clean (no auth defect):** `resolveCareBridgeAtlassianConnection()` (`src/server/carebridgeAtlassianService.ts`) constructs RFC 7617 `Authorization: Basic base64(rawEmail:rawToken)` without stripping/modifying email or token, sends over HTTPS to `*.atlassian.net` with `redirect: 'manual'`, has no stale credential fallback, and logs no headers or secrets. Zero `.env` files exist on disk (only `.env.example`).
+  - **Runtime env clean (`PID 345`, started `2026-12-20T03:41:53Z`):** `authMethod: "basic_classic_env"`, `credentialSource: "process_env"`, `siteHostname: "zenieverse.atlassian.net"`, `hasFormattingAnomalies: false` (`ATLASSIAN_SITE_URL` len `33`, `ATLASSIAN_EMAIL` len `20` clean ASCII, `ATLASSIAN_API_TOKEN` len `192`, all `anomalies: []`).
+  - **Diagnostic label caveat (official Atlassian docs):** The `ATATT3...` prefix is used for **both** classic unscoped and scoped personal user API tokens (`ATSTT3...` is for service account tokens). Format checks alone cannot prove unscoped creation.
+  - **Tenant Cloud ID (public `/_edge/tenant_info`):** `871efd2f-08cf-4eaf-bd18-c4da4ce78d2b`.
+  - **Owner token-management evidence (`id.atlassian.com`, `2026-12-20`):** Token `CareBridge` — Created `20 December 2026`, Expiry `20 December 2027`, **Last accessed: `Never accessed`**, action `Revoke`.
+  - **No local `.env` override:** Only `.env.example` files exist on disk; `server.ts`/`server.impl.ts` only populate unset keys (`if (!process.env[k])`). Single active process (`PID 323`, started `2026-12-20T03:44:45Z`). No redundant Atlassian probe was run during this hold point.
+- **Why `Never accessed` can persist (distinct explanations — none proven yet):**
+  - *Wrong/stale token loaded in AI Studio Secrets* (an older/different token of the same `192`-char format may still be stored, so `CareBridge` was never sent).
+  - *Token not used at all / different AI Studio app* (saved in another project/environment).
+  - *Token copied incorrectly* (partial or altered clipboard value).
+  - *Wrong Atlassian account* (token created under another account than `zenieverse@gmail.com`).
+  - *Atlassian rejected auth before successful use* (e.g., org Authentication Policy or External User Policy blocking API tokens — rejected calls never count as successful access).
+  - *Atlassian UI propagation/caching delay* (Atlassian batches `Last accessed` updates asynchronously, though this alone would **not** explain HTTP `401` — only `Never accessed` alongside HTTP `200`).
+- **Latest Phase 4 verification result (`2026-12-20T03:56Z`, `PID 944`, started `03:56:10Z`):**
+  - `GET /api/carebridge/status` → **HTTP `200`** (`atlassianConfigured: true`, `connectionStatus: "Configured (Unverified)"`, `hasFormattingAnomalies: false`, `ATLASSIAN_SITE_URL` len `33`, `ATLASSIAN_EMAIL` len `20` clean ASCII, `ATLASSIAN_API_TOKEN` len `192`).
+  - `GET /api/carebridge/atlassian/verify` (`https://zenieverse.atlassian.net/rest/api/3/myself`) → **FAIL — Upstream HTTP `401`** (`upstreamErrorCode: "ATLASSIAN_AUTH_REJECTED"`, `upstreamReason: "AUTHENTICATED_FAILED"`, **`upstreamTraceId: "deb91ff7d7a748d3bdaa047e7a8ed1e5"`**).
+  - *Prior preserved traces:* `ac22fe6524fa4850999f273b8c13dc25` (`03:42Z`), `3a377ace0c7b42c897337a4d26ee6485` (`03:39Z`), `560adf15e1ca43bc9afcbb7e8a6e4520` (`03:36Z`), `c55ba560dccc4ccc954cf9778932f1dc` (`03:32Z`); gateway `401` traces `293633d8a71045e786b4d064d2b55561` & `fe4546e7c22545ecb4eec1e1fb2beee4`; Confluence `403` trace `304a087865d64f40b19f102ba9256cc4`.
+  - Downstream Jira/JSM/Confluence/Rovo/TTL checks **stopped** immediately per recovery rule. Do **not** rotate or revoke tokens.
+- **Exact Atlassian administrator intervention required (`admin.atlassian.com`):**
+  1. **Authentication Policies:** Open **Security → User security → Authentication policies**, locate the policy assigned to `zenieverse@gmail.com`, and verify **API tokens** are **not blocked** (*"Block members from creating a new or using an existing API token"* disabled).
+  2. **External User Security:** Open **Security → User security → External users** and confirm **API token access for external users** is set to **Allow** (if `zenieverse@gmail.com` is evaluated as an external account).
+  3. **Directory & Product Access:** Open **Directory → Users → `zenieverse@gmail.com`** and confirm account status is **Active** (not suspended/locked/pending), **Jira** / **Jira Service Management** access is enabled, and **Confluence** access is enabled (to resolve the separate HTTP `403` once auth succeeds).
+  4. **Atlassian Support / Audit Log (using trace IDs):** Inspect **Security → Audit log** for failed API-token logins, or provide Atlassian Support with trace ID `deb91ff7d7a748d3bdaa047e7a8ed1e5` (`2026-12-20T03:56:18Z`).
+  5. Do **not** paste credentials into chat or repo files, and do **not** change production credentials.
 
 ---
 

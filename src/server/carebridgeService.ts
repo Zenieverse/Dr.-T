@@ -21,6 +21,7 @@ import {
   runCareBridgeAiAssist,
 } from './carebridgeAiService';
 import {
+  buildCareBridgeConfigDiagnostics,
   CareBridgeBoundaryError,
   createJsmFollowUpRequestConfirmed,
   executeJsmFollowUpActionConfirmed,
@@ -205,6 +206,11 @@ export function registerCareBridgeRoutes(
           accountLabel,
           forgeManifestPath: 'apps/carebridge-forge/manifest.yml',
         },
+        configDiagnostics: buildCareBridgeConfigDiagnostics({
+          oauthBearerProvided: typeof req.headers['x-atlassian-access-token'] === 'string' && Boolean(req.headers['x-atlassian-access-token'].trim()),
+          oauthCloudIdProvided: typeof req.headers['x-atlassian-cloud-id'] === 'string' && Boolean(req.headers['x-atlassian-cloud-id'].trim()),
+          siteUrl: resolvedSite,
+        }),
         safeguards: {
           nonDiagnosticOnly: true,
           phiMinimizedByDefault: true,

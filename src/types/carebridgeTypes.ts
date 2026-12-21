@@ -243,6 +243,34 @@ export interface CareBridgeVerificationCheckItem {
   detail: string;
 }
 
+export interface CareBridgeEnvVarDiagnostic {
+  key: 'ATLASSIAN_SITE_URL' | 'ATLASSIAN_EMAIL' | 'ATLASSIAN_API_TOKEN';
+  present: boolean;
+  length: number;
+  trimmedLength: number;
+  hasLeadingOrTrailingWhitespace: boolean;
+  hasInternalWhitespace: boolean;
+  hasNewlineOrCr: boolean;
+  hasControlChars: boolean;
+  hasNonAscii: boolean;
+  hasSurroundingQuotes: boolean;
+  hasBackticks: boolean;
+  hasKeyPrefix: boolean;
+  hasAuthSchemePrefix: boolean;
+  anomalies: string[];
+  tokenFormat?: 'classic_atatt' | 'scoped_atstt' | 'other';
+  siteHostname?: string | null;
+}
+
+export interface CareBridgeConfigDiagnostics {
+  authMethod: 'basic_classic_env' | 'oauth_bearer' | 'none';
+  credentialSource: 'process_env' | 'oauth_header' | 'none';
+  siteHostname: string | null;
+  hasFormattingAnomalies: boolean;
+  variables: CareBridgeEnvVarDiagnostic[];
+  checkedAt: string;
+}
+
 export interface CareBridgeVerificationReport {
   status: CareBridgeConnectionDisplayStatus;
   verifiedAt: string;
@@ -259,6 +287,11 @@ export interface CareBridgeVerificationReport {
   requestTypeCreatable?: boolean;
   allChecksPassed: boolean;
   safeError?: string;
+  upstreamStatus?: number;
+  upstreamErrorCode?: string;
+  upstreamReason?: string;
+  upstreamTraceId?: string;
+  configDiagnostics?: CareBridgeConfigDiagnostics;
   checks: CareBridgeVerificationCheckItem[];
   requestTypeRequiredFields?: string[];
 }
