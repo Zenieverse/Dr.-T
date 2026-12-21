@@ -232,3 +232,29 @@ Use [the current release status](../../docs/CAREBRIDGE_RELEASE_STATUS_2026-12-18
 - Confluence UI/content action, live Rovo visibility and four action invocations, task-ledger persistence, Custom Entity Store TTL and concurrent `FAIL_IF_EXISTS`, judge sharing/link, screenshots, demo, and Devpost remain open.
 - Production is not deployed and remains gated by development acceptance and separate explicit approval.
 - Preserve CR2-1, CR2-2, and CR2-3; use synthetic administrative text only.
+
+## Authoritative checkpoint — 2026-12-21 (after PR #77)
+
+This checkpoint supersedes the 2026-12-18 status bullets above where they describe current engineering progress. It does not replace the live acceptance evidence or authorize a production deployment.
+
+### Engineering verified
+- PR #72 merged source-quality filtering and explicit missing-context reporting; production deploy workflow #6 completed successfully for that release.
+- PR #73 added exact saved CareBridge task lookup by task ID to the Rovo follow-up summarization action, including an account-isolation regression test.
+- PRs #74–#77 corrected the missing-task read-back assertion. PR #77 merged at `250d9b2a84915219e962085465eec052366d50c4`.
+- CareBridge Forge Verification passed on PR #77 and on the merge commit. The final test now compares the complete expected missing-task message exactly; no runtime behavior was changed by PR #77.
+- The task identifier (for example, `cb-task-...`) is stored in the user-isolated Forge KVS workspace, not as a Jira issue key. An exact lookup must use the same signed-in user's workspace.
+
+### Still requires live acceptance
+- CI proves resolver behavior and account isolation in tests; it does **not** independently prove the specific saved task exists in live Forge KVS or that the installed Rovo action can retrieve it end-to-end.
+- In the installed development Rovo agent, invoke the exact-task lookup using the saved task ID and the same signed-in account that created it. Confirm the task details are returned, then test a nonexistent ID and a different user context to confirm safe not-found/isolation behavior. Use synthetic administrative content only.
+- Recheck the inner JSM portal and Jira issue panels, Confluence global page/content action, all four Rovo actions, task persistence after refresh, and Custom Entity Store TTL/concurrent `FAIL_IF_EXISTS` behavior as listed in the live acceptance evidence.
+- Capture genuine signed-in screenshots, publish the public demo under five minutes, confirm judge-facing Sharing/install access, and complete the Devpost submission.
+
+### Deployment boundary
+- The PR #77 change is a test-only correction; it does not require a production redeploy.
+- Do not dispatch production deployment until development acceptance is complete and the separate production confirmations are explicitly approved.
+- Do not claim judge-ready or Best Agents eligibility until the judge-eligible account can install/see the app and exercise the Rovo agent and actions.
+
+### Current CI follow-up
+- CareBridge Forge Verification on merge commit `250d9b2a84915219e962085465eec052366d50c4` succeeded.
+- ChatQuest Live CI is a separate repository workflow and is not a CareBridge release gate.
