@@ -28,6 +28,7 @@ export interface CareRovoActionPayload {
   issueKey?: string;
   query?: string;
   statusFilter?: string;
+  taskId?: string;
   context?: {
     accountId?: string;
     principal?: { accountId?: string };
@@ -81,17 +82,24 @@ export async function dispatchCareRovoAction(
   if (actionKey === 'summarize-followup-tasks') {
     const vault = await loadCareVault(adapters);
     const filter = (payload.statusFilter || '').trim().toLowerCase();
-    const tasks = filter ? vault.tasks.filter((t) => t.status.toLowerCase() === filter) : vault.tasks;
+    const requestedTaskId = (payload.taskId || '').trim().slice(0, 100);
+    const tasks = vault.tasks.filter((task) =>
+      (!filter || task.status.toLowerCase() === filter) &&
+      (!requestedTaskId || task.id === requestedTaskId)
+    );
     const missingDue = tasks.filter((t) => !t.dueDate).length;
     const missingInformation: string[] = [];
-    if (tasks.length === 0) missingInformation.push('No CareBridge follow-up tasks matched the requested filter.');
+    if (tasks.length === 0) missingInformation.push(requestedTaskId
+      ? `No saved CareBridge task with ID ${requestedTaskId} was found in the signed-in user's workspace.`
+      : 'No CareBridge follow-up tasks matched the requested filter.');
     if (missingDue > 0) missingInformation.push(`${missingDue} task(s) do not yet have a confirmed target due date.`);
 
     return {
       actionKey,
       unverifiedBanner,
       nonClinicalNotice,
-      userRecordedTasks: tasks.slice(0, 15).map((t) => ({
+      lookup: requestedTaskId ? { taskId: requestedTaskId, found: tasks.length === 1 } : null,
+      userRecordedTasks: (requestedTaskId ? tasks : tasks.slice(0, 15)).map((t) => ({
         id: t.id,
         contextRef: t.contextRef,
         description: t.description,
