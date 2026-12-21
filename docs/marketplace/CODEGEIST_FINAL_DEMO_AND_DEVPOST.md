@@ -8,7 +8,9 @@
 
 ---
 
-## Part 1 — Under-5-Minute Demo Script (Honest Fallback Path)
+## Part 1 — Recorded Demo Script Reference (Honest Fallback Path)
+
+The owner reports that the demo has already been recorded and submitted. The script below is retained as the narration and implementation reference; it is not an outstanding recording task.
 
 **Target runtime:** `4:40` (strictly under `5:00`)  
 **Resolution:** `1920x1080`, browser zoom `100%–110%`, bookmarks bar & notifications hidden, private window or clean profile.  
@@ -46,7 +48,7 @@ Its centerpiece is the **four-bucket Care Re-entry Brief**, which refuses to ble
 
 CareBridge enforces default-off, revocable consent, deterministic PHI/diagnostic-claim minimization before storage or transmission, strict `https://*.atlassian.net` URL sanitization, `GET`-only retry isolation, and server-issued, account-bound, payload-bound human-approval challenges (`300s` TTL, `600s` replay tombstone, atomic `FAIL_IF_EXISTS` claim semantics) before any consequential follow-up write. It is **not** a clinical, diagnostic, or emergency-response tool.
 
-Live Atlassian REST acceptance is currently blocked by upstream HTTP `401 AUTHENTICATED_FAILED` (trace `deb91ff7d7a748d3bdaa047e7a8ed1e5`), authenticated `forge lint` awaits a local Forge CLI session, and production remains pinned on `21ad52b2`. The companion web workspace includes an explicitly labeled **Sample Preview Sandbox** for honest, synthetic-only walkthroughs alongside verified CI Run #128 (`50484923311`), `33/33` Forge tests, and `15/15` root CareBridge tests.
+Live Atlassian REST acceptance remains pending a fresh backend runtime. The latest check used stale PID `337` (started `2026-12-21T05:28:28Z`) and returned HTTP `401 AUTHENTICATED_FAILED` (trace `6297af62b9a14f30abe888e5a86bc4f8`); the replacement API token has not yet been tested, authenticated `forge lint` awaits a local Forge CLI session, and production remains pinned on `21ad52b2`. The companion web workspace includes an explicitly labeled **Sample Preview Sandbox** for honest, synthetic-only walkthroughs alongside verified CI Run #128 (`50484923311`), `33/33` Forge tests, and `15/15` root CareBridge tests.
 
 ### Problem
 Healthcare administrative care coordination routinely fragments across service requests, clinic knowledge pages, and informal task lists. When coordinators resume a case days later, they struggle to separate verified system records from user notes, unconfirmed AI suggestions, and missing context — creating real risk of acting on stale, incomplete, or unverified text.
