@@ -10,6 +10,7 @@ import {
   prepareJsmFollowUpApprovalInForge,
   recordCareTaskInForge,
 } from '../dist/coreService.js';
+import { dispatchCareRovoAction } from '../dist/rovoCore.js';
 import {
   CareBridgeForgeError,
   assertMinimizedFollowUpText,
@@ -496,4 +497,31 @@ test('care re-entry brief excludes generic JSM summaries and irrelevant Confluen
   ]);
   assert.ok(brief.missingOrUnavailableContext.some((item) => /blank, generic, or too short/.test(item)));
   assert.ok(brief.missingOrUnavailableContext.some((item) => /Generic project-management pages/.test(item)));
+});
+
+
+test('Rovo read-back returns the exact saved task only within the signed-in account workspace', async () => {
+  const f = makeAdapters();
+  const saved = await recordCareTaskInForge(f.adapters, {
+    contextRef: 'Post-visit coordination',
+    description: 'Verify administrative follow-up was saved',
+    priority: 'routine',
+  });
+  const result = await dispatchCareRovoAction(f.adapters, {
+    actionKey: 'summarize-followup-tasks',
+    taskId: saved.id,
+  });
+  assert.deepEqual(result.lookup, { taskId: saved.id, found: true });
+  assert.equal(result.userRecordedTasks.length, 1);
+  assert.equal(result.userRecordedTasks[0].id, saved.id);
+  assert.equal(result.userRecordedTasks[0].description, 'Verify administrative follow-up was saved');
+
+  f.setAccountId('another-atlassian-account');
+  const isolated = await dispatchCareRovoAction(f.adapters, {
+    actionKey: 'summarize-followup-tasks',
+    taskId: saved.id,
+  });
+  assert.deepEqual(isolated.lookup, { taskId: saved.id, found: false });
+  assert.equal(isolated.userRecordedTasks.length, 0);
+  assert.match(isolated.missingInformation[0], /not found in the signed-in user's workspace/);
 });
