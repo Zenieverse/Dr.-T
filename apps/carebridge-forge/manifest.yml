@@ -126,6 +126,11 @@ modules:
           type: string
           required: false
           description: Optional task status filter (open, scheduled, waiting_external, completed, deferred).
+        taskId:
+          title: Exact CareBridge Task ID
+          type: string
+          required: false
+          description: Optional exact task ID for a read-only lookup in the signed-in user's private CareBridge workspace.
 
     - key: prepare-care-handoff
       name: Prepare Care Navigation Handoff
