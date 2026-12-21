@@ -4,7 +4,7 @@
 **Deadline:** December 22, 2026, 12:00 PM Pacific / December 23, 2026, 3:00 AM Vietnam  
 **Forge App ID:** `ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda`  
 **Repository:** https://github.com/Zenieverse/Dr.-T  
-**Demo video status:** **NOT YET RECORDED / NO PUBLIC URL** (record using this script, upload publicly to YouTube, confirm runtime `< 5:00`, then paste URL into Devpost).
+**Submission status (owner-reported, December 21, 2026):** Devpost submission completed; demo video recorded; judge installation link issued/shared; 4 of 7 optional evidence screenshots captured. The public demo URL and exact screenshot filenames are not recorded in this repository snapshot. Do not treat this script as an instruction to re-record or resubmit.
 
 ---
 
@@ -90,16 +90,17 @@ Instead of offering generic AI summarization, CareBridge treats **provenance, un
 - **Production build & TypeScript:** `compile_applet` and `lint_applet` (`tsc --noEmit`) — **PASS**.
 
 ### Limitations (Honest Disclosure)
-- **Live Atlassian integration acceptance is currently BLOCKED:** Upstream Atlassian API calls currently return HTTP `401 AUTHENTICATED_FAILED` (preserved trace `deb91ff7d7a748d3bdaa047e7a8ed1e5`).
+- **Live Atlassian integration acceptance is currently BLOCKED pending a fresh runtime:** The latest diagnostic at `2026-12-21T06:00:16Z` still ran against backend PID `337`, started at `2026-12-21T05:28:28Z`, before the replacement API token could be loaded. Jira `GET /rest/api/3/myself` returned HTTP `401 AUTHENTICATED_FAILED` on that stale process (trace `6297af62b9a14f30abe888e5a86bc4f8`). **The replacement token has not been tested.** The backend/container must start as a new process before authentication can be evaluated; do not rotate another token based on this stale-process result.
 - **Unverified live surfaces:** Jira issue panel, JSM portal inner request UI, Confluence pages, live Rovo agent invocation, and live storage TTL/concurrency acceptance are not yet independently verified under a live HTTP `200` session.
 - **Tooling & distribution:** Authenticated `forge lint` requires a local Forge CLI session. Production Forge deploy remains pinned to `21ad52b2a26348f2a9cb258d170468f0708862ff` (gated pending owner approval).
 - **Not published on Marketplace:** No Marketplace listing or review submission is claimed.
 - **Sample Preview Sandbox:** The `?tab=carebridge` preview mode uses synthetic local fixtures labeled `Sample Fixture` and never impersonates live Jira, JSM, Confluence, or Rovo data.
 
-### Demo Video URL
-`NOT YET PUBLISHED — upload <5:00 public YouTube demo recorded from Part 1 above and paste real URL here before submitting.`
+### Demo Video Status
+**Recorded and submitted (owner-reported).** The public URL was not present in the repository materials available for this documentation update, so no URL is invented here. This section is a status record, not a request to re-record or resubmit.
 
 ### Working Product or Installation URL
 - **Public source repository:** https://github.com/Zenieverse/Dr.-T
 - **Shared Dr. T Preview URL (includes `?tab=carebridge` Sample Preview Sandbox):** https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=carebridge
-- **Judge Forge Installation URL:** `PENDING OWNER ACTION — enable external judge sharing in Atlassian Developer Console and paste verified install link before submitting.`
+- **Judge Forge Installation URL:** Issued/shared by the owner (owner-reported). The signed URL is intentionally omitted from this public file because it contains a bearer-like signature. Judges should use the installation link supplied in the Devpost submission.
+- **Installation verification:** External judge installation has not been independently verified in this repository update. The app ID and link structure were checked previously; that does not establish successful installation.
