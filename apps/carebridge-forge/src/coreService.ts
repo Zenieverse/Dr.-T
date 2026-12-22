@@ -674,7 +674,7 @@ export async function buildCareReentryBriefInForge(
   const userRecordedInformation = vault.tasks
     .filter((t) => {
       const fingerprint = [
-        String(t.description || '').trim().toLowerCase().replace(/\\s+/g, ' '),
+        String(t.description || '').trim().toLowerCase().replace(/\s+/g, ' '),
         t.status,
         t.priority,
         t.dueDate || '',
