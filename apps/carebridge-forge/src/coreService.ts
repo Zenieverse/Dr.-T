@@ -76,6 +76,13 @@ export interface ForgeJsmRequestSummary {
   openUrl: string;
 }
 
+export interface ForgeJsmRequestComment {
+  id: string;
+  body: string;
+  isPublic: boolean;
+  createdDate: string;
+}
+
 export interface ForgeConfluencePageSummary {
   id: string;
   title: string;
@@ -112,6 +119,7 @@ export interface CareBridgeForgeAdapters {
   fetchJsmServiceDesks: () => Promise<ForgeJsmServiceDeskSummary[]>;
   fetchJsmRequests: () => Promise<ForgeJsmRequestSummary[]>;
   fetchJsmRequestByKey: (issueKey: string) => Promise<ForgeJsmRequestSummary | null>;
+  fetchJsmRequestComments?: (issueKey: string) => Promise<ForgeJsmRequestComment[]>;
   createJsmRequest: (input: {
     serviceDeskId: string;
     requestTypeId: string;
@@ -553,6 +561,7 @@ export async function buildCareReentryBriefInForge(
   const missingOrUnavailableContext: string[] = [];
 
   let jsmAvailability: CareBridgeFourBucketBrief['sourceAvailability']['jsmRequests'];
+  let latestPublicComment: ForgeJsmRequestComment | null = null;
   if (opts?.issueKey) {
     const cleanKey = validateIssueKey(opts.issueKey);
     try {
@@ -564,6 +573,25 @@ export async function buildCareReentryBriefInForge(
           detail: privacySafeSourceText(req.summary, 'Request summary withheld by CareBridge privacy guard.'),
           openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
         });
+        try {
+          if (!adapters.fetchJsmRequestComments) throw new Error('JSM comment adapter unavailable');
+          const comments = await adapters.fetchJsmRequestComments(cleanKey);
+          // JSM's explicit public flag is the visibility boundary. Missing or false
+          // values are treated as internal/unknown and are never surfaced.
+          const publicComments = comments
+            .filter((comment) => comment.isPublic === true)
+            .sort((a, b) => Date.parse(b.createdDate) - Date.parse(a.createdDate));
+          latestPublicComment = publicComments[0] || null;
+          if (latestPublicComment) {
+            verifiedSourceInformation.push({
+              label: `Public JSM comment — ${req.issueKey} (unconfirmed)`,
+              detail: privacySafeSourceText(latestPublicComment.body, 'Comment text withheld by CareBridge privacy guard.'),
+              openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
+            });
+          }
+        } catch {
+          missingOrUnavailableContext.push(`JSM comment activity for ${cleanKey} is unavailable; no comment content was used.`);
+        }
       } else {
         missingOrUnavailableContext.push(`Requested JSM issue ${cleanKey} was not found in current user scope.`);
       }
@@ -632,10 +660,14 @@ export async function buildCareReentryBriefInForge(
     missingOrUnavailableContext.push('No CareBridge administrative follow-up tasks recorded yet.');
   }
 
-  const openTask = vault.tasks.find((t) => t.status !== 'completed');
-  const suggestedNextStep = openTask
-    ? `Verify status of task "${openTask.description}" (due ${openTask.dueDate || 'unspecified'}) with ${openTask.responsibleAssignee}.`
-    : 'Review authorized Confluence follow-up checklist and confirm whether a non-emergency JSM coordination request is needed.';
+  const openTask = vault.tasks.find((t) =>
+    t.status !== 'completed' && (!opts?.issueKey || t.jsmRequestKey === opts.issueKey.toUpperCase())
+  );
+  const suggestedNextStep = latestPublicComment && openTask
+    ? `Review the latest public update on JSM ${opts?.issueKey?.toUpperCase()} with ${openTask.responsibleAssignee}; it is an unconfirmed administrative comment. Keep task "${openTask.description}" open until a coordinator explicitly confirms the appointment logistics.`
+    : openTask
+      ? `Verify status of task "${openTask.description}" (due ${openTask.dueDate || 'unspecified'}) with ${openTask.responsibleAssignee}.`
+      : 'Review authorized Confluence follow-up checklist and confirm whether a non-emergency JSM coordination request is needed.';
 
   return {
     generatedAt: new Date().toISOString(),

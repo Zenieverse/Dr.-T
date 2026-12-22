@@ -15,6 +15,7 @@ import {
   prepareJsmFollowUpApprovalInForge,
   ForgeConfluencePageSummary,
   ForgeJsmRequestSummary,
+  ForgeJsmRequestComment,
   ForgeJsmServiceDeskSummary,
   getCareWorkspaceSnapshot,
   hydrateJsmServiceDesks,
@@ -158,6 +159,22 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
         createdDate: String(req.createdDate?.iso8601 || new Date().toISOString()),
         openUrl: String(req._links?.web || `/browse/${encodeURIComponent(key)}`),
       };
+    },
+
+    fetchJsmRequestComments: async (issueKey: string): Promise<ForgeJsmRequestComment[]> => {
+      const resp = await api
+        .asUser()
+        .requestJira(route`/rest/servicedeskapi/request/${issueKey}/comment?limit=50`, { method: 'GET' });
+      if (!resp.ok) throw new CareBridgeForgeError('JSM_COMMENTS_UNAVAILABLE', `Jira Service Management comments unavailable (HTTP ${resp.status}).`);
+      const data = await resp.json();
+      return Array.isArray(data?.values)
+        ? data.values.map((comment: any) => ({
+            id: String(comment.id || ''),
+            body: String(comment.body || ''),
+            isPublic: comment.public === true,
+            createdDate: String(comment.created?.iso8601 || comment.createdDate || ''),
+          }))
+        : [];
     },
 
     createJsmRequest: async (payload): Promise<ForgeJsmRequestSummary> => {

@@ -43,6 +43,7 @@ function makeAdapters() {
     fetchJsmServiceDesks: async () => [],
     fetchJsmRequests: async () => [],
     fetchJsmRequestByKey: async () => null,
+    fetchJsmRequestComments: async () => [],
     createJsmRequest: async (payload) => {
       createCalls += 1;
       return {
@@ -546,4 +547,47 @@ test('excludes multi-space short JSM summaries and PM template pages even when e
   ]);
   assert.ok(brief.missingOrUnavailableContext.some((item) => /blank, generic, or too short/.test(item)));
   assert.ok(brief.missingOrUnavailableContext.some((item) => /Generic project-management pages/.test(item)));
+});
+
+test('care re-entry brief surfaces only explicitly public JSM comments and keeps linked task open', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequestByKey = async (issueKey) => ({
+    issueId: '10067', issueKey, serviceDeskId: '2', requestTypeId: '5',
+    summary: 'Non-emergency administrative follow-up: appointment logistics',
+    status: 'To Do', createdDate: new Date().toISOString(),
+    openUrl: '/servicedesk/customer/portal/2/CR2-5',
+  });
+  const task = await recordCareTaskInForge(f.adapters, {
+    contextRef: 'Appointment logistics',
+    description: 'Confirm appointment logistics with clinic administration',
+    responsibleAssignee: 'Care Navigation Coordinator',
+    jsmRequestKey: 'CR2-5',
+  });
+  f.adapters.fetchJsmRequestComments = async () => [
+    { id: 'internal-1', body: 'Internal-only note must not be shown', isPublic: false, createdDate: '2026-12-22T12:41:00Z' },
+    { id: 'unknown-1', body: 'Unknown visibility must not be shown', isPublic: undefined, createdDate: '2026-12-22T12:42:00Z' },
+    { id: 'public-1', body: 'Please confirm whether appointment logistics have been coordinated. This remains unconfirmed.', isPublic: true, createdDate: '2026-12-22T12:39:00Z' },
+  ];
+  const brief = await buildCareReentryBriefInForge(f.adapters, { issueKey: 'CR2-5' });
+  const commentSource = brief.verifiedSourceInformation.find((item) => item.label.includes('Public JSM comment'));
+  assert.ok(commentSource);
+  assert.match(commentSource.detail, /appointment logistics have been coordinated/);
+  assert.doesNotMatch(JSON.stringify(brief), /Internal-only note|Unknown visibility/);
+  assert.match(brief.aiGeneratedSuggestionUnconfirmed.suggestedNextStep, /latest public update on JSM CR2-5/);
+  assert.match(brief.aiGeneratedSuggestionUnconfirmed.suggestedNextStep, /Keep task .* open until a coordinator explicitly confirms/);
+  assert.equal(brief.userRecordedInformation.find((item) => item.taskId === task.id).status, 'open');
+  assert.equal(brief.aiGeneratedSuggestionUnconfirmed.humanReviewed, false);
+});
+
+test('care re-entry brief gracefully reports unavailable JSM comments without treating them as empty', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequestByKey = async (issueKey) => ({
+    issueId: '10067', issueKey, serviceDeskId: '2', requestTypeId: '5',
+    summary: 'Administrative appointment coordination follow-up',
+    status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-5',
+  });
+  f.adapters.fetchJsmRequestComments = async () => { throw new Error('synthetic comments outage'); };
+  const brief = await buildCareReentryBriefInForge(f.adapters, { issueKey: 'CR2-5' });
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /JSM comment activity for CR2-5 is unavailable/.test(item)));
+  assert.doesNotMatch(brief.aiGeneratedSuggestionUnconfirmed.suggestedNextStep, /latest public update/);
 });
