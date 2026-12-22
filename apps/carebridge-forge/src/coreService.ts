@@ -523,7 +523,7 @@ export async function createJsmFollowUpConfirmedInForge(
 }
 
 function isMeaningfulCareSourceSummary(value: string): boolean {
-  const normalized = String(value || '').replace(/\\s+/g, ' ').trim();
+  const normalized = String(value || '').replace(/\s+/g, ' ').trim();
   if (normalized.length < 12) return false;
   const generic = new Set([
     'all', 'none', 'n/a', 'na', 'test', 'todo', 'to do', 'request',
@@ -538,7 +538,7 @@ function isRelevantCareKnowledgePage(page: ForgeConfluencePageSummary): boolean 
   const excerpt = String(page.excerpt || '').toLowerCase();
   const combined = title + ' ' + excerpt;
   // Generic PM templates are not clinical/care-navigation evidence.
-  if (/template\\s*-\\s*(status report|decision documentation|project plan)|project management/.test(combined)) {
+  if (/template\s*-\s*(status report|decision documentation|project plan)|project management/.test(combined)) {
     return false;
   }
   return /care navigation|care coordination|follow.?up|care transition|discharge|patient support|clinical pathway|care plan|appointment coordination|healthcare access/.test(combined);

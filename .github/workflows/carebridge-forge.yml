@@ -9,11 +9,17 @@ on:
       - '.github/workflows/carebridge-forge-register.yml'
       - '.github/workflows/carebridge-forge-install-dev.yml'
       - '.github/workflows/carebridge-forge-deploy-prod.yml'
+      - '.github/workflows/carebridge-forge-install-prod.yml'
   push:
     branches: [main]
     paths:
       - 'apps/carebridge-forge/**'
       - '.github/workflows/carebridge-forge.yml'
+      - '.github/workflows/carebridge-forge-deploy-dev.yml'
+      - '.github/workflows/carebridge-forge-register.yml'
+      - '.github/workflows/carebridge-forge-install-dev.yml'
+      - '.github/workflows/carebridge-forge-deploy-prod.yml'
+      - '.github/workflows/carebridge-forge-install-prod.yml'
   workflow_dispatch:
 
 permissions:
@@ -46,14 +52,24 @@ jobs:
       - name: Type-check Forge handlers
         run: npm run typecheck
 
-      - name: Build Forge backend and run approval security tests
-        run: npm run test:approval
+      - name: Build Forge backend and run CareBridge Forge test suites
+        run: npm run test:all
 
       - name: Build Forge Custom UI bundle
         run: npm run build:ui
 
       - name: Validate registered CareBridge manifest
         run: npm run validate:manifest
+
+      - name: Verify production dependency packaging for Forge dist bundle
+        run: |
+          set -euo pipefail
+          test -f dist/index.js
+          cp package.json dist/package.json
+          npm install --omit=dev --prefix ./dist --no-audit --no-fund
+          test -d dist/node_modules/@forge/api
+          test -d dist/node_modules/@forge/kvs
+          test -d dist/node_modules/@forge/resolver
 
       - name: Check Rovo agent and function-key limits
         run: |
@@ -76,5 +92,5 @@ jobs:
       - name: Explain registration-dependent manifest gate
         if: always()
         run: |
-          echo "The full local manifest validator intentionally requires a registered CareBridge app ID."
+          echo "The full local manifest validator requires a registered CareBridge app ID."
           echo "Forge lint, registration, deployment and installation require an authenticated Forge CLI session and are not performed by this CI workflow."

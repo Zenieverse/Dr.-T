@@ -525,3 +525,25 @@ test('Rovo read-back returns the exact saved task only within the signed-in acco
   assert.equal(isolated.userRecordedTasks.length, 0);
   assert.equal(isolated.missingInformation[0], `No saved CareBridge task with ID ${saved.id} was found in the signed-in user's workspace.`);
 });
+
+test('excludes multi-space short JSM summaries and PM template pages even when excerpt mentions follow-up', async () => {
+  const f = makeAdapters();
+  f.adapters.fetchJsmRequests = async () => [
+    { issueId: '10', issueKey: 'CR2-10', serviceDeskId: '2', requestTypeId: '5', summary: 'Follow   up   note', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-10' },
+    { issueId: '11', issueKey: 'CR2-11', serviceDeskId: '2', requestTypeId: '5', summary: 'Clinic   visit', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-11' },
+    { issueId: '12', issueKey: 'CR2-12', serviceDeskId: '2', requestTypeId: '5', summary: 'Confirm non-emergency transport window', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-12' },
+  ];
+  f.adapters.searchConfluencePages = async () => [
+    { id: '131278', title: 'Template - Status report', spaceKey: 'OPS', excerpt: 'Weekly follow-up tracker for sprint milestones', openUrl: '/wiki/pages/131278', updatedAt: new Date().toISOString() },
+    { id: '131279', title: 'Template - Decision documentation', spaceKey: 'OPS', excerpt: 'Decision follow-up log', openUrl: '/wiki/pages/131279', updatedAt: new Date().toISOString() },
+    { id: '200002', title: 'Post-visit appointment coordination guide', spaceKey: 'CARE', excerpt: 'Non-emergency care coordination steps', openUrl: '/wiki/pages/200002', updatedAt: new Date().toISOString() },
+  ];
+  const brief = await buildCareReentryBriefInForge(f.adapters);
+  assert.deepEqual(brief.verifiedSourceInformation.map((item) => item.label), [
+    'JSM CR2-10 (To Do)',
+    'JSM CR2-12 (To Do)',
+    'Confluence 200002 — Post-visit appointment coordination guide',
+  ]);
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /blank, generic, or too short/.test(item)));
+  assert.ok(brief.missingOrUnavailableContext.some((item) => /Generic project-management pages/.test(item)));
+});

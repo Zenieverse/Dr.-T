@@ -453,7 +453,7 @@ async function main() {
           id: '701',
           title: 'Pre-Visit Paperwork Guide',
           spaceKey: 'CARE',
-          excerpt: 'Bring ID and updated contact sheet.',
+          excerpt: 'Care coordination follow-up paperwork guide: bring administrative ID and updated contact sheet.',
           openUrl: '/wiki/spaces/CARE/pages/701',
           updatedAt: '2026-11-24T00:00:00Z',
         },
