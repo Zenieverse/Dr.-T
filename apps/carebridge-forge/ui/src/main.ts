@@ -228,8 +228,8 @@ async function renderCareBridgeForgeUi() {
             <button type="submit" class="cb-btn cb-btn-primary">Save CareBridge Task</button>
           </form>
 
-          <form id="cb-jsm-form" class="cb-card cb-form">
-            <h2>Create Jira Service Management Follow-Up Request</h2>
+          ${snapshot.currentRequest ? '' : `<form id="cb-jsm-form" class="cb-card cb-form">
+            <h2>Create Jira Service Management Follow-Up Request</h2>`}
             <div class="cb-row">
               <input id="cb-jsm-desk" class="cb-input" value="${escapeHtml(defaultDesk?.id || '')}" placeholder="Verified Service Desk ID" required />
               <input id="cb-jsm-type" class="cb-input" value="${escapeHtml(defaultType?.id || '')}" placeholder="Verified Request Type ID" required />
@@ -246,7 +246,7 @@ async function renderCareBridgeForgeUi() {
               <span>I confirm this JSM request uses minimal consented administrative wording and approve creating it.</span>
             </label>
             <button type="submit" class="cb-btn cb-btn-secondary">Confirm &amp; Create JSM Request</button>
-          </form>
+          </form>` : ''}
         </section>
       </div>
     `;
