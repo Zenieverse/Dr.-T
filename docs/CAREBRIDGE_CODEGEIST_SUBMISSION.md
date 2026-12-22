@@ -219,3 +219,39 @@ PR #55 is merged and pins `@forge/cli@16.0.0` consistently across all CareBridge
 
 The Vercel daily deployment-quota comments on recent PRs are unrelated to the CareBridge Forge verification workflow. Keep CR2-1 unchanged. Deadline remains December 22, 2026, 12:00 PM Pacific Time.
 
+
+
+## Authoritative submission status — 2026-12-22 (live GitHub evidence)
+
+This section supersedes the older 2026-12-16 through 2026-12-18 statements above that the CareBridge Forge App ID was still a placeholder or that development deployment/installation had not occurred.
+
+### Verified release facts
+
+- **Repository main HEAD at review:** `6e0f6c7d947600819c99d1ff95c3b314f6356243`.
+- **Registered CareBridge Forge App ID:** `ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda`. The current `apps/carebridge-forge/manifest.yml` contains this real ID; it no longer contains the registration placeholder.
+- **Privacy minimization:** PR [#27](https://github.com/Zenieverse/Dr.-T/pull/27) is merged. Merge commit: `c32fe3bb18ccde090a99d95673227b54ad6340df`.
+- **Development deployment:** [CareBridge Forge Manual Development Deploy run #51047920702](https://github.com/Zenieverse/Dr.-T/actions/runs/51047920702) completed successfully on the reviewed main commit. Its successful steps include credential presence checks (values not printed), typecheck/security tests, Custom UI build, registered App ID validation, backend dependency packaging, Forge authentication, Forge lint, and `forge deploy --environment development`.
+- **Development installation:** [CareBridge Forge Development Installation run #51048843130](https://github.com/Zenieverse/Dr.-T/actions/runs/51048843130) completed successfully on the same commit. Its successful steps include registered identity/credential validation, build, manifest validation, Forge lint, and the selected development installation upgrade step.
+- **Portal module evidence:** the user supplied the signed-in CR2-4 request panel showing the embedded **CareBridge — Portal Follow-Up Status** app content. The embedded app UUID matches the registered CareBridge App ID above. This supports that the portal module is mounted in that request view; it does not by itself prove all inner interactions.
+- **Automated verification:** the latest inspected CareBridge deployment and installation workflows both completed successfully. The repository's dedicated CareBridge verification workflow has also passed on recent main commits (see GitHub Actions history).
+
+### Submission claims and remaining evidence
+
+The app is registered, deployed to Forge development, and the development installation workflow succeeded. Do not describe this as a production deployment or public judge-ready installation.
+
+Still required before a complete judge-ready submission:
+1. Finish live acceptance of the installed Jira issue panel, JSM portal panel interactions, Confluence global page/content action, and all four Rovo actions.
+2. Verify Custom Entity Store TTL expiry and concurrent atomic `FAIL_IF_EXISTS` behavior against the live Forge runtime.
+3. Complete a safe signed-in end-to-end demonstration using synthetic administrative data only. Preserve existing requests CR2-1 through CR2-4; do not use them as write-test fixtures.
+4. Capture five genuine screenshots from the running application and publish a public or unlisted YouTube demo under five minutes with English captions.
+5. After development acceptance, explicitly authorize and run the guarded production deployment. Then enable Developer Console **Sharing** for Jira and Confluence and verify the generated judge installation link. The production deployment and sharing steps are not evidenced as complete.
+6. Paste the real video and judge-installation URLs into Devpost, review the final entry, and submit it.
+
+### Current competition position
+
+- Primary track: **Apps for Specialized Industries**.
+- Best Agents: conditional; do not claim eligibility until the production-distributed Rovo agent is visible and its four actions are exercised live.
+- Do not claim Best MCP App, Teamwork Graph, or Marketplace-Published App.
+- Official deadline recorded for this challenge: **December 22, 2026, 12:00 PM Pacific / December 23, 2026, 03:00 Vietnam time**.
+
+No screenshots, video URL, judge installation URL, or Devpost submission receipt are claimed in this update. No production deployment is claimed or performed by this documentation update.
