@@ -91,3 +91,14 @@ Updated acceptance matrix row: **Task-ledger UI/persistence | USER-CONFIRMED PAS
 - **Outstanding live acceptance & submission blockers:** Authenticated live Atlassian/Rovo/Confluence/panel acceptance, public demo video under 5 minutes, Developer Console Sharing / working judge installation link, and final Devpost submission remain open. Do not deploy to production without explicit approval.
 - **Stale doc note (`docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md`):** Historical dated entries from 2026-12-16 to 2026-12-18 still reference `REPLACE_WITH_CAREBRIDGE_FORGE_REGISTER_APP_ID` and unregistered/undeployed status, which predate the committed App ID (`ffcf37e7-dc12-4199-9be4-363d7f477cda`) and the successful dev deploy/install runs (`50803694764` / `50804104826`). Public demo URL and judge install link remain unprovided and must not be invented.
 
+
+
+## Remote CareBridge Forge Verification — 2026-12-22 (UTC)
+
+- **Delivery observed:** GitHub Sync published the five-file CareBridge verification change directly to `main`; no feature branch or pull request was created. This supersedes the earlier local-sandbox delivery blocker, but it was a direct-main push rather than the planned PR workflow.
+- **Commit:** [`1f762436edd1948e0aaa2ccba3cc04a0ca82d25f`](https://github.com/Zenieverse/Dr.-T/commit/1f762436edd1948e0aaa2ccba3cc04a0ca82d25f) — `fix(carebridge-forge): fix regex escaping and add production verification`, created `2026-12-22T04:49:34Z`.
+- **Dedicated CI:** [CareBridge Forge Verification run #143](https://github.com/Zenieverse/Dr.-T/actions/runs/50975415928) on that commit completed **success**. Workflow ID `431506181`; job `verify` completed successfully.
+- **Verified GitHub Actions steps:** dependency install, TypeScript type-check, `npm run test:all`, Custom UI build, manifest validation, production dependency packaging for `dist/`, and Rovo agent/function-key limits — all completed successfully. The workflow's final explanatory step also completed successfully.
+- **Scope:** Commit diff contains the workflow trigger/test/packaging changes, two regex corrections, regression coverage, synthetic fixture wording, and append-only release evidence. It does not establish live Atlassian/Rovo acceptance or public judge access.
+- **Other repository status checks:** the combined commit status also shows unrelated Vercel contexts (two pending and one failure for separate Zen Town projects). They are not the CareBridge Forge Verification workflow and are not counted as a CareBridge CI failure.
+- **Release decision:** **REMOTE ENGINEERING VERIFICATION PASS.** The prior statement that no dedicated remote CI run existed is superseded. Live integration acceptance, judge-sharing/install link, public demo URL, and final Devpost submission remain open. No production deployment is authorized by this verification.
