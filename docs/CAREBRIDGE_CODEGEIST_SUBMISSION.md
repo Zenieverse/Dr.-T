@@ -219,3 +219,21 @@ PR #55 is merged and pins `@forge/cli@16.0.0` consistently across all CareBridge
 
 The Vercel daily deployment-quota comments on recent PRs are unrelated to the CareBridge Forge verification workflow. Keep CR2-1 unchanged. Deadline remains December 22, 2026, 12:00 PM Pacific Time.
 
+
+
+---
+
+## Authoritative implementation and submission status — 2026-12-22 (UTC)
+
+This status supersedes historical deployment/eligibility statements in this dossier. The registered Forge App ID is `ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda` (not a placeholder). CareBridge Forge Verification run #143 passed on commit [`1f762436`](https://github.com/Zenieverse/Dr.-T/commit/1f762436edd1948e0aaa2ccba3cc04a0ca82d25f). The Forge app was deployed to development in [run #6](https://github.com/Zenieverse/Dr.-T/actions/runs/50803694764) and installed/upgraded in **both Jira and Confluence** in [run #5](https://github.com/Zenieverse/Dr.-T/actions/runs/50804104826); the job log confirms `INSTALL_JIRA=true`, `INSTALL_CONFLUENCE=true`, and Forge CLI inventory entries for Jira and Confluence.
+
+### Claims that remain unverified and must not be submitted as completed
+
+- Live UI acceptance of the Jira issue panel, JSM portal request detail panel, Confluence global page and content action.
+- Visible/callable Rovo agent and all four actions; live Custom Entity Store TTL and atomic `FAIL_IF_EXISTS` tests.
+- Public Developer Console Sharing configuration and a working judge installation link.
+- Public demo video URL and final Devpost submission receipt.
+
+The connected Atlassian account can read synthetic administrative request CR2-4; no Jira/JSM requests CR2-1 through CR2-4 were changed. Search found no approved CareBridge follow-up knowledge page, so do not claim generic PM templates are validated knowledge sources. CareBridge remains non-emergency administrative care-navigation support and must not be described as diagnosis, triage, or treatment.
+
+Production deployment is authorized by the owner **only after live development acceptance is verified**. Until then, do not claim production deployment, public sharing, judge-ready status, or submission completion. No production deployment or install has been performed.

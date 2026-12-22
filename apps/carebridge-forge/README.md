@@ -258,3 +258,12 @@ This checkpoint supersedes the 2026-12-18 status bullets above where they descri
 ### Current CI follow-up
 - CareBridge Forge Verification on merge commit `250d9b2a84915219e962085465eec052366d50c4` succeeded.
 - ChatQuest Live CI is a separate repository workflow and is not a CareBridge release gate.
+
+
+## Authoritative release status — 2026-12-22 (UTC)
+
+This section supersedes all older dated status snapshots above. The registered CareBridge App ID is `ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda`. CareBridge Forge Verification run #143 passed on commit `1f762436edd1948e0aaa2ccba3cc04a0ca82d25f`. Development deployment run #6 succeeded, and development installation run #5 explicitly set both `INSTALL_JIRA=true` and `INSTALL_CONFLUENCE=true`; the Forge CLI confirmed the development app was current in Jira and Confluence on `zenieverse.atlassian.net`. See [deployment run #6](https://github.com/Zenieverse/Dr.-T/actions/runs/50803694764), [installation run #5](https://github.com/Zenieverse/Dr.-T/actions/runs/50804104826), and [verification run #143](https://github.com/Zenieverse/Dr.-T/actions/runs/50975415928).
+
+**Still not accepted:** live in-product rendering/interaction of the Jira issue panel, JSM portal detail panel, Confluence global page/content action; visible and callable Rovo agent/actions; live Custom Entity Store TTL and atomic `FAIL_IF_EXISTS` behavior; public Developer Console sharing and judge installation link; public demo URL; final Devpost submission. The connected Atlassian account can read CR2-4, but its customer-visible transition metadata is empty. Confluence search found no approved CareBridge follow-up guidance; previously referenced generic Project Management pages are not approved knowledge sources. CR2-1 through CR2-4 were not modified.
+
+**Production gate:** The owner has authorized production deployment after development acceptance. Do not dispatch the production deployment workflow until the live acceptance checks above are evidenced. The production workflow requires both `confirm_development_acceptance=true` and `confirm_production_deploy=true`; the available GitHub connector can inspect but cannot dispatch workflow_dispatch. Production has not been deployed, installed, or shared. Do not claim judge-ready or submission-complete status.
