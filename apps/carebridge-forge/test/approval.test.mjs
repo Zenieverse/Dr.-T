@@ -591,3 +591,27 @@ test('care re-entry brief gracefully reports unavailable JSM comments without tr
   assert.ok(brief.missingOrUnavailableContext.some((item) => /JSM comment activity for CR2-5 is unavailable/.test(item)));
   assert.doesNotMatch(brief.aiGeneratedSuggestionUnconfirmed.suggestedNextStep, /latest public update/);
 });
+
+
+test('uses a single unlinked open task only when the current request is linked in the user vault', async () => {
+  const f = makeAdapters();
+  const task = await recordCareTaskInForge(f.adapters, { contextRef: 'Appointment logistics', description: 'Confirm appointment logistics with clinic administration', responsibleAssignee: 'Care Navigation Coordinator' });
+  const approval = await prepareJsmFollowUpApprovalInForge(f.adapters, { ...payload, summary: 'Non-emergency administrative follow-up: appointment logistics', description: 'Related CareBridge task: ' + task.id + '.' });
+  const created = await createJsmFollowUpConfirmedInForge(f.adapters, { ...payload, summary: 'Non-emergency administrative follow-up: appointment logistics', description: 'Related CareBridge task: ' + task.id + '.', approvalToken: approval.approvalToken });
+  f.adapters.fetchJsmRequestByKey = async (key) => ({ issueId: '10067', issueKey: key, serviceDeskId: '2', requestTypeId: '5', summary: 'Non-emergency administrative follow-up: appointment logistics', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-5' });
+  f.adapters.fetchJsmRequestComments = async () => [{ id: '10000', body: 'Please confirm whether appointment logistics have been coordinated.', isPublic: true, createdDate: '2026-12-22T05:39:00.000Z' }];
+  const brief = await buildCareReentryBriefInForge(f.adapters, { issueKey: created.issueKey });
+  assert.ok(brief.verifiedSourceInformation.some((item) => item.label.includes('Public JSM comment') && item.detail.includes('Please confirm')));
+  assert.match(brief.aiGeneratedSuggestionUnconfirmed.suggestedNextStep, /Review the latest public update/);
+  assert.match(brief.aiGeneratedSuggestionUnconfirmed.suggestedNextStep, /Keep task .* open/);
+  assert.equal(brief.userRecordedInformation.find((item) => item.taskId === task.id)?.status, 'open');
+});
+
+test('does not guess among multiple unlinked open tasks for a linked request', async () => {
+  const f = makeAdapters();
+  await recordCareTaskInForge(f.adapters, { contextRef: 'Scheduling', description: 'Confirm appointment window' });
+  await recordCareTaskInForge(f.adapters, { contextRef: 'Transport', description: 'Confirm transport arrangement' });
+  f.adapters.fetchJsmRequestByKey = async (key) => ({ issueId: '10067', issueKey: key, serviceDeskId: '2', requestTypeId: '5', summary: 'Appointment logistics', status: 'To Do', createdDate: new Date().toISOString(), openUrl: '/browse/CR2-5' });
+  const brief = await buildCareReentryBriefInForge(f.adapters, { issueKey: 'CR2-5' });
+  assert.doesNotMatch(brief.aiGeneratedSuggestionUnconfirmed.suggestedNextStep, /Confirm appointment window|Confirm transport arrangement/);
+});
