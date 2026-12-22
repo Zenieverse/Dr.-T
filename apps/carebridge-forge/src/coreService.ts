@@ -661,7 +661,7 @@ export async function buildCareReentryBriefInForge(
   }
 
   const openTask = vault.tasks.find((t) =>
-    t.status !== 'completed' && (!opts?.issueKey || !t.jsmRequestKey || t.jsmRequestKey === opts.issueKey.toUpperCase())
+    t.status !== 'completed' && (!opts?.issueKey || t.jsmRequestKey === opts.issueKey.toUpperCase())
   );
   const suggestedNextStep = latestPublicComment && openTask
     ? `Review the latest public update on JSM ${opts?.issueKey?.toUpperCase()} with ${openTask.responsibleAssignee}; it is an unconfirmed administrative comment. Keep task "${openTask.description}" open until a coordinator explicitly confirms the appointment logistics.`
