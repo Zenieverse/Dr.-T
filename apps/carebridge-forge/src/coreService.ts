@@ -211,9 +211,16 @@ export async function getCareWorkspaceSnapshot(
   const vault = await loadCareVault(adapters);
   // Global-page and Confluence contexts may not supply an issue key. Resolve one
   // only when exactly one open task already carries an explicit JSM link.
-  const linkedOpenKeys = [...new Set(vault.tasks
+  const linkedTaskKeys = [...new Set(vault.tasks
     .filter((task) => task.status !== 'completed' && task.jsmRequestKey)
     .map((task) => String(task.jsmRequestKey).toUpperCase()))];
+  const unlinkedOpenTasks = vault.tasks.filter((task) => task.status !== 'completed' && !task.jsmRequestKey);
+  const recordedRequestKeys = [...new Set((vault.linkedRequestKeys || []).map((key) => String(key).toUpperCase()))];
+  const linkedOpenKeys = linkedTaskKeys.length
+    ? linkedTaskKeys
+    : unlinkedOpenTasks.length === 1 && recordedRequestKeys.length === 1
+      ? recordedRequestKeys
+      : [];
   const contextualIssueKey = opts?.issueKey || (linkedOpenKeys.length === 1 ? linkedOpenKeys[0] : undefined);
 
   const settled = await Promise.allSettled([
