@@ -14,8 +14,8 @@
 
 ## Devpost Bonus Category Alignment (Verified Honestly)
 
-- **Best Agents (`rovo:agent` + 4 `action` modules):** **Eligible once `apps/carebridge-forge/` is deployed (`forge deploy` + `forge install`).** CareBridge includes a genuine Rovo agent (`carebridge-navigator`) with 4 read-only `GET` action modules and strict non-diagnostic / unverified labeling rules.
-- **Best MCP App / Best Teamwork Graph Integration / Best Marketplace-Published App:** **Not implemented / Not claimed.** CareBridge focuses squarely on Apps for Specialized Industries (+ Best Agents upon live Forge deployment).
+- **Best Agents (`rovo:agent` + 4 `action` modules):** **Development deployment and installation are now verified; bonus eligibility remains conditional on live Rovo visibility and exercise of all four actions, plus judge-facing distribution.** CareBridge includes a genuine Rovo agent (`carebridge-navigator`) with 4 read-only `GET` action modules and strict non-diagnostic / unverified labeling rules.
+- **Best MCP App / Best Teamwork Graph Integration / Best Marketplace-Published App:** **Not implemented / Not claimed.** CareBridge focuses on Apps for Specialized Industries; Best Agents remains conditional on live Rovo acceptance and judge distribution.
 
 ---
 
