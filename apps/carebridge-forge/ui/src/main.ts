@@ -110,7 +110,7 @@ async function renderCareBridgeForgeUi() {
           <div class="cb-account">Signed-in Atlassian workspace</div>
         </header>
         <div class="cb-card" role="note" aria-label="CareBridge build diagnostics" style="font-size:11px;opacity:.75">
-          Build: CB-PORTAL-DIAG-2026-12-22 · Module: ${escapeHtml(moduleKey || 'not-reported')} · Extension: ${escapeHtml(extensionType || 'not-reported')} · Frame host: ${escapeHtml(window.location.host)}
+          Build: CB-PORTAL-GUARD-2026-12-22-R1 · Module: ${escapeHtml(moduleKey || 'not-reported')} · Extension: ${escapeHtml(extensionType || 'not-reported')} · Frame host: ${escapeHtml(window.location.host)}
         </div>
 
         <div class="cb-card cb-warning" role="note">
