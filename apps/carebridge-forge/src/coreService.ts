@@ -672,6 +672,9 @@ export async function buildCareReentryBriefInForge(
   // records and never silently delete user data.
   const seenTaskFingerprints = new Set<string>();
   const userRecordedInformation = vault.tasks
+    // Exclude explicitly named synthetic persistence-test fixtures from the user-facing brief.
+    // Keep stored task and audit records intact; this is display-only filtering.
+    .filter((t) => !/(?:CB-TASK-TEST-001|CareBridge — Synthetic Task Persistence Test)/i.test(String(t.description || '')))
     .filter((t) => {
       const fingerprint = [
         String(t.description || '').trim().toLowerCase().replace(/\s+/g, ' '),
