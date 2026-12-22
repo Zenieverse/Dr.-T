@@ -81,6 +81,14 @@ async function renderCareBridgeForgeUi() {
     const issueKey =
       (context as any)?.extension?.request?.key || (context as any)?.extension?.issue?.key;
     const pageId = (context as any)?.extension?.content?.id;
+    // A JSM portal request-detail panel is already inside an existing request.
+    // Never expose request creation there, even when Forge omits the request key
+    // from the extension context and the backend cannot resolve currentRequest.
+    const extensionType = String((context as any)?.extension?.type || '');
+    const moduleKey = String((context as any)?.moduleKey || (context as any)?.extension?.moduleKey || '');
+    const isPortalRequestDetail =
+      extensionType.includes('portalRequestDetailPanel') ||
+      moduleKey === 'carebridge-jsm-portal-panel';
 
     const [snapshot, brief] = await Promise.all([
       invoke<SnapshotPayload>('getCareWorkspaceSnapshot', { issueKey, pageId }),
@@ -228,7 +236,7 @@ async function renderCareBridgeForgeUi() {
             <button type="submit" class="cb-btn cb-btn-primary">Save CareBridge Task</button>
           </form>
 
-          ${snapshot.currentRequest ? '' : `<form id="cb-jsm-form" class="cb-card cb-form">
+          ${snapshot.currentRequest || isPortalRequestDetail ? '' : `<form id="cb-jsm-form" class="cb-card cb-form">
             <h2>Create Jira Service Management Follow-Up Request</h2>
             <div class="cb-row">
               <input id="cb-jsm-desk" class="cb-input" value="${escapeHtml(defaultDesk?.id || '')}" placeholder="Verified Service Desk ID" required />
