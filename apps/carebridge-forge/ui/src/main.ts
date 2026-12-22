@@ -239,7 +239,7 @@ async function renderCareBridgeForgeUi() {
             <button type="submit" class="cb-btn cb-btn-primary">Save CareBridge Task</button>
           </form>
 
-          ${snapshot.currentRequest || isPortalRequestDetail || brief.verifiedSourceInformation.some((item) => /^JSM [A-Z][A-Z0-9]+-\\d+ \\(/.test(item.label)) ? '' : `<form id="cb-jsm-form" class="cb-card cb-form">
+          ${snapshot.currentRequest || isPortalRequestDetail || brief.verifiedSourceInformation.some((item) => /^JSM [A-Z][A-Z0-9]+-\d+ \(/.test(item.label)) ? '' : `<form id="cb-jsm-form" class="cb-card cb-form">
             <h2>Create Jira Service Management Follow-Up Request</h2>
             <div class="cb-row">
               <input id="cb-jsm-desk" class="cb-input" value="${escapeHtml(defaultDesk?.id || '')}" placeholder="Verified Service Desk ID" required />
