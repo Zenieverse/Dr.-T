@@ -222,7 +222,7 @@ async function renderCareBridgeForgeUi() {
           </div>
         </section>
 
-        <section class="cb-grid-two">
+        ${isPortalRequestDetail ? '' : `<section class="cb-grid-two">
           <form id="cb-task-form" class="cb-card cb-form">
             <h2>Record Non-Emergency Follow-Up Task</h2>
             <input id="cb-task-context" class="cb-input" required value="${escapeHtml(brief.navigationContext)}" placeholder="Context reference (e.g. Post-Visit Scheduling)" />
@@ -258,7 +258,7 @@ async function renderCareBridgeForgeUi() {
             </label>
             <button type="submit" class="cb-btn cb-btn-secondary">Confirm &amp; Create JSM Request</button>
           </form>`}
-        </section>
+        </section>`}
       </div>
     `;
 
