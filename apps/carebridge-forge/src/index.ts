@@ -164,7 +164,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     fetchJsmRequestComments: async (issueKey: string): Promise<ForgeJsmRequestComment[]> => {
       const resp = await api
         .asUser()
-        .requestJira(route`/rest/servicedeskapi/request/${issueKey}/comment?limit=50&orderBy=-createdDate`, { method: 'GET' });
+        .requestJira(route`/rest/servicedeskapi/request/${issueKey}/comment?limit=50`, { method: 'GET' });
       if (!resp.ok) throw new CareBridgeForgeError('JSM_COMMENTS_UNAVAILABLE', `Jira Service Management comments unavailable (HTTP ${resp.status}).`);
       const data = await resp.json();
       return Array.isArray(data?.values)
