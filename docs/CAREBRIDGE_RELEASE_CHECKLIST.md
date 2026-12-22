@@ -267,3 +267,31 @@ The previous checklist table and dated notes are historical snapshots. For curre
 - Jira global page render and CR2-4 synthetic JSM create/read-back are verified. The portal module is mounted, but inner portal and Jira issue-panel functionality are not yet verified.
 - Confluence UI/content action, Rovo visibility and four live action calls, task-ledger persistence, Custom Entity Store TTL and atomic concurrency, judge sharing/install link, five screenshots, demo, and Devpost remain open.
 - Production remains gated. Preserve CR2-1, CR2-2, and CR2-3; use synthetic administrative data only.
+
+
+## Authoritative execution refresh — 2026-12-22
+
+This refresh supersedes earlier statements in this file that the CareBridge App ID was still a placeholder or that development deployment/installation had not occurred.
+
+### Completed and evidenced
+
+- [x] CareBridge has a distinct registered Forge identity: `ari:cloud:ecosystem::app/ffcf37e7-dc12-4199-9be4-363d7f477cda`.
+- [x] Privacy source-data minimization PR #27 merged (`c32fe3bb18ccde090a99d95673227b54ad6340df`).
+- [x] Latest inspected development deployment run [#51047920702](https://github.com/Zenieverse/Dr.-T/actions/runs/51047920702) succeeded on main commit `6e0f6c7d947600819c99d1ff95c3b314f6356243`, including Forge lint and development deploy.
+- [x] Latest inspected development installation run [#51048843130](https://github.com/Zenieverse/Dr.-T/actions/runs/51048843130) succeeded on the same main commit, including registered identity checks, manifest validation, Forge lint, and the selected installation upgrade step.
+- [x] User-provided CR2-4 portal view shows the CareBridge Portal Follow-Up Status embedded app. Its app UUID matches the registered manifest ID. This confirms the module is mounted in that portal view, not that all embedded interactions pass.
+- [x] Existing CR2-1, CR2-2, CR2-3, and CR2-4 remain unchanged by this release review. No JSM writes were made.
+
+### Still open — do not mark complete without evidence
+
+- [ ] Independently exercise the Jira issue panel and all JSM portal-panel interactions.
+- [ ] Verify Confluence global page and content action in the live signed-in UI.
+- [ ] Open the Rovo agent and exercise all four actions with synthetic administrative prompts.
+- [ ] Verify Custom Entity Store TTL expiry and atomic concurrent `FAIL_IF_EXISTS` behavior in the live Forge runtime.
+- [ ] Capture five genuine screenshots from the running app.
+- [ ] Publish a public or unlisted YouTube demo under five minutes, with English captions.
+- [ ] After development acceptance, obtain explicit authorization for the guarded production deployment.
+- [ ] Enable Developer Console Sharing for Jira and Confluence; copy and test the real judge installation link.
+- [ ] Complete and submit the Devpost entry; retain the submission receipt.
+
+**Release decision:** Development engineering/deployment/installation gates have materially advanced and the latest GitHub Actions runs pass. The submission is **not yet judge-ready** because live acceptance, production distribution/sharing, screenshot/video evidence, and Devpost submission remain outstanding. Do not claim Best Agents eligibility until the production-distributed Rovo agent and four actions are verified. No production deployment is performed by this checklist update.
