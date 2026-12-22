@@ -667,13 +667,29 @@ export async function buildCareReentryBriefInForge(
     missingOrUnavailableContext.push('No matching Confluence clinical knowledge pages retrieved in current user scope.');
   }
 
-  const userRecordedInformation = vault.tasks.map((t) => ({
-    taskId: t.id,
-    description: t.description,
-    status: t.status,
-    priority: t.priority,
-    dueDate: t.dueDate,
-  }));
+  // Older vaults may contain duplicate synthetic or repeated task records.
+  // De-duplicate the brief presentation only; preserve the underlying audit/storage
+  // records and never silently delete user data.
+  const seenTaskFingerprints = new Set<string>();
+  const userRecordedInformation = vault.tasks
+    .filter((t) => {
+      const fingerprint = [
+        String(t.description || '').trim().toLowerCase().replace(/\\s+/g, ' '),
+        t.status,
+        t.priority,
+        t.dueDate || '',
+      ].join('|');
+      if (seenTaskFingerprints.has(fingerprint)) return false;
+      seenTaskFingerprints.add(fingerprint);
+      return true;
+    })
+    .map((t) => ({
+      taskId: t.id,
+      description: t.description,
+      status: t.status,
+      priority: t.priority,
+      dueDate: t.dueDate,
+    }));
 
   if (userRecordedInformation.length === 0) {
     missingOrUnavailableContext.push('No CareBridge administrative follow-up tasks recorded yet.');
