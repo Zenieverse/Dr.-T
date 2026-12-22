@@ -119,7 +119,7 @@ export interface CareBridgeForgeAdapters {
   fetchJsmServiceDesks: () => Promise<ForgeJsmServiceDeskSummary[]>;
   fetchJsmRequests: () => Promise<ForgeJsmRequestSummary[]>;
   fetchJsmRequestByKey: (issueKey: string) => Promise<ForgeJsmRequestSummary | null>;
-  fetchJsmRequestComments: (issueKey: string) => Promise<ForgeJsmRequestComment[]>;
+  fetchJsmRequestComments?: (issueKey: string) => Promise<ForgeJsmRequestComment[]>;
   createJsmRequest: (input: {
     serviceDeskId: string;
     requestTypeId: string;
@@ -574,6 +574,7 @@ export async function buildCareReentryBriefInForge(
           openUrl: sanitizeAtlassianOpenUrl(req.openUrl),
         });
         try {
+          if (!adapters.fetchJsmRequestComments) throw new Error('JSM comment adapter unavailable');
           const comments = await adapters.fetchJsmRequestComments(cleanKey);
           // JSM's explicit public flag is the visibility boundary. Missing or false
           // values are treated as internal/unknown and are never surfaced.
