@@ -209,9 +209,15 @@ export async function getCareWorkspaceSnapshot(
   opts?: { issueKey?: string; pageId?: string }
 ) {
   const vault = await loadCareVault(adapters);
+  // Global-page and Confluence contexts may not supply an issue key. Resolve one
+  // only when exactly one open task already carries an explicit JSM link.
+  const linkedOpenKeys = [...new Set(vault.tasks
+    .filter((task) => task.status !== 'completed' && task.jsmRequestKey)
+    .map((task) => String(task.jsmRequestKey).toUpperCase()))];
+  const contextualIssueKey = opts?.issueKey || (linkedOpenKeys.length === 1 ? linkedOpenKeys[0] : undefined);
 
   const settled = await Promise.allSettled([
-    opts?.issueKey ? adapters.fetchJsmRequestByKey(validateIssueKey(opts.issueKey)) : Promise.resolve(null),
+    contextualIssueKey ? adapters.fetchJsmRequestByKey(validateIssueKey(contextualIssueKey)) : Promise.resolve(null),
     opts?.pageId ? adapters.fetchConfluencePageById(validateNumericId(opts.pageId, 'Page ID')) : Promise.resolve(null),
     adapters.fetchJsmServiceDesks(),
     adapters.fetchJsmRequests(),
@@ -223,7 +229,7 @@ export async function getCareWorkspaceSnapshot(
   const recentRequests = settled[3].status === 'fulfilled' ? settled[3].value : [];
   const recentPages = settled[4].status === 'fulfilled' ? settled[4].value : [];
   const sourceAvailability = {
-    currentRequest: !opts?.issueKey ? 'not_requested' : settled[0].status === 'rejected' ? 'unavailable' : currentRequest ? 'available' : 'not_found',
+    currentRequest: !contextualIssueKey ? 'not_requested' : settled[0].status === 'rejected' ? 'unavailable' : currentRequest ? 'available' : 'not_found',
     currentPage: !opts?.pageId ? 'not_requested' : settled[1].status === 'rejected' ? 'unavailable' : currentPage ? 'available' : 'not_found',
     serviceDesks: settled[2].status === 'rejected' ? 'unavailable' : serviceDesks.length ? 'available' : 'empty',
     recentRequests: settled[3].status === 'rejected' ? 'unavailable' : recentRequests.length ? 'available' : 'empty',
@@ -557,13 +563,19 @@ export async function buildCareReentryBriefInForge(
   opts?: { issueKey?: string; query?: string }
 ): Promise<CareBridgeFourBucketBrief> {
   const vault = await loadCareVault(adapters);
+  // On global pages, use a request only when the user's open task explicitly links
+  // exactly one distinct JSM key. Never infer a link from summary similarity.
+  const linkedOpenKeys = [...new Set(vault.tasks
+    .filter((task) => task.status !== 'completed' && task.jsmRequestKey)
+    .map((task) => String(task.jsmRequestKey).toUpperCase()))];
+  const contextualIssueKey = opts?.issueKey || (linkedOpenKeys.length === 1 ? linkedOpenKeys[0] : undefined);
   const verifiedSourceInformation: CareBridgeFourBucketBrief['verifiedSourceInformation'] = [];
   const missingOrUnavailableContext: string[] = [];
 
   let jsmAvailability: CareBridgeFourBucketBrief['sourceAvailability']['jsmRequests'];
   let latestPublicComment: ForgeJsmRequestComment | null = null;
-  if (opts?.issueKey) {
-    const cleanKey = validateIssueKey(opts.issueKey);
+  if (contextualIssueKey) {
+    const cleanKey = validateIssueKey(contextualIssueKey);
     try {
       const req = await adapters.fetchJsmRequestByKey(cleanKey);
       jsmAvailability = req ? 'available' : 'not_found';
@@ -660,7 +672,7 @@ export async function buildCareReentryBriefInForge(
     missingOrUnavailableContext.push('No CareBridge administrative follow-up tasks recorded yet.');
   }
 
-  const cleanIssueKey = opts?.issueKey ? opts.issueKey.toUpperCase() : undefined;
+  const cleanIssueKey = contextualIssueKey ? contextualIssueKey.toUpperCase() : undefined;
   const requestTasks = cleanIssueKey
     ? vault.tasks.filter((task) => task.status !== 'completed' && task.jsmRequestKey === cleanIssueKey)
     : vault.tasks.filter((task) => task.status !== 'completed');
@@ -674,7 +686,7 @@ export async function buildCareReentryBriefInForge(
     : [];
   const openTask = requestTasks[0] || (unlinkedOpenTasks.length === 1 ? unlinkedOpenTasks[0] : undefined);
   const suggestedNextStep = latestPublicComment && openTask
-    ? `Review the latest public update on JSM ${opts?.issueKey?.toUpperCase()} with ${openTask.responsibleAssignee}; it is an unconfirmed administrative comment. Keep task "${openTask.description}" open until a coordinator explicitly confirms the appointment logistics.`
+    ? `Review the latest public update on JSM ${cleanIssueKey} with ${openTask.responsibleAssignee}; it is an unconfirmed administrative comment. Keep task "${openTask.description}" open until a coordinator explicitly confirms the appointment logistics.`
     : openTask
       ? `Verify status of task "${openTask.description}" (due ${openTask.dueDate || 'unspecified'}) with ${openTask.responsibleAssignee}.`
       : 'Review authorized Confluence follow-up checklist and confirm whether a non-emergency JSM coordination request is needed.';
