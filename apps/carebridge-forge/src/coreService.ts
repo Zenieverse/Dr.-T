@@ -660,9 +660,19 @@ export async function buildCareReentryBriefInForge(
     missingOrUnavailableContext.push('No CareBridge administrative follow-up tasks recorded yet.');
   }
 
-  const openTask = vault.tasks.find((t) =>
-    t.status !== 'completed' && (!opts?.issueKey || t.jsmRequestKey === opts.issueKey.toUpperCase())
-  );
+  const cleanIssueKey = opts?.issueKey ? opts.issueKey.toUpperCase() : undefined;
+  const requestTasks = cleanIssueKey
+    ? vault.tasks.filter((task) => task.status !== 'completed' && task.jsmRequestKey === cleanIssueKey)
+    : vault.tasks.filter((task) => task.status !== 'completed');
+  // A task can be recorded immediately before its JSM request is created. The
+  // request-creation flow records the request key in linkedRequestKeys, but older
+  // tasks may not have received taskIdToLink. Only use an unlinked task as a
+  // contextual candidate when this request is known to this user's vault and
+  // there is exactly one open unlinked task; never guess among multiple tasks.
+  const unlinkedOpenTasks = cleanIssueKey && vault.linkedRequestKeys.includes(cleanIssueKey)
+    ? vault.tasks.filter((task) => task.status !== 'completed' && !task.jsmRequestKey)
+    : [];
+  const openTask = requestTasks[0] || (unlinkedOpenTasks.length === 1 ? unlinkedOpenTasks[0] : undefined);
   const suggestedNextStep = latestPublicComment && openTask
     ? `Review the latest public update on JSM ${opts?.issueKey?.toUpperCase()} with ${openTask.responsibleAssignee}; it is an unconfirmed administrative comment. Keep task "${openTask.description}" open until a coordinator explicitly confirms the appointment logistics.`
     : openTask
