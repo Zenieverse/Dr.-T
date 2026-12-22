@@ -162,19 +162,32 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
     },
 
     fetchJsmRequestComments: async (issueKey: string): Promise<ForgeJsmRequestComment[]> => {
-      const resp = await api
-        .asUser()
-        .requestJira(route`/rest/servicedeskapi/request/${issueKey}/comment?limit=50`, { method: 'GET' });
-      if (!resp.ok) throw new CareBridgeForgeError('JSM_COMMENTS_UNAVAILABLE', `Jira Service Management comments unavailable (HTTP ${resp.status}).`);
-      const data = await resp.json();
-      return Array.isArray(data?.values)
-        ? data.values.map((comment: any) => ({
-            id: String(comment.id || ''),
-            body: String(comment.body || ''),
-            isPublic: comment.public === true,
-            createdDate: String(comment.created?.iso8601 || comment.createdDate || ''),
-          }))
-        : [];
+      const comments: ForgeJsmRequestComment[] = [];
+      const pageSize = 50;
+      let start = 0;
+      // Read every page so the newest public update cannot be hidden beyond page one.
+      // Use the documented start/limit pagination rather than trusting a server URL.
+      for (let page = 0; page < 100; page += 1) {
+        const resp = await api
+          .asUser()
+          .requestJira(route`/rest/servicedeskapi/request/${issueKey}/comment?limit=${pageSize}&start=${start}`, { method: 'GET' });
+        if (!resp.ok) throw new CareBridgeForgeError('JSM_COMMENTS_UNAVAILABLE', `Jira Service Management comments unavailable (HTTP ${resp.status}).`);
+        const data = await resp.json();
+        if (!Array.isArray(data?.values)) {
+          throw new CareBridgeForgeError('JSM_COMMENTS_UNAVAILABLE', 'Jira Service Management returned an invalid comments page.');
+        }
+        comments.push(...data.values.map((comment: any) => ({
+          id: String(comment.id || ''),
+          body: String(comment.body || ''),
+          isPublic: comment.public === true,
+          createdDate: String(comment.created?.iso8601 || comment.createdDate || ''),
+        })));
+        const received = data.values.length;
+        if (data.isLastPage === true || received === 0 || received < pageSize) break;
+        start += received;
+        if (page === 99) throw new CareBridgeForgeError('JSM_COMMENTS_UNAVAILABLE', 'JSM comment pagination exceeded the safety limit.');
+      }
+      return comments;
     },
 
     createJsmRequest: async (payload): Promise<ForgeJsmRequestSummary> => {
