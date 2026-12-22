@@ -183,7 +183,7 @@ export function buildCareBridgeForgeAdapters(accountId: string): CareBridgeForge
           createdDate: String(comment.created?.iso8601 || comment.createdDate || ''),
         })));
         const received = data.values.length;
-        if (data.isLastPage === true || received === 0 || received < pageSize) break;
+        if (data.isLastPage === true || received === 0) break;
         start += received;
         if (page === 99) throw new CareBridgeForgeError('JSM_COMMENTS_UNAVAILABLE', 'JSM comment pagination exceeded the safety limit.');
       }
