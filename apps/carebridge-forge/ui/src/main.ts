@@ -246,7 +246,7 @@ async function renderCareBridgeForgeUi() {
               <span>I confirm this JSM request uses minimal consented administrative wording and approve creating it.</span>
             </label>
             <button type="submit" class="cb-btn cb-btn-secondary">Confirm &amp; Create JSM Request</button>
-          </form>` : ''}
+          </form>`}
         </section>
       </div>
     `;
