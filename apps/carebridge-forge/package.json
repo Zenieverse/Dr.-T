@@ -7,7 +7,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "build:ui": "npx esbuild ui/src/main.ts --bundle --format=esm --outfile=static/carebridge-ui/app.js",
+    "build:ui": "npx esbuild ui/src/main.ts --bundle --format=esm --outfile=static/carebridge-ui/app-portal-guard-20261222.js",
     "validate:manifest": "node scripts/validate-manifest.mjs",
     "test:approval": "npm run build && node --test test/approval.test.mjs test/rovo-actions.test.mjs",
     "test:rovo": "npm run build && node --test test/rovo-actions.test.mjs",
