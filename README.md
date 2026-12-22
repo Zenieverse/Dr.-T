@@ -5,7 +5,7 @@
 [![Vite](https://img.shields.io/badge/Vite-6.1-646CFF.svg?logo=vite)](https://vitejs.dev/)
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%26%20Auth-FFCA28.svg?logo=firebase)](https://firebase.google.com/)
 [![Gemini](https://img.shields.io/badge/Google%20GenAI-Gemini-8E75B2.svg?logo=google)](https://ai.google.dev/)
-[![Atlassian Forge](https://img.shields.io/badge/Codegeist%202026-Atlassian%20Forge%20%7C%20HatBridge-0052CC.svg?logo=atlassian)](docs/HATBRIDGE_CODEGEIST_SUBMISSION.md)
+[![Atlassian Forge](https://img.shields.io/badge/Codegeist%202026-Atlassian%20Forge%20%7C%20CareBridge-0052CC.svg?logo=atlassian)](docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md)
 [![NVIDIA Nemotron](https://img.shields.io/badge/NVIDIA-Nemotron--4--340B-76B900.svg?logo=nvidia)](https://build.nvidia.com/)
 [![Nebius](https://img.shields.io/badge/Nebius-Token%20Factory-00D4B2.svg)](https://nebius.com/token-factory)
 [![MCP](https://img.shields.io/badge/MCP-2025--11--25%20Streamable%20HTTP-00A4A6.svg)](https://modelcontextprotocol.io/)
