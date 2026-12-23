@@ -17,6 +17,24 @@ interface VitalGardenHelpProps {
 }
 
 export const VitalGardenHelp: React.FC<VitalGardenHelpProps> = ({ readiness }) => {
+  const requestedMetrics = readiness?.requestedMetrics ?? [];
+  const supportedMetricLabels = requestedMetrics.map((metric) => {
+    switch (metric) {
+      case 'breathing.rate': return 'breathing rate';
+      case 'breathing.amplitude': return 'breathing amplitude';
+      case 'breathing.upperTrace': return 'breathing trace';
+      case 'cardio.pulseRate': return 'pulse rate';
+      case 'cardio.hrv': return 'HRV';
+      case 'expression': return 'expression cues';
+      default: return metric;
+    }
+  });
+  const metricDisclosure = readiness
+    ? supportedMetricLabels.length > 0
+      ? `This server runtime is configured to request: ${supportedMetricLabels.join(', ')}. A configured metric is not a live measurement; values appear only after a genuine fresh SDK packet is decoded.`
+      : 'The server has not reported a supported metric set yet. No live measurement should be assumed.'
+    : 'The supported metric set is being checked. No live measurement should be assumed until the server reports a genuine decoded packet.';
+
   return (
     <div className="space-y-6 text-slate-100">
       <section className="rounded-2xl border border-white/10 bg-[#12211C] p-6 space-y-4">
@@ -43,7 +61,7 @@ export const VitalGardenHelp: React.FC<VitalGardenHelpProps> = ({ readiness }) =
               <span>1. Live Camera Garden</span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Requires explicit privacy consent, browser webcam access, and a server-configured <code className="text-emerald-300">PRESAGE_API_KEY</code>. Samples frames in memory into <code className="text-emerald-300">@smartspectra/node-sdk</code> to map live breathing, pulse ripples, HRV, and expression cues onto the garden. Never substitutes synthetic values when signal is absent or stale.
+              Requires explicit privacy consent, browser webcam access, and a server-configured <code className="text-emerald-300">PRESAGE_API_KEY</code>. Samples frames transiently in memory for <code className="text-emerald-300">@smartspectra/node-sdk</code> processing. {metricDisclosure} VitalGarden never substitutes synthetic values when a signal is absent or stale.
             </p>
           </div>
 
@@ -89,7 +107,7 @@ export const VitalGardenHelp: React.FC<VitalGardenHelpProps> = ({ readiness }) =
             <span>Non-Diagnostic Terms &amp; Wellbeing Disclaimer</span>
           </h3>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Presage VitalGarden is an interactive wellness and mindfulness experience built inside Dr. T by Zenieverse for the Presage SmartSpectra SDK Challenge (Round Two). It is not a medical device, does not provide clinical screening, and does not diagnose, treat, cure, or prevent any disease or mental health condition.
+            VitalGarden is a non-diagnostic wellbeing and mindfulness experience within Dr. T. It is not a medical device, does not provide clinical screening, and must not be used to diagnose, treat, cure, prevent, or make decisions about any disease or health condition. Seek qualified medical care for health concerns.
           </p>
         </section>
 
