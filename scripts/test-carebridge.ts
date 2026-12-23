@@ -403,6 +403,7 @@ async function main() {
   // 8. Forge Core Service + Rovo 4 Actions Unit Tests (In-Memory Adapter Fixture)
   await test('Forge coreService and all 4 Rovo action handlers preserve non-diagnostic & unverified rules', async () => {
     const store = new Map<string, any>();
+    const createdRequests = new Map<string, any>();
     let jsmCreateCalls = 0;
     const adapters: CareBridgeForgeAdapters = {
       getUserAccountId: () => 'atlassian-acc-777',
@@ -434,19 +435,21 @@ async function main() {
           openUrl: '/servicedesk/customer/portal/1/CARE-99',
         },
       ],
-      fetchJsmRequestByKey: async () => null,
+      fetchJsmRequestByKey: async (issueKey) => createdRequests.get(issueKey.toUpperCase()) || null,
       createJsmRequest: async (input) => {
         jsmCreateCalls += 1;
-        return ({
-        issueId: '100',
-        issueKey: 'CARE-100',
-        serviceDeskId: input.serviceDeskId,
-        requestTypeId: input.requestTypeId,
-        summary: input.summary,
-        status: 'Waiting for support',
-        createdDate: '2026-11-24T01:00:00Z',
-        openUrl: '/servicedesk/customer/portal/1/CARE-100',
-      });
+        const created = {
+          issueId: '100',
+          issueKey: 'CARE-100',
+          serviceDeskId: input.serviceDeskId,
+          requestTypeId: input.requestTypeId,
+          summary: input.summary,
+          status: 'Waiting for support',
+          createdDate: '2026-11-24T01:00:00Z',
+          openUrl: '/servicedesk/customer/portal/1/CARE-100',
+        };
+        createdRequests.set(created.issueKey, created);
+        return created;
       },
       searchConfluencePages: async () => [
         {
