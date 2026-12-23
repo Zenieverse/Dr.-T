@@ -10,7 +10,7 @@ assert.match(ui, /\/api\/clawops\/run/);
 assert.match(ui, /X-ClawOps-Key/);
 assert.match(router, /timingSafeEqual/);
 assert.match(router, /OPENCLAW_GATEWAY_TOKEN/);
-assert.match(router, /openclaw:\\${agentId}/);
+assert.ok(router.includes('model: `openclaw:${agentId}`'));
 assert.match(router, /MAX_RUNS_PER_WINDOW/);
 assert.match(docs, /Gateway bearer token is an operator credential/);
 console.log('ClawOps static contract checks: 8/8 PASS');
