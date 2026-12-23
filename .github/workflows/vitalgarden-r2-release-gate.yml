@@ -1,0 +1,72 @@
+name: VitalGarden R2 Release Gate
+
+on:
+  pull_request:
+    branches:
+      - feat/presage-vitalgarden-round2-reconciled
+    paths:
+      - 'src/components/vitalgarden/**'
+      - 'src/server/vitalGardenServerService.ts'
+      - 'src/services/vitalGarden*.ts'
+      - 'src/types/vitalGarden.ts'
+      - 'scripts/test-vitalgarden.ts'
+      - 'server*'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig*.json'
+      - 'vite.config.*'
+      - '.github/workflows/vitalgarden-r2-release-gate.yml'
+  push:
+    branches:
+      - ci/vitalgarden-r2-release-gate
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vitalgarden-r2-release-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: VitalGarden R2 regression and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: TypeScript check
+        run: bunx tsc --noEmit
+
+      - name: VitalGarden regression suite
+        run: bun run test:vitalgarden
+
+      - name: Presage Sense regression suite
+        run: bun run test:presage
+
+      - name: Health Alert regression suite
+        run: bunx tsx scripts/test-health-alert.ts
+
+      - name: Firestore security rules regression suite
+        run: bunx tsx scripts/test-firestore-security-rules.ts
+
+      - name: Development build
+        run: bun run build:dev
+
+      - name: Evidence boundary
+        if: always()
+        run: |
+          echo "Commit: $GITHUB_SHA"
+          echo "Ref: $GITHUB_REF"
+          echo "This workflow validates code and build only."
+          echo "It does NOT validate a physical webcam, participant consent, live SmartSpectra decoding, screenshots, demo video, deployment, Shared Preview, or DEV submission."
