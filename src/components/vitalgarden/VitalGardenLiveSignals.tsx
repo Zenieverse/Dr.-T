@@ -447,7 +447,9 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
             <button
               type="button"
               onClick={() => setShowPipelineDetails((v) => !v)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+              aria-expanded={showPipelineDetails}
+              aria-controls="vitalgarden-stage-trace"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]"
             >
               <span>{showPipelineDetails ? 'Hide Stage Trace' : 'Show Stage Trace'}</span>
               {showPipelineDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -526,8 +528,11 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
             </div>
           )}
 
-          {showPipelineDetails && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+          <div
+            id="vitalgarden-stage-trace"
+            hidden={!showPipelineDetails}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1"
+          >
               {PIPELINE_STAGE_ORDER.map((item) => {
                 const entry = diag.stages[item.key];
                 return (
@@ -546,8 +551,7 @@ export const VitalGardenLiveSignalsPanel: React.FC<VitalGardenLiveSignalsProps> 
                   </div>
                 );
               })}
-            </div>
-          )}
+          </div>
         </div>
       )}
     </section>
