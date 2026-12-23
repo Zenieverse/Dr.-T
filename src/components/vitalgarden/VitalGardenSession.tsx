@@ -1321,7 +1321,7 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
         signals.state === 'CAMERA_PERMISSION_REQUIRED' ||
         signals.state === 'CAMERA_UNAVAILABLE' ||
         signals.state === 'ERROR') && (
-        <div className="rounded-2xl border border-amber-400/35 bg-amber-950/35 p-5 text-amber-100 space-y-3">
+        <div role="alert" aria-live="assertive" className="rounded-2xl border border-amber-400/35 bg-amber-950/35 p-5 text-amber-100 space-y-3">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
             <div className="space-y-1.5">
@@ -1332,6 +1332,23 @@ export const VitalGardenSession: React.FC<VitalGardenSessionProps> = ({
                 {signals.sdkError?.message ||
                   'Live SmartSpectra camera sensing is not currently active in this environment. VitalGarden never substitutes simulated values as live signals.'}
               </p>
+              {signals.state === 'CAMERA_PERMISSION_REQUIRED' && (
+                <div className="rounded-lg border border-amber-400/25 bg-black/30 px-3 py-2.5 space-y-1.5">
+                  <p className="text-xs font-semibold text-white">How to restore camera access</p>
+                  <ol className="list-decimal pl-4 space-y-1 text-[11px] leading-relaxed text-amber-100/90">
+                    <li>Open this site's permissions from your browser address bar or site settings.</li>
+                    <li>Set Camera to Allow, then reload this page if the browser asks you to.</li>
+                    <li>On iPhone or iPad, also check iOS Settings for the browser's Camera permission and the website's camera setting.</li>
+                    <li>Return here and select “Retry Live Camera Check”. You can use Mindfulness Studio without enabling the camera.</li>
+                  </ol>
+                  <p className="text-[10px] text-amber-200/80">Camera access requires a secure HTTPS page (or localhost). VitalGarden will ask the browser again only when you retry.</p>
+                </div>
+              )}
+              {signals.state === 'CAMERA_UNAVAILABLE' && (
+                <p className="rounded-lg border border-amber-400/25 bg-black/30 px-3 py-2 text-[11px] leading-relaxed text-amber-100/90">
+                  Check that a camera is connected and not being used by another app or browser tab. Close other camera sessions, reconnect the device if needed, then retry. Camera-Free Mindfulness Studio remains available.
+                </p>
+              )}
               {signals.state === 'CREDENTIAL_NOT_CONFIGURED' && (
                 <p className="text-[11px] text-amber-200/90 bg-black/30 border border-amber-400/20 rounded-lg px-3 py-2">
                   Deployment note: Configure <code className="text-emerald-300">PRESAGE_API_KEY</code> in your server environment or Google Cloud Run secret manager to enable live SmartSpectra measurements. Never expose or paste API keys into client source code.
