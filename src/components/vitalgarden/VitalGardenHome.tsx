@@ -50,7 +50,7 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
         <section className="rounded-2xl border border-teal-400/30 bg-teal-950/35 px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="space-y-1 max-w-3xl">
             <div className="font-bold text-teal-200 uppercase tracking-wider text-[11px]">
-              Welcome to Presage VitalGarden — 2 Ways to Experience Your Sanctuary
+              Welcome to VitalGarden — 2 Ways to Experience Your Sanctuary
             </div>
             <p className="text-slate-200 leading-relaxed">
               1) <strong>Live Camera Garden</strong> connects with explicit consent to <code className="text-emerald-300">@smartspectra/node-sdk</code> for real-time contactless sensing · 2) <strong>Mindfulness Studio</strong> guides 1–5 minute camera-free breathing pauses anytime.
@@ -83,14 +83,14 @@ export const VitalGardenHome: React.FC<VitalGardenHomeProps> = ({
           <div className="lg:col-span-8 space-y-4">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
               <Sprout className="w-4 h-4" />
-              <span>Presage SmartSpectra SDK Challenge — Round Two</span>
+              <span>RESPIRATORY WELLNESS · MINDFULNESS</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
-              Presage VitalGarden
+              VitalGarden
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              An interactive, contactless living garden where breathing rhythms, gentle presence, and mindful pauses nourish your digital sanctuary. Powered by the native <code className="text-emerald-300 text-xs">@smartspectra/node-sdk</code> pipeline with explicit camera consent and zero video storage.
+              An interactive wellbeing experience pairing optional, consent-led respiratory wellness sensing with camera-free guided mindfulness. Live sensing uses the native <code className="text-emerald-300 text-xs">@smartspectra/node-sdk</code> pipeline where the device and server runtime support it. Raw camera frames are processed transiently and are not intentionally stored. VitalGarden is non-diagnostic and is not a substitute for medical care.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
