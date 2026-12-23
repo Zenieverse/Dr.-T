@@ -98,7 +98,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
                 <button
                   type="button"
                   onClick={isPaused ? onResumeSession : onPauseSession}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-white/15 bg-black/35 hover:bg-black/50 text-white font-semibold text-sm transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-white/15 bg-black/35 hover:bg-black/50 text-white font-semibold text-sm transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]"
                 >
                   {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
                   <span>{isPaused ? 'Resume Session' : 'Pause Session'}</span>
@@ -107,7 +107,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
               <button
                 type="button"
                 onClick={onStopSession}
-                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]"
               >
                 <Square className="w-4 h-4 fill-current" />
                 <span>Stop {mode === 'mindfulness' ? 'Session' : 'Camera Session'}</span>
@@ -138,7 +138,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
             type="button"
             aria-pressed={a11y.reducedMotion}
             onClick={() => onChangeA11y({ ...a11y, reducedMotion: !a11y.reducedMotion })}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C] ${
               a11y.reducedMotion
                 ? 'bg-teal-500/20 border-teal-400/40 text-teal-200'
                 : 'bg-black/25 border-white/10 text-slate-300'
@@ -152,7 +152,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
             type="button"
             aria-pressed={a11y.highContrast}
             onClick={() => onChangeA11y({ ...a11y, highContrast: !a11y.highContrast })}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C] ${
               a11y.highContrast
                 ? 'bg-white text-black border-white'
                 : 'bg-black/25 border-white/10 text-slate-300'
