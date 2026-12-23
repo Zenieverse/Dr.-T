@@ -100,6 +100,9 @@ async function runVitalGardenTests() {
   const vitalGardenAppSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenApp.tsx'), 'utf8');
   const vitalGardenSessionSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenSession.tsx'), 'utf8');
   const vitalGardenControlsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenControls.tsx'), 'utf8');
+  const vitalGardenMindfulnessSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenMindfulness.tsx'), 'utf8');
+  const vitalGardenSceneSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenScene.tsx'), 'utf8');
+  const vitalGardenAppSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenApp.tsx'), 'utf8');
 
   assert(typesSrc.includes("'vitalgarden'"), 'NavTab must include vitalgarden');
   assert(typesSrc.includes("'presagesense'"), 'Legacy presagesense NavTab must remain intact');
@@ -119,6 +122,8 @@ async function runVitalGardenTests() {
   assert(vitalGardenControlsSrc.includes('htmlFor="vitalgarden-zone"') && vitalGardenControlsSrc.includes('id="vitalgarden-zone"'), 'Zone selector must have a programmatic label association');
   assert(vitalGardenControlsSrc.includes('htmlFor="vitalgarden-weather"') && vitalGardenControlsSrc.includes('id="vitalgarden-weather"'), 'Weather selector must have a programmatic label association');
   assert((vitalGardenControlsSrc.match(/focus-visible:ring-2/g) || []).length >= 2, 'Primary and accessibility controls must expose visible keyboard focus styles');
+  assert(vitalGardenMindfulnessSrc.includes('htmlFor="vitalgarden-mindfulness-note"') && vitalGardenMindfulnessSrc.includes('id="vitalgarden-mindfulness-note"'), 'Mindfulness note input must have a programmatic label');
+  assert(vitalGardenMindfulnessSrc.includes('focus-visible:ring-2') && vitalGardenSceneSrc.includes('focus-visible:ring-2') && vitalGardenAppSrc.includes('focus-visible:ring-2'), 'Mindfulness, scene, and section navigation controls must expose visible keyboard focus');
   pass('VitalGarden & Mindfulness Studio registered alongside intact legacy Presage Sense');
 
   const todayIso = new Date().toISOString();
