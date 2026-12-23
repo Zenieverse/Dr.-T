@@ -134,36 +134,36 @@ export const VitalGardenApp: React.FC = () => {
   const progression = evaluateGardenProgression(sessions);
 
   const navButtons: Array<{ id: VitalGardenSubView; label: string; icon: React.ReactNode }> = [
-    { id: 'home', label: 'Sanctuary Home', icon: <Home className="w-4 h-4" /> },
-    { id: 'session', label: 'Live Camera Garden', icon: <Camera className="w-4 h-4" /> },
-    { id: 'mindfulness', label: 'Mindfulness Studio', icon: <Wind className="w-4 h-4" /> },
-    { id: 'achievements', label: 'Goals & Seeds', icon: <Award className="w-4 h-4" /> },
-    { id: 'history', label: 'History', icon: <History className="w-4 h-4" /> },
-    { id: 'consent', label: 'Consent Gate', icon: <ShieldCheck className="w-4 h-4" /> },
-    { id: 'settings', label: 'Privacy & Access', icon: <Settings className="w-4 h-4" /> },
-    { id: 'help', label: 'Help & Scope', icon: <HelpCircle className="w-4 h-4" /> },
+    { id: 'home', label: 'Sanctuary Home', icon: <Home className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
+    { id: 'session', label: 'Live Camera Garden', icon: <Camera className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
+    { id: 'mindfulness', label: 'Mindfulness Studio', icon: <Wind className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
+    { id: 'achievements', label: 'Goals & Seeds', icon: <Award className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
+    { id: 'history', label: 'History', icon: <History className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
+    { id: 'consent', label: 'Consent Gate', icon: <ShieldCheck className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
+    { id: 'settings', label: 'Privacy & Access', icon: <Settings className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
+    { id: 'help', label: 'Help & Scope', icon: <HelpCircle className="w-4 h-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> },
   ];
 
   return (
-    <div className="min-h-[calc(100vh-8rem)] bg-[#0A1310] text-slate-100 py-6 px-3 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-[calc(100vh-8rem)] bg-[#0A1310] text-slate-100 py-6 px-3 sm:px-6 lg:px-8 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
+      <div className="max-w-6xl mx-auto space-y-6 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
         {/* VitalGarden Internal Navigation Bar */}
-        <header className="rounded-2xl border border-emerald-400/20 bg-[#101E19] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
-              <Sprout className="w-5 h-5" />
+        <header className="rounded-2xl border border-emerald-400/20 bg-[#101E19] px-4 py-3 flex flex-wrap items-center justify-between gap-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
+          <div className="flex items-center gap-2.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-emerald-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
+              <Sprout className="w-5 h-5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" />
             </div>
             <div>
-              <div className="text-sm font-bold text-white leading-tight">
-                Presage VitalGarden <span className="text-[10px] font-mono text-emerald-300/80">v{VITALGARDEN_APP_VERSION}</span>
+              <div className="text-sm font-bold text-white leading-tight focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
+                Presage VitalGarden <span className="text-[10px] font-mono text-emerald-300/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">v{VITALGARDEN_APP_VERSION}</span>
               </div>
-              <div className="text-[11px] text-emerald-300/90">
+              <div className="text-[11px] text-emerald-300/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
                 Non-Diagnostic Living Sanctuary · {isSignedIn ? 'Cloud Sync' : 'Local Sandbox'}
               </div>
             </div>
           </div>
 
-          <nav aria-label="VitalGarden sections" className="flex flex-wrap items-center gap-1.5">
+          <nav aria-label="VitalGarden sections" className="flex flex-wrap items-center gap-1.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]">
             {navButtons.map((btn) => {
               const active = subView === btn.id;
               return (
@@ -175,7 +175,7 @@ export const VitalGardenApp: React.FC = () => {
                     active
                       ? 'bg-emerald-500 text-slate-950 font-bold'
                       : 'text-slate-300 hover:bg-white/5 hover:text-white border border-transparent'
-                  }`}
+                  } focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]`}
                 >
                   {btn.icon}
                   <span>{btn.label}</span>
