@@ -17,7 +17,8 @@ function requireOperator(req: Request, res: Response, next: express.NextFunction
   const expected = process.env.CLAWOPS_UI_TOKEN || '';
   const supplied = String(req.header('x-clawops-key') || '');
   if (!expected || !supplied || !safeEqual(expected, supplied)) {
-    res.status(401).json({ error: 'Unauthorized: configure CLAWOPS_UI_TOKEN and provide the operator key.' });\n    return;
+    res.status(401).json({ error: 'Unauthorized: configure CLAWOPS_UI_TOKEN and provide the operator key.' });
+    return;
   }
   next();
 }
@@ -65,7 +66,8 @@ router.post('/run', async (req: Request, res: Response) => {
   const key = String(req.ip || req.socket.remoteAddress || 'unknown');
   const window = runWindows.get(key);
   if (window && window.resetAt > now && window.count >= MAX_RUNS_PER_WINDOW) {
-    res.status(429).json({ error: 'Run limit reached. Try again after one minute.' });\n    return;
+    res.status(429).json({ error: 'Run limit reached. Try again after one minute.' });
+    return;
   }
   runWindows.set(key, !window || window.resetAt <= now ? { count: 1, resetAt: now + WINDOW_MS } : { ...window, count: window.count + 1 });
 
