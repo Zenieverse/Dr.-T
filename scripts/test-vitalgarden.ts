@@ -102,7 +102,6 @@ async function runVitalGardenTests() {
   const vitalGardenControlsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenControls.tsx'), 'utf8');
   const vitalGardenMindfulnessSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenMindfulness.tsx'), 'utf8');
   const vitalGardenSceneSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenScene.tsx'), 'utf8');
-  const vitalGardenAppSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenApp.tsx'), 'utf8');
 
   assert(typesSrc.includes("'vitalgarden'"), 'NavTab must include vitalgarden');
   assert(typesSrc.includes("'presagesense'"), 'Legacy presagesense NavTab must remain intact');
