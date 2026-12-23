@@ -547,6 +547,7 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
         {/* Top-Left Visible Live Camera Self-View & Framing Guide (never display: none so browser decoding never stalls) */}
         {mode === 'live' && videoRef && (
           <div
+            id="vitalgarden-camera-preview"
             className={
               cameraActive
                 ? `absolute top-3 left-3 z-20 rounded-xl overflow-hidden border bg-slate-950/90 backdrop-blur-md shadow-xl transition-all ${
@@ -593,6 +594,8 @@ export const VitalGardenScene: React.FC<VitalGardenSceneProps> = ({
                   onClick={() => setCompactPreview((v) => !v)}
                   title={compactPreview ? 'Expand camera alignment guide' : 'Compact preview'}
                   aria-label={compactPreview ? 'Expand camera alignment guide' : 'Compact camera preview'}
+                  aria-expanded={!compactPreview}
+                  aria-controls="vitalgarden-camera-preview"
                   className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/65 hover:bg-black/85 text-slate-200 border border-white/15 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]"
                 >
                   {compactPreview ? <Maximize2 className="w-3 h-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" /> : <Minimize2 className="w-3 h-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]" />}
