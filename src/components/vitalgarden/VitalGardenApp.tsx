@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Sprout,
   Home,
@@ -65,8 +65,11 @@ export const VitalGardenApp: React.FC = () => {
   const [a11y, setA11y] = useState<VitalGardenAccessibilitySettings>(() =>
     VitalGardenPrivacyService.loadAccessibility()
   );
+  // Each auth transition invalidates every in-flight account-scoped refresh.
+  const refreshSequenceRef = useRef(0);
 
   const refreshAll = useCallback(async () => {
+    const requestSequence = ++refreshSequenceRef.current;
     const [sdkStatus, consentRec] = await Promise.all([
       VitalGardenClientService.getSdkReadiness(),
       VitalGardenPrivacyService.loadConsent(),
@@ -75,21 +78,37 @@ export const VitalGardenApp: React.FC = () => {
       'all',
       consentRec.retentionDays ?? 30
     );
+
+    // Never allow a slower response from a previous account to overwrite the current UI.
+    if (requestSequence !== refreshSequenceRef.current) return;
+    const currentUid = auth.currentUser?.uid || resolveVitalGardenUserId();
+    if (consentRec.userId !== currentUid) return;
+
     setReadiness(sdkStatus);
     setConsent(consentRec);
     setSessions(sessionList);
-    setGoals(VitalGardenPrivacyService.loadUserGoals());
+    setGoals(VitalGardenPrivacyService.loadUserGoals(currentUid));
     setA11y(VitalGardenPrivacyService.loadAccessibility());
   }, []);
 
   useEffect(() => {
     void refreshAll();
     const unsubscribe = subscribeAuthState((user) => {
+      // Leaving the live sub-view unmounts VitalGardenSession, whose cleanup stops
+      // capture callbacks, camera tracks, in-flight batches and the native SDK session.
+      setSubView('home');
+      setReadiness(null);
+      setConsent(createDefaultConsentRecord(user?.uid || resolveVitalGardenUserId()));
+      setSessions([]);
+      setGoals(VitalGardenPrivacyService.loadUserGoals(user?.uid || undefined));
       setIsSignedIn(Boolean(user));
-      setAccountLabel(user?.email || user?.displayName || resolveVitalGardenUserId());
+      setAccountLabel(user?.email || user?.displayName || 'Guest');
       void refreshAll();
     });
-    return () => unsubscribe();
+    return () => {
+      refreshSequenceRef.current += 1;
+      unsubscribe();
+    };
   }, [refreshAll]);
 
   const handleExportData = useCallback(async () => {
