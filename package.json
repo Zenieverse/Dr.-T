@@ -28,6 +28,7 @@
     "test:afterlight": "tsx scripts/test-afterlight.ts",
     "test:afterlight:horizon": "tsx scripts/test-afterlight-horizon.ts",
     "test:cmc": "tsx scripts/test-cmc-intelligence.ts && tsx scripts/test-cmc-alert-persistence.ts",
+    "test:clawops": "tsx scripts/test-clawops.ts",
     "test:cmc-alerts": "tsx scripts/test-cmc-alert-persistence.ts",
     "migrate:cmc-alerts": "tsx scripts/migrate-cmc-alerts.ts",
     "test:streetvendors": "tsx scripts/test-street-vendors.ts",

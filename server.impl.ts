@@ -108,6 +108,7 @@ import { registerCareBridgeRoutes } from './src/server/carebridgeService';
 import { registerCareCueRoutes } from './even-g2-carecue/server';
 import { registerZenTownRoutes } from './reddit-games/zen-town-rise-and-shine/server/expressRouter';
 import { registerCmcRoutes } from './src/server/cmc/cmcRouter';
+import { registerClawOpsRoutes } from './src/server/clawops/clawOpsRouter';
 import { initializeCmcAlertRepository } from './src/server/cmc/cmcAlertStore';
 import { GeminiCircuitBreaker } from './src/server/geminiCircuitBreaker';
 import {
@@ -144,6 +145,7 @@ const PORT = resolveListenPort();
 
 app.use(cors());
 app.use(express.json({ limit: '20mb' }));
+registerClawOpsRoutes(app);
 
 // Lazy Gemini client helper
 let aiClient: GoogleGenAI | null = null;

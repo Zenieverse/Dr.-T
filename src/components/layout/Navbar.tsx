@@ -158,6 +158,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'solarfilament', label: '☀️ Solar Filament Lab', icon: <Sun className="w-4 h-4 text-amber-500" />, badge: 'Kaggle PQ' },
     { id: 'buildarena', label: '🚀 BuildArena S02', icon: <Rocket className="w-4 h-4 text-cyan-500" />, badge: 'Zenith-01' },
     { id: 'cmc-intelligence', label: 'CMC Market Intel', icon: <TrendingUp className="w-4 h-4 text-emerald-600" />, badge: 'CMC 2026' },
+    { id: 'clawops', label: '🦞 ClawOps', icon: <Bot className="w-4 h-4 text-cyan-500" />, badge: 'OpenClaw' },
     { id: 'afterlight', label: '🌅 Afterlight', icon: <Sun className="w-4 h-4 text-amber-500" />, badge: 'Horizon 2026' },
     { id: 'gcp', label: 'Google Cloud & Firestore', icon: <Cloud className="w-4 h-4 text-sky-500" />, badge: 'GCP' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-slate-400" /> },

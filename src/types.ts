@@ -47,6 +47,7 @@ export type NavTab =
   | 'solarfilament'
   | 'buildarena'
   | 'cmc-intelligence'
+  | 'clawops'
   | 'afterlight'
   | 'gcp'
   | 'settings';
