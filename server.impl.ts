@@ -142,6 +142,22 @@ function resolveListenPort(): number {
 
 const app = express();
 const PORT = resolveListenPort();
+let readinessState: 'STARTING' | 'READY' | 'DRAINING' = 'STARTING';
+
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+  next();
+});
+
+app.get('/api/ready', (_req, res) => {
+  if (readinessState !== 'READY') {
+    return res.status(503).json({ status: readinessState.toLowerCase() });
+  }
+  return res.status(200).json({ status: 'ready' });
+});
 
 app.use(cors());
 app.use(express.json({ limit: '20mb' }));
@@ -6965,9 +6981,52 @@ async function setupApp() {
     });
   }
 
+  // Sanitize parser and application errors; never return stack traces or internal messages.
+  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return;
+    const candidate = err as { status?: number; statusCode?: number; type?: string } | null;
+    const status = candidate?.statusCode === 413 || candidate?.status === 413 || candidate?.type === 'entity.too.large'
+      ? 413
+      : candidate?.statusCode === 400 || candidate?.status === 400 || candidate?.type === 'entity.parse.failed'
+        ? 400
+        : 500;
+    const message = status === 413 ? 'Request body too large' : status === 400 ? 'Invalid request' : 'Internal server error';
+    if (status === 500) console.error('[Dr. T] Unhandled request error');
+    res.status(status).json({ error: message });
+  });
+
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
+    readinessState = 'DRAINING';
+    console.error(`[Dr. T] HTTP server bind/listen failed: ${err.code || 'UNKNOWN'}`);
+    process.exitCode = 1;
+  });
+
   httpServer.listen(PORT, '0.0.0.0', () => {
+    readinessState = 'READY';
     console.log(`🩺 Dr. T Platform Server running on http://0.0.0.0:${PORT} (Mode: ${isProduction ? 'Production Static' : 'Vite Dev'})`);
   });
+
+  let shutdownStarted = false;
+  const shutdown = (signal: 'SIGTERM' | 'SIGINT') => {
+    if (shutdownStarted) return;
+    shutdownStarted = true;
+    readinessState = 'DRAINING';
+    console.log(`[Dr. T] ${signal} received; draining HTTP server`);
+    const forceExit = setTimeout(() => {
+      console.error('[Dr. T] Graceful shutdown timed out after 9 seconds');
+      process.exit(1);
+    }, 9000);
+    forceExit.unref();
+    httpServer.close((err) => {
+      clearTimeout(forceExit);
+      if (err) {
+        console.error('[Dr. T] HTTP server close failed');
+        process.exitCode = 1;
+      }
+    });
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 
   void persistencePromise;
 }
