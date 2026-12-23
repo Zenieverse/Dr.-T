@@ -102,6 +102,7 @@ async function runVitalGardenTests() {
   const vitalGardenControlsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenControls.tsx'), 'utf8');
   const vitalGardenMindfulnessSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenMindfulness.tsx'), 'utf8');
   const vitalGardenSceneSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenScene.tsx'), 'utf8');
+  const vitalGardenLiveSignalsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenLiveSignals.tsx'), 'utf8');
 
   assert(typesSrc.includes("'vitalgarden'"), 'NavTab must include vitalgarden');
   assert(typesSrc.includes("'presagesense'"), 'Legacy presagesense NavTab must remain intact');
@@ -123,6 +124,8 @@ async function runVitalGardenTests() {
   assert((vitalGardenControlsSrc.match(/focus-visible:ring-2/g) || []).length >= 2, 'Primary and accessibility controls must expose visible keyboard focus styles');
   assert(vitalGardenMindfulnessSrc.includes('htmlFor="vitalgarden-mindfulness-note"') && vitalGardenMindfulnessSrc.includes('id="vitalgarden-mindfulness-note"'), 'Mindfulness note input must have a programmatic label');
   assert(vitalGardenMindfulnessSrc.includes('focus-visible:ring-2') && vitalGardenSceneSrc.includes('focus-visible:ring-2') && vitalGardenAppSrc.includes('focus-visible:ring-2'), 'Mindfulness, scene, and section navigation controls must expose visible keyboard focus');
+  assert(vitalGardenLiveSignalsSrc.includes('aria-expanded={showPipelineDetails}') && vitalGardenLiveSignalsSrc.includes('aria-controls="vitalgarden-stage-trace"') && vitalGardenLiveSignalsSrc.includes('id="vitalgarden-stage-trace"'), 'Pipeline stage trace disclosure must expose expanded state and a persistent controlled region');
+  assert(vitalGardenSceneSrc.includes('aria-expanded={!compactPreview}') && vitalGardenSceneSrc.includes('aria-controls="vitalgarden-camera-preview"') && vitalGardenSceneSrc.includes('id="vitalgarden-camera-preview"'), 'Camera preview compact toggle must expose expanded state and a controlled region');
   pass('VitalGarden & Mindfulness Studio registered alongside intact legacy Presage Sense');
 
   const todayIso = new Date().toISOString();
