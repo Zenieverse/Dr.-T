@@ -15,7 +15,9 @@ on:
       - '.github/workflows/clawops-ci.yml'
   push:
     branches:
+      - main
       - feat/openclaw-clawops-round2
+  workflow_dispatch:
 
 jobs:
   verify:
