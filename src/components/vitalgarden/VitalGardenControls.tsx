@@ -152,7 +152,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
             type="button"
             aria-pressed={a11y.highContrast}
             onClick={() => onChangeA11y({ ...a11y, highContrast: !a11y.highContrast })}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C] ${
               a11y.highContrast
                 ? 'bg-white text-black border-white'
                 : 'bg-black/25 border-white/10 text-slate-300'
