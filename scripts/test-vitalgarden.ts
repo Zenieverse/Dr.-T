@@ -97,6 +97,7 @@ async function runVitalGardenTests() {
   const appSrc = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
   const navSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/layout/Navbar.tsx'), 'utf8');
   const cmdSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/layout/CommandPalette.tsx'), 'utf8');
+  const vitalGardenAppSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenApp.tsx'), 'utf8');
 
   assert(typesSrc.includes("'vitalgarden'"), 'NavTab must include vitalgarden');
   assert(typesSrc.includes("'presagesense'"), 'Legacy presagesense NavTab must remain intact');
@@ -105,6 +106,10 @@ async function runVitalGardenTests() {
   assert(navSrc.includes("id: 'vitalgarden'"), 'Navbar must expose dedicated VitalGarden tab');
   assert(cmdSrc.includes("setActiveTab('vitalgarden')"), 'CommandPalette must index VitalGarden');
   assert.strictEqual(MINDFULNESS_PROGRAMS.length, 3, 'Mindfulness Studio must provide 1m, 3m, 5m programs');
+  assert(vitalGardenAppSrc.includes('refreshSequenceRef'), 'Account refreshes must be sequence-guarded against stale async responses');
+  assert(vitalGardenAppSrc.includes('requestSequence !== refreshSequenceRef.current'), 'Stale account refresh results must be discarded');
+  assert(vitalGardenAppSrc.includes("setSubView('home')"), 'Auth transitions must leave the live session view and trigger camera/SDK unmount cleanup');
+  assert(vitalGardenAppSrc.includes('setSessions([])'), 'Account transitions must clear prior account sessions before rehydration');
   pass('VitalGarden & Mindfulness Studio registered alongside intact legacy Presage Sense');
 
   const todayIso = new Date().toISOString();
