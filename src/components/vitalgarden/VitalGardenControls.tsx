@@ -79,7 +79,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
               type="button"
               disabled={isStarting}
               onClick={onStartLive}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 font-bold text-sm transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 font-bold text-sm transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C]"
             >
               <Camera className="w-4 h-4" />
               <span>
@@ -124,7 +124,7 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
             onClick={() =>
               onChangeA11y({ ...a11y, guidedBreathingEnabled: !a11y.guidedBreathingEnabled })
             }
-            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold border transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#12211C] ${
               a11y.guidedBreathingEnabled
                 ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
                 : 'bg-black/25 border-white/10 text-slate-300'
@@ -167,11 +167,12 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
       {/* Botanical Customization (Participation Unlocks Only) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+          <label htmlFor="vitalgarden-seed" className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
             <Sprout className="w-3.5 h-3.5" />
             <span>Botanical Seed Variety</span>
           </label>
           <select
+            id="vitalgarden-seed"
             value={selectedSeed}
             onChange={(e) => onSelectSeed(e.target.value as GardenSeedType)}
             className="w-full min-h-[42px] rounded-xl bg-black/35 border border-white/15 px-3 py-2 text-xs text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
@@ -188,11 +189,12 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
         </div>
 
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+          <label htmlFor="vitalgarden-zone" className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
             <Compass className="w-3.5 h-3.5" />
             <span>Garden Sanctuary Zone</span>
           </label>
           <select
+            id="vitalgarden-zone"
             value={selectedZone}
             onChange={(e) => onSelectZone(e.target.value as GardenZoneId)}
             className="w-full min-h-[42px] rounded-xl bg-black/35 border border-white/15 px-3 py-2 text-xs text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
@@ -209,11 +211,12 @@ export const VitalGardenControls: React.FC<VitalGardenControlsProps> = ({
         </div>
 
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+          <label htmlFor="vitalgarden-weather" className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
             <CloudSun className="w-3.5 h-3.5" />
             <span>Garden Atmosphere</span>
           </label>
           <select
+            id="vitalgarden-weather"
             value={selectedWeather}
             onChange={(e) => onSelectWeather(e.target.value as GardenWeatherId)}
             className="w-full min-h-[42px] rounded-xl bg-black/35 border border-white/15 px-3 py-2 text-xs text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-emerald-400"
