@@ -18,7 +18,7 @@ Configure these server-side on the Dr. T backend (Cloud Run Secret Manager or th
 - `OPENCLAW_GATEWAY_URL`: private HTTPS Gateway base URL, without a trailing `/v1`.
 - `OPENCLAW_GATEWAY_TOKEN`: OpenClaw Gateway operator token.
 
-Never place the Gateway token in the browser, repository, DEV post, screenshots, or chat. Do not expose the Gateway publicly. The Gateway Chat Completions endpoint must be explicitly enabled. The bearer token is an operator credential; restrict the Gateway to private ingress and configure dedicated agents with the minimum read-only tools needed for the demo.
+Never place the Gateway token in the browser, repository, DEV post, screenshots, or chat. The backend defaults to an allowlist of `main,research,builder,qa`; narrow it with `CLAWOPS_ALLOWED_AGENTS` if fewer agents are deployed. Redirects are rejected, Gateway responses are limited to 64 KiB, and ClawOps API responses are marked no-store. Do not expose the Gateway publicly. The Gateway Chat Completions endpoint must be explicitly enabled. The bearer token is an operator credential; restrict the Gateway to private ingress and configure dedicated agents with the minimum read-only tools needed for the demo.
 
 Create the configured agents `main`, `research`, `builder`, and `qa`, or remove any agent from the UI that does not exist. Start with read-only repository inspection and test/reporting tools. Do not enable production writes, deployments, clinical workflows, financial actions, or external publishing for the competition demo.
 

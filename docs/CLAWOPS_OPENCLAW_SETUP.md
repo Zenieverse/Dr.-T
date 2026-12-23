@@ -7,7 +7,7 @@
 - OpenClaw API: authenticated server-to-server requests to `/v1/models` and `/v1/chat/completions`.
 - Deep link: `?tab=clawops` / `#clawops`.
 
-The browser never receives the OpenClaw Gateway token. The operator key is entered at runtime and held only in component memory; the backend compares it to `CLAWOPS_UI_TOKEN` using a constant-time comparison.
+The browser never receives the OpenClaw Gateway token. The backend rejects redirects, limits Gateway response size, marks API responses as no-store, and caps the in-memory run limiter's tracked-client map. The operator key is entered at runtime and held only in component memory; the backend compares it to `CLAWOPS_UI_TOKEN` using a constant-time comparison.
 
 ## Required deployment environment
 
@@ -21,7 +21,9 @@ Do not use a public internet endpoint for the Gateway. The OpenClaw OpenAI-compa
 
 ## OpenClaw agent configuration
 
-Create agents `main`, `research`, `builder`, and `qa` in OpenClaw, or remove unavailable agents from the UI. Give the competition demo only read-only repository/research tools at first. Add write tools only after separate approval workflows and audit logging have been verified.
+Create agents `main`, `research`, `builder`, and `qa` in OpenClaw, or remove unavailable agents from the UI. The backend now allowlists these four IDs by default. Set `CLAWOPS_ALLOWED_AGENTS` to a comma-separated subset when fewer agents are configured. Unknown agent IDs are rejected before the Gateway is called.
+
+For the competition build, configure each agent with read-only repository/research tools only. The server also instructs the model to remain read-only, but prompts are not a security boundary: enforce this with the Gateway agent tool allowlist and credentials. Do not enable write tools, publishing, deployments, financial or clinical actions. A separate approval workflow and durable audit trail would be required before expanding scope.
 
 ## Verification
 
