@@ -98,6 +98,7 @@ async function runVitalGardenTests() {
   const navSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/layout/Navbar.tsx'), 'utf8');
   const cmdSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/layout/CommandPalette.tsx'), 'utf8');
   const vitalGardenAppSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenApp.tsx'), 'utf8');
+  const vitalGardenSessionSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/vitalgarden/VitalGardenSession.tsx'), 'utf8');
 
   assert(typesSrc.includes("'vitalgarden'"), 'NavTab must include vitalgarden');
   assert(typesSrc.includes("'presagesense'"), 'Legacy presagesense NavTab must remain intact');
@@ -110,6 +111,9 @@ async function runVitalGardenTests() {
   assert(vitalGardenAppSrc.includes('requestSequence !== refreshSequenceRef.current'), 'Stale account refresh results must be discarded');
   assert(vitalGardenAppSrc.includes("setSubView('home')"), 'Auth transitions must leave the live session view and trigger camera/SDK unmount cleanup');
   assert(vitalGardenAppSrc.includes('setSessions([])'), 'Account transitions must clear prior account sessions before rehydration');
+  assert(vitalGardenSessionSrc.includes('role="alert"') && vitalGardenSessionSrc.includes('aria-live="assertive"'), 'Camera and live-sensing failures must be announced to assistive technology');
+  assert(vitalGardenSessionSrc.includes('How to restore camera access'), 'Permission denial must show actionable browser/site settings recovery guidance');
+  assert(vitalGardenSessionSrc.includes('Camera-Free Mindfulness Studio remains available'), 'Camera device failures must preserve a clear camera-free fallback');
   pass('VitalGarden & Mindfulness Studio registered alongside intact legacy Presage Sense');
 
   const todayIso = new Date().toISOString();
