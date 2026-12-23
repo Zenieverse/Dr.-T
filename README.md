@@ -46,7 +46,7 @@
 * **HatBridge Codegeist 2026 Dossier**: [`docs/HATBRIDGE_CODEGEIST_SUBMISSION.md`](docs/HATBRIDGE_CODEGEIST_SUBMISSION.md)
 * **CareBridge Codegeist 2026 Dossier**: [`docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md`](docs/CAREBRIDGE_CODEGEIST_SUBMISSION.md)
 * **BuildArena S02 Dossier**: [`docs/BUILDARENA_S02_MISSION_CONTROL.md`](docs/BUILDARENA_S02_MISSION_CONTROL.md)
-* **Presage Round One & VitalGarden Round Two Dossiers**: [`docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md`](docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md) · [`docs/VITALGARDEN_SUBMISSION.md`](docs/VITALGARDEN_SUBMISSION.md) · [`docs/VITALGARDEN_RELEASE_GATES.md`](docs/VITALGARDEN_RELEASE_GATES.md)
+* **VitalGarden Market Readiness & Demo Pack:** [`docs/VITALGARDEN_MARKET_READINESS.md`](docs/VITALGARDEN_MARKET_READINESS.md) — privacy/data handling, security, supported platforms, validation, commercial strategy, demo script and launch gates.\n* **Presage Round One & VitalGarden Round Two Dossiers**: [`docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md`](docs/PRESAGE_SMARTSPECTRA_CHALLENGE_SUBMISSION.md) · [`docs/VITALGARDEN_SUBMISSION.md`](docs/VITALGARDEN_SUBMISSION.md) · [`docs/VITALGARDEN_RELEASE_GATES.md`](docs/VITALGARDEN_RELEASE_GATES.md)
 
 ---
 
