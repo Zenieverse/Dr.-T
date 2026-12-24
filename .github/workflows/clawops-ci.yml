@@ -17,6 +17,7 @@ on:
     branches:
       - main
       - feat/openclaw-clawops-round2
+      - hardening/clawops-final-build
   workflow_dispatch:
 
 jobs:

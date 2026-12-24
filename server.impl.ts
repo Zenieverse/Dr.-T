@@ -142,7 +142,8 @@ function resolveListenPort(): number {
 
 const app = express();
 const PORT = resolveListenPort();
-let readinessState: 'STARTING' | 'READY' | 'DRAINING' = 'STARTING';
+let isServerReady = false;
+let isShuttingDown = false;
 
 app.disable('x-powered-by');
 app.use((_req, res, next) => {
@@ -151,14 +152,6 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
   next();
 });
-
-app.get('/api/ready', (_req, res) => {
-  if (readinessState !== 'READY') {
-    return res.status(503).json({ status: readinessState.toLowerCase() });
-  }
-  return res.status(200).json({ status: 'ready' });
-});
-
 app.use(cors());
 app.use(express.json({ limit: '20mb' }));
 registerClawOpsRoutes(app);
@@ -179,7 +172,7 @@ function getGemini(): GoogleGenAI | null {
   return aiClient;
 }
 
-// Health check
+// Health & readiness checks (never expose secrets or patient data)
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -187,6 +180,21 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
     version: '2.4.0-healthcare-gcp',
     cloudPlatform: 'Google Cloud Platform (Cloud Run, Firestore, Pub/Sub, Storage)',
+  });
+});
+
+app.get('/api/ready', (_req, res) => {
+  if (isShuttingDown || !isServerReady) {
+    res.status(503).json({
+      status: isShuttingDown ? 'shutting_down' : 'starting',
+      timestamp: new Date().toISOString(),
+    });
+    return;
+  }
+  res.status(200).json({
+    status: 'ready',
+    environment: verifiedStartupDiagnostics?.environment || 'unknown',
+    timestamp: new Date().toISOString(),
   });
 });
 
@@ -6981,52 +6989,60 @@ async function setupApp() {
     });
   }
 
-  // Sanitize parser and application errors; never return stack traces or internal messages.
-  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    if (res.headersSent) return;
-    const candidate = err as { status?: number; statusCode?: number; type?: string } | null;
-    const status = candidate?.statusCode === 413 || candidate?.status === 413 || candidate?.type === 'entity.too.large'
-      ? 413
-      : candidate?.statusCode === 400 || candidate?.status === 400 || candidate?.type === 'entity.parse.failed'
-        ? 400
-        : 500;
-    const message = status === 413 ? 'Request body too large' : status === 400 ? 'Invalid request' : 'Internal server error';
-    if (status === 500) console.error('[Dr. T] Unhandled request error');
-    res.status(status).json({ error: message });
+  // Safe error boundary for malformed JSON payloads and uncaught route errors
+  app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const status = Number(err?.status || err?.statusCode) || 500;
+    if (err instanceof SyntaxError && status === 400 && 'body' in err) {
+      res.status(400).json({ error: 'Invalid JSON request body.' });
+      return;
+    }
+    if (status === 413) {
+      res.status(413).json({ error: 'Request payload exceeds allowed limit.' });
+      return;
+    }
+    console.error('[Dr. T HTTP Error]', { status, name: err?.name || 'Error' });
+    res.status(status >= 400 && status < 600 ? status : 500).json({
+      error: status >= 400 && status < 500 ? 'Request could not be processed.' : 'Internal server error.',
+    });
   });
 
   httpServer.on('error', (err: NodeJS.ErrnoException) => {
-    readinessState = 'DRAINING';
-    console.error(`[Dr. T] HTTP server bind/listen failed: ${err.code || 'UNKNOWN'}`);
-    process.exitCode = 1;
+    console.error(`[Dr. T Startup BLOCKED] HTTP server failed to bind on port ${PORT}: ${err.code || err.message}`);
+    process.exit(1);
   });
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    readinessState = 'READY';
+    isServerReady = true;
     console.log(`🩺 Dr. T Platform Server running on http://0.0.0.0:${PORT} (Mode: ${isProduction ? 'Production Static' : 'Vite Dev'})`);
   });
 
-  let shutdownStarted = false;
-  const shutdown = (signal: 'SIGTERM' | 'SIGINT') => {
-    if (shutdownStarted) return;
-    shutdownStarted = true;
-    readinessState = 'DRAINING';
-    console.log(`[Dr. T] ${signal} received; draining HTTP server`);
-    const forceExit = setTimeout(() => {
-      console.error('[Dr. T] Graceful shutdown timed out after 9 seconds');
+  const handleShutdown = (signal: NodeJS.Signals) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    isServerReady = false;
+    console.log(`[Dr. T Shutdown] Received ${signal}; draining HTTP server...`);
+    const forceTimer = setTimeout(() => {
+      console.error('[Dr. T Shutdown] Drain timeout reached; forcing exit.');
       process.exit(1);
-    }, 9000);
-    forceExit.unref();
+    }, 9_000);
+    forceTimer.unref();
     httpServer.close((err) => {
-      clearTimeout(forceExit);
+      clearTimeout(forceTimer);
       if (err) {
-        console.error('[Dr. T] HTTP server close failed');
-        process.exitCode = 1;
+        console.error('[Dr. T Shutdown] Error closing HTTP server:', err.message);
+        process.exit(1);
+        return;
       }
+      console.log('[Dr. T Shutdown] Clean exit complete.');
+      process.exit(0);
     });
   };
-  process.once('SIGTERM', () => shutdown('SIGTERM'));
-  process.once('SIGINT', () => shutdown('SIGINT'));
+  process.once('SIGTERM', () => handleShutdown('SIGTERM'));
+  process.once('SIGINT', () => handleShutdown('SIGINT'));
 
   void persistencePromise;
 }

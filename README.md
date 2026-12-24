@@ -405,7 +405,9 @@ Recent verification runs executed in this workspace:
 
 ## 🦞 Dr. T ClawOps — OpenClaw Challenge Round 2
 
-New module: `?tab=clawops` / `#clawops` (Workshop Wonders). ClawOps provides an approval-first command center and a server-side bridge to a real OpenClaw Gateway. It does not simulate agent execution. See [`docs/CLAWOPS_OPENCLAW_SETUP.md`](docs/CLAWOPS_OPENCLAW_SETUP.md) for Gateway setup, private ingress, credentials and verification. The Gateway token must remain server-side; configure `CLAWOPS_UI_TOKEN`, `OPENCLAW_GATEWAY_URL`, and `OPENCLAW_GATEWAY_TOKEN` as deployment secrets. The Gateway's OpenAI-compatible Chat Completions endpoint must be explicitly enabled.
+New module: `?tab=clawops` / `#clawops` (Workshop Wonders). ClawOps provides a read-only operator console and a hardened server-side bridge to a real OpenClaw Gateway. It does not simulate agent execution or claim tool execution from text responses alone. See [`docs/CLAWOPS_OPENCLAW_SETUP.md`](docs/CLAWOPS_OPENCLAW_SETUP.md) for private ingress, credentials, security limitations, and live verification. Configure `CLAWOPS_UI_TOKEN`, `OPENCLAW_GATEWAY_URL`, `OPENCLAW_GATEWAY_TOKEN`, and optionally `CLAWOPS_ALLOWED_AGENTS` as server-side secrets only.
+
+---
 
 ## 🚀 Getting Started
 
