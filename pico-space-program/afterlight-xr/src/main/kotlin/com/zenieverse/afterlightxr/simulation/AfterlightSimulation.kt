@@ -59,7 +59,40 @@ object AfterlightSimulation {
         Building.WATER_COLLECTOR to mapOf(Resource.WOOD to 4, Resource.METAL to 1),
         Building.FARM to mapOf(Resource.WOOD to 3, Resource.STONE to 1),
     )
+    const val MAX_CAMPAIGN_DAY = 10
+    const val BUILD_ACTION_COST = 2
+    const val GATHER_ACTION_COST = 1
+    const val CRISIS_RESOURCE_COST = 3
+
     fun initial() = Settlement()
+
+    fun buildCost(building: Building): Map<Resource, Int> = costs.getValue(building)
+
+    fun canBuild(s: Settlement, b: Building): Boolean =
+        s.outcome == Outcome.PLAYING &&
+            s.actionPoints >= BUILD_ACTION_COST &&
+            s.crews.builder >= 1 &&
+            s.inventory.canAfford(costs.getValue(b))
+
+    fun buildBlocker(s: Settlement, b: Building): String? = when {
+        s.outcome != Outcome.PLAYING -> "Campaign ended"
+        s.crews.builder < 1 -> "Assign at least 1 Builder"
+        s.actionPoints < BUILD_ACTION_COST -> "Requires $BUILD_ACTION_COST AP"
+        !s.inventory.canAfford(costs.getValue(b)) -> "Insufficient resources"
+        else -> null
+    }
+
+    fun gatherYield(s: Settlement, r: Resource): Int = when (r) {
+        Resource.FOOD -> 2 + s.crews.grower
+        Resource.WATER -> 2 + s.crews.gatherer / 2
+        Resource.WOOD -> 2 + s.crews.gatherer
+        Resource.STONE -> 1 + s.crews.builder / 2
+        Resource.METAL -> 1
+    }
+
+    fun canAdvanceDay(s: Settlement): Boolean =
+        s.outcome == Outcome.PLAYING && s.crisis == null && s.actionPoints == 0
+
     fun apply(s: Settlement, a: GameAction): Settlement {
         if (s.outcome != Outcome.PLAYING) return s
         return when (a) {

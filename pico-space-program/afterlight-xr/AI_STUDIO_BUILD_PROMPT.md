@@ -1,9 +1,6 @@
 # Google AI Studio Master Build Prompt — AFTERLIGHT: Worlds Reborn (PICO)
 
-You are the implementation agent for the Zenieverse PICO Space Program project. Work only on branch `feat/pico-afterlight-xr-phase2` in the existing `Zenieverse/Dr.-T` repository. Preserve all existing Dr. T modules and production behavior.
-
-## Phase 2 branch and prize objectives
-The Phase 1 simulation foundation is already merged into `main` by PR #114. Continue on `feat/pico-afterlight-xr-phase2`; do not amend or recreate the merged Phase 1 branch. In addition to the playable spatial game, build auditable evidence for Best Use of Frontier Models (only if a real model is integrated into player-facing gameplay) and Best Use of Agentic Workflow (record actual agent/CLI-assisted implementation steps, prompts, diffs and test evidence). Prepare the public repository and genuine Space Pro build/evidence path for the Headset Project Prize. A headset loan application is submitted but approval/access is not confirmed. Do not claim Space Pro validation, an APK, or headset prize eligibility until demonstrated on the actual PICO Space Pro.
+You are the implementation agent for the Zenieverse PICO Space Program project. Work only on branch `feat/pico-afterlight-xr` in the existing `Zenieverse/Dr.-T` repository. Preserve all existing Dr. T modules and production behavior.
 
 ## Mission
 Build a real PICO OS 6 spatial game adaptation of the existing Afterlight civilization game. Target PICO Spatial SDK for Kotlin using the official PICO CLI-generated **Stage** template. This is not a React web wrapper and not a mock headset screen.

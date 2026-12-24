@@ -1,0 +1,64 @@
+# AFTERLIGHT: Worlds Reborn — Verification Report
+
+**Date:** 2026-12-24  
+**Project Directory:** `pico-space-program/afterlight-xr/`  
+**Package:** `com.zenieverse.afterlightxr`  
+**Stage ID:** `AfterlightValleyStage` (`pico.spatial.stage.style="3"`)
+
+> This report records only what was actually executed and observed. No JVM test run, APK build, emulator launch, screenshot capture, frame-rate measurement, or GitHub push is claimed.
+
+---
+
+## 1. Environment & Toolchain Inspection
+- **Host OS:** `Linux localhost 4.19.0-gvisor x86_64` (not a supported Windows 10/11 or macOS 14+ host for the official PICO OS 6 emulator).
+- **Resources:** `755G` disk available; `5.0Gi` RAM (`2.7Gi` available).
+- **Present:** `node v22.24.0`, `npm 10.9.9`, `git 2.34.1`.
+- **Missing:** `java`, `javac`, `gradle`, `ANDROID_HOME` / `ANDROID_SDK_ROOT`, `adb`, `sdkmanager`.
+- **PICO CLI:** `@picoxr/pico-cli@1.0.1` installed into temporary `/tmp/pico-tools` (root `package.json` untouched).
+- **Git / GitHub:** Workspace `/app/applet` has no `.git` directory, `GITHUB_TOKEN` is unset, and `gh` CLI is not installed.
+
+## 2. Prior GitHub Actions CI Investigation
+- **Inspected commits (read-only API):**
+  - `main`: `d36c76fd72553f3f9a4cff9c011c4d3b90c12d5e` (`Merge pull request #114 from Zenieverse/feat/pico-afterlight-xr`)
+  - `feat/pico-afterlight-xr`: `aac25b4617591ae32a808d6ad2d5ec5c0a4d7c73` (`docs(pico): record CI findings and eligibility reference`)
+- **Latest workflow run:** `afterlight-xr-tests.yml` run **`51538348060`** (`aac25b4617`) — **status: `completed`, conclusion: `failure`** at step `Run deterministic simulation unit tests`.
+- **Root cause identified:** `crewAssignmentPreservesPopulation` in `AfterlightSimulationTest.kt` asserted that `AssignCrew(CrewRole.GROWER, 3)` is rejected from `AfterlightSimulation.initial()` (`pop=4, gatherer=2, builder=1, grower=1`), whereas `gatherers = 4 - 3 - 1 = 0 >= 0` is a valid assignment in `AfterlightSimulation.kt`.
+- **Fix applied locally:** Updated `AfterlightSimulationTest.kt` to assert `GROWER = 3` is valid (`gatherer = 0`), while `GROWER = 4`, `-1`, `GATHERER = 5`, and `GATHERER = 3` (leaving negative remainder) are rejected; expanded suite to 14 test methods covering hand-traced `FLOURISHING`, `FRAGILE`, and `COLLAPSE` endings.
+- **Note:** This fix has **not** yet been pushed to GitHub or executed on a JVM runner.
+
+## 3. PICO CLI Results
+| Command | Result | Details |
+| --- | --- | --- |
+| `pico-cli project create --sdk-type spatial --template stage --dir pico-space-program/afterlight-xr/pico-app --name AfterlightXR --package com.zenieverse.afterlightxr --format json` | **SUCCESS** | Generated official Stage project: global template `6.3.0`, SDK `6.3.4`, AGP `8.13.2`, Kotlin `2.1.20`, Gradle `8.13`, `compileSdk = 35`, `minSdk = 35`, `targetSdk = 35`. |
+| `pico-cli project detect --project pico-space-program/afterlight-xr/pico-app --format json` | **SUCCESS** | Verified `spatial`, SDK `6.3.4`, Stage metadata (re-verified after manifest edit; see Section 5). |
+| `pico-cli project configure --project pico-space-program/afterlight-xr/pico-app` | **FAILED (`SETUP_REQUIRED`)** | Requires interactive/host-level `pico-cli setup` on a supported host. |
+| `pico-cli emulator list --format json` | **SUCCESS (`count: 0`)** | No emulators installed; Linux gVisor cannot host PICO OS 6 emulator. |
+
+## 4. API Grounding (Official PICO Samples)
+Every `com.pico.spatial.*` API referenced in `ValleySceneController.kt`, `SettlementHud.kt`, `SettlementPanels.kt`, and `HomeStage.kt` was checked against official `Pico-Developer` samples:
+- `PICO-Spatial-SDK-Sample-WelcomeSpace`
+- `PICO-Spatial-SDK-Sample-Physics`
+- `PICO-Spatial-SDK-Sample-SpatialMesh`
+
+Verified primitives: `SpatialView`, `AttachmentPanel`, `Entity`, `TransformComponent`, `ModelComponent`, `PhysicallyBasedMaterial` (`setBaseColor`, `setEmissiveColor`), `Color4`, `Vector3`, `EulerAngles`, `PicoTheme`, `Text`, `Button`, `backgroundMaterial`, `Material`, and `collectAsState()` on `StateFlow`.
+
+## 5. Static Inspection Status
+Static Node.js checks and final `pico-cli project detect` are run after documentation updates. Results are reported verbatim in the turn summary and must be treated strictly as **static sanity checks**, NOT as Kotlin compilation or JVM unit-test results.
+
+Known items requiring compiler verification on a JDK 21 / Gradle host:
+- Confirm `collectAsState()` and `kotlinx.coroutines.flow.StateFlow` resolve cleanly against the generated `pico-app/app/build.gradle.kts` dependency graph (note: `PICO-Spatial-SDK-Sample-SpatialMesh` uses `collectAsState()`).
+- Confirm `ModelComponent` / `PhysicallyBasedMaterial` method signatures match exact `6.3.4` AAR artifacts.
+- Replace bundled placeholder `app/src/main/assets/box.usdz` (217 KB) with custom original/licensed valley and structure `.usdz` assets when visual polish begins.
+
+## 6. Blocked Verification Gates
+| Gate | Status | Reason |
+| --- | --- | --- |
+| `gradle test --no-daemon` | **BLOCKED** | No JDK 21 or Gradle in container |
+| `./gradlew assembleDebug --no-daemon` (APK) | **BLOCKED** | No JDK 21, Gradle, Android SDK 35, or `pico-cli setup` |
+| Official PICO OS 6 Emulator run | **BLOCKED** | Linux x86_64 gVisor host, 5 GB RAM, `count: 0` emulators |
+| Screenshots / Video / Frame-rate metrics | **BLOCKED** | Requires running emulator or physical headset |
+| Git push / PR update (`feat/pico-afterlight-xr`) | **BLOCKED** | No `.git`, `GITHUB_TOKEN` unset, no `gh` CLI |
+
+## 7. Scope Isolation & Integrity
+- Unrelated Dr. T modules (`src/`, `server.impl.ts`, `package.json`, ClawOps, VitalGarden, CareBridge, etc.) were **not** modified.
+- Pre-existing browser Afterlight provenance is preserved in `README.md`, `VERIFICATION_PLAN.md`, and `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md`.

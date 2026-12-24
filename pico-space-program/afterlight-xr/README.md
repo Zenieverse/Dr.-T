@@ -1,37 +1,63 @@
-# AFTERLIGHT: Worlds Reborn — PICO Spatial Adaptation
+# AFTERLIGHT: Worlds Reborn — PICO Spatial SDK Application
 
-**Status (2026-12-24):** Phase 1 deterministic Kotlin simulation and tests are merged in PR #114. Phase 2 CI exposed an incorrect crew-assignment test expectation; the test was corrected to cover valid and invalid assignments. A fresh CI rerun is in progress and is not yet confirmed passing. The official PICO Spatial SDK app shell, APK, emulator validation and PICO Space Pro validation remain pending. Phase 2 work is tracked in [draft PR #115](https://github.com/Zenieverse/Dr.-T/pull/115).
+**Status:** Official PICO Spatial SDK `6.3.4` Stage project generated under `pico-app/` with spatial valley scene, floating HUD, command/crisis/log panels, lifecycle-safe `StateFlow` session wrapper, and expanded JVM unit tests (14 simulation tests + session state tests). The prior GitHub Actions CI failure root cause (`crewAssignmentPreservesPopulation` in run `51538348060`) has been fixed. **Not yet compiled or run on JVM/Gradle, APK, PICO OS 6 emulator, or headset** in this Linux gVisor container (missing JDK 21, Gradle, Android SDK, and supported Windows/macOS emulator host).
 
-This is a spatial adaptation of Zenieverse's existing Afterlight browser game, not a web wrapper.
+This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterlight browser game — not a browser wrapper, mockup, or simulated headset UI.
 
-## Current playable-rule slice
-- Five resources: food, water, wood, stone and metal.
-- Three structures: shelter, water collector and farm.
-- Three crew roles: gatherer, builder and grower.
-- Drought and food-shortage crisis choices.
-- Ten-day campaign with flourishing, fragile and collapse outcomes.
+## Competition & Identity
+- **Competition:** [PICO Space Program](https://pico-space-program.devpost.com/)
+- **Application Name:** `AFTERLIGHT: Worlds Reborn`
+- **Android Package:** `com.zenieverse.afterlightxr`
+- **Stage ID / Style:** `AfterlightValleyStage` / `style="3"` (`StageStyle.Full`)
+- **SDK & Toolchain (Generated Template):** `@picoxr/pico-cli@1.0.1`, PICO Spatial SDK `6.3.4` (global template `6.3.0`), AGP `8.13.2`, Kotlin `2.1.20`, Gradle `8.13`, `compileSdk = 35`, `minSdk = 35`, `targetSdk = 35`
+- **Permissions:** Zero `INTERNET` or `CAMERA` permissions (offline-first vertical slice)
 
-## Files
-- `BUILD_BRIEF.md` — product direction and eligibility boundaries.
-- `AI_STUDIO_BUILD_PROMPT.md` — implementation instructions.
-- `VERIFICATION_PLAN.md` — evidence gates.
-- `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` — country/team eligibility, project classification and five-entry limits.
-- `ARCHITECTURE.md` — separation of simulation and spatial presentation.
-- `src/main/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulation.kt` — pure Kotlin game rules.
-- `src/test/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulationTest.kt` — JVM unit tests.
+## Playable Campaign Slice
+- **Five resources:** `FOOD`, `WATER`, `WOOD`, `STONE`, `METAL`
+- **Three structures:** `SHELTER`, `WATER_COLLECTOR`, `FARM`
+- **Three crew roles:** `GATHERER`, `BUILDER`, `GROWER`
+- **Two crises:** `DROUGHT`, `FOOD_SHORTAGE` (with meaningful choice trade-offs)
+- **Ten-day campaign:** Deterministic `FLOURISHING`, `FRAGILE`, and `COLLAPSE` endings
+- **Spatial controls:** Seated arc layout (`1.6m–2.55m`), onboarding card, pause/resume, recenter valley, restart campaign, and live event log
 
-## Next
-1. Use a supported PICO CLI host (macOS 14+ Apple M1 Pro or Windows 10/11 with the documented GPU/RAM/storage requirements) and install Node.js 20+, Git and PICO CLI.
-2. Generate the official Spatial SDK Stage project using the documented CLI sequence.
-3. Add this simulation and tests to that project.
-4. Implement the spatial valley, interactions and HUD with verified SDK APIs.
-5. Build/install/play-test in the official PICO emulator.
-6. Capture real evidence and document tool versions and results.
+## Project Structure
+- `src/main/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulation.kt` — authoritative pure deterministic Kotlin game engine (reused directly by `pico-app` via `kotlin.srcDir("../../src/main/kotlin")`).
+- `src/test/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulationTest.kt` — 14 deterministic JVM unit tests covering resource bounds, construction, crew invariants, crises, and hand-traced `FLOURISHING`, `FRAGILE`, and `COLLAPSE` endings.
+- `pico-app/` — official PICO Spatial SDK Stage project generated with `pico-cli project create`:
+  - `app/build.gradle.kts` — wires shared `simulation/` source directory alongside PICO Compose fork (`com.pico.spatial.ui:*`).
+  - `app/src/main/AndroidManifest.xml` — declares `AfterlightValleyStage` (`style="3"`), zero network/camera permissions.
+  - `app/src/main/java/com/zenieverse/afterlightxr/state/AfterlightSessionState.kt` — lifecycle-safe `StateFlow` state holder wrapping `AfterlightSimulation`.
+  - `app/src/main/java/com/zenieverse/afterlightxr/spatial/ValleySceneController.kt` — ECS anchor lifecycle, seated layout constants, atmosphere palette, `PhysicallyBasedMaterial` tinting, and `dispose()`.
+  - `app/src/main/java/com/zenieverse/afterlightxr/ui/SettlementHud.kt` — floating spatial HUD (`FOOD`, `WATER`, `WOOD`, `STONE`, `METAL`, `POP`, `AP`, `HEALTH`, `HOPE`, `Day X/10`, crisis/condition banner).
+  - `app/src/main/java/com/zenieverse/afterlightxr/ui/SettlementPanels.kt` — `ValleyHorizonPanel`, `SettlementSiteCard`, `SettlementCommandPanel` (Gather / Build / Crews tabs, Crisis decision card, Campaign ending summary, Onboarding, Pause / Recenter / Restart), `SettlementLogPanel`.
+  - `app/src/main/java/com/zenieverse/afterlightxr/content/HomeStage.kt` — wires `SpatialView` (`initial`, `update`, `attachments` with 7 `AttachmentPanel`s) and `DisposableEffect` cleanup.
+  - `app/src/test/java/com/zenieverse/afterlightxr/AfterlightSessionStateTest.kt` — JUnit 4 tests for pause guard, site selection, restart, recenter, and crew consistency.
+- `ARCHITECTURE.md` — separation of simulation, session state, spatial scene, UI panels, and Stage lifecycle.
+- `VERIFICATION_PLAN.md` — Gate 0–4 checklist (only completed items checked).
+- `VERIFICATION_REPORT.md` — factual record of host toolchain, CI run `51538348060` root cause, `pico-cli` results, static checks, and remaining blockers.
+- `DEMO_SCRIPT.md` — under-3-minute emulator recording script.
+- `BUILD_BRIEF.md`, `AI_STUDIO_BUILD_PROMPT.md`, `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` — product direction, prompt, and eligibility disclosures.
 
-GitHub Actions is configured to run the pure Kotlin simulation tests on Ubuntu. The first CI run compiled Kotlin source and tests but failed two assertions; the fixture and crew-allocation logic have since been corrected, and the corrected branch still needs a fresh passing CI result. This CI job does not run the PICO emulator.
+## Build & Run (On a Supported Host)
+Requirements: macOS 14+ (Apple M1 Pro, 16 GB RAM+) or Windows 10/11 (NVIDIA GPU, 16 GB RAM+), Node.js 20+, JDK 21, Android SDK 35, and PICO CLI (`@picoxr/pico-cli`).
 
-## Truth in testing
-The Kotlin source and tests are committed, but compilation, unit-test execution, APK generation, PICO emulator installation, physical-headset testing and Devpost submission have **not** been completed.
+```bash
+# 1. Verify / complete PICO environment setup on the supported host
+npx @picoxr/pico-cli setup
 
-## Provenance
-Game concept and some mechanics derive from the pre-existing Afterlight browser game. This is a spatial adaptation, not a wholly new original game. Award-category eligibility must be checked against official rules.
+# 2. Run pure Kotlin simulation tests (from pico-space-program/afterlight-xr/)
+gradle test --no-daemon
+
+# 3. Configure & build the PICO Spatial SDK Stage debug APK
+cd pico-space-program/afterlight-xr/pico-app
+npx @picoxr/pico-cli project configure --project .
+./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+# 4. Install and launch on the official PICO OS 6 emulator
+npx @picoxr/pico-cli emulator list
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.zenieverse.afterlightxr/.platform.LaunchActivity
+```
+
+## Provenance & Integrity Disclosure
+Game concept and core mechanics derive from Zenieverse's pre-existing **Afterlight** browser game. This project is a native PICO Spatial SDK adaptation, not a wholly new original title. Review `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` and confirm award-category and team representative eligibility with the organizers (`hello@picospaceprogram.com`) prior to submission.

@@ -1,43 +1,46 @@
 # AFTERLIGHT XR — Verification Plan
 
 ## Gate 0: Host readiness
-- [ ] PICO CLI installed on a supported macOS/Windows/Linux host.
-- [ ] Node.js 20+ and compatible Java/Android toolchain available.
-- [ ] PICO Spatial SDK template creation succeeds.
-- [ ] Official PICO emulator image downloaded and emulator boots.
-- [ ] Host has sufficient free memory/storage per current PICO docs.
+- [x] PICO CLI (`@picoxr/pico-cli@1.0.1`) installed locally in `/tmp/pico-tools` (not added to root `package.json`).
+- [x] Node.js 22+ available (`v22.24.0`).
+- [ ] Compatible Java/JDK 21, Gradle, and Android SDK 35 available *(BLOCKED in this Linux gVisor container; run on Windows/macOS host or GitHub Actions JVM runner)*.
+- [x] PICO Spatial SDK Stage template creation succeeds (`pico-cli project create`, SDK `6.3.4`, global template `6.3.0`).
+- [ ] `pico-cli setup` completed on supported host (`project configure` returned `SETUP_REQUIRED` in this container).
+- [ ] Official PICO emulator image downloaded and emulator boots (`emulator list` returned `count: 0`; host is Linux x86_64 gVisor, not supported Windows/macOS emulator host).
+- [ ] Host has sufficient GPU/RAM/storage per current PICO docs (Windows 10/11 NVIDIA GPU or macOS 14+ Apple M1 Pro, 16 GB RAM+).
 
 ## Gate 1: Build
-- [ ] Official Stage template generated with package `com.zenieverse.afterlightxr`.
-- [ ] Debug APK builds without errors.
-- [ ] APK installs and launches on official PICO emulator.
+- [x] Official Stage template generated with package `com.zenieverse.afterlightxr` (`AfterlightValleyStage`, `style="3"`).
+- [ ] Pure Kotlin simulation tests pass on JVM (`gradle test --no-daemon` / GitHub Actions `afterlight-xr-tests.yml`).
+- [ ] Debug APK builds without errors (`./gradlew assembleDebug --no-daemon`).
+- [ ] APK installs and launches on official PICO OS 6 emulator.
 
-## Gate 2: Functional
-- [ ] Tutorial and pause/recenter flows work.
-- [ ] Resource totals never become negative.
-- [ ] Invalid building placement is rejected.
-- [ ] Valid placement consumes exactly the intended resources.
-- [ ] Crew assignment updates production deterministically.
-- [ ] Crisis choices produce expected consequences.
-- [ ] Outcome and restart work.
-- [ ] Core loop works offline.
+## Gate 2: Functional (Unit-tested in source; emulator run pending)
+- [ ] Onboarding/tutorial and pause/recenter flows verified on emulator.
+- [ ] Resource totals never become negative (covered by unit tests; JVM run pending).
+- [ ] Invalid building placement is rejected (covered by unit tests; JVM run pending).
+- [ ] Valid placement consumes exactly the intended resources (covered by unit tests; JVM run pending).
+- [ ] Crew assignment updates production deterministically (bug in `crewAssignmentPreservesPopulation` fixed; JVM run pending).
+- [ ] Crisis choices produce expected consequences (covered by unit tests; JVM run pending).
+- [ ] `FLOURISHING`, `FRAGILE`, and `COLLAPSE` outcomes and restart verified on emulator.
+- [ ] Core loop works offline (zero `INTERNET`/`CAMERA` permissions in `AndroidManifest.xml`; runtime confirmation pending).
 
 ## Gate 3: Runtime
-- [ ] Three complete playthroughs.
+- [ ] Three complete playthroughs on official PICO emulator.
 - [ ] No crashes in monitored sessions.
-- [ ] Text remains readable at intended viewing distance.
+- [ ] Text remains readable at intended seated viewing distance (`1.6m–2.55m`).
 - [ ] Motion comfort and interaction alternatives reviewed.
-- [ ] Known emulator limitations disclosed.
+- [ ] Known emulator limitations and placeholder `.usdz` assets disclosed.
 
 ## Gate 4: Evidence and submission
 - [ ] Actual emulator screenshots.
 - [ ] Actual emulator screen recording.
-- [ ] Public YouTube demo under 3 minutes.
+- [ ] Public YouTube demo under 3 minutes (`DEMO_SCRIPT.md` ready for recording).
 - [ ] APK download link.
-- [ ] English README and build instructions.
+- [x] English README, architecture docs, and build instructions authored.
 - [ ] AI tools/models and workflow disclosed.
-- [ ] Reused IP/assets and new PICO work disclosed.
-- [ ] Team representative eligibility confirmed.
+- [x] Reused IP/assets (pre-existing Afterlight browser game) and new PICO work disclosed in README & `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md`.
+- [ ] Team representative eligibility confirmed with `hello@picospaceprogram.com`.
 - [ ] Devpost form reviewed and submitted by authorized representative.
 
-**Current state:** Not yet tested. This checklist is a plan, not evidence of completion.
+**Current state:** Project generated and source/test/doc edits completed; static inspection performed. **JVM compilation, unit-test execution, APK build, emulator launch, screenshots, and Devpost submission are NOT yet complete.** See `VERIFICATION_REPORT.md` for exact evidence and blockers.

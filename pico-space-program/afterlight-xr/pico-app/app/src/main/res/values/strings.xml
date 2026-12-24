@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">AFTERLIGHT: Worlds Reborn</string>
+    <string name="valley_tagline">From ruins to resilience. From survival to civilization.</string>
+    <string name="onboarding_title">Welcome to the Valley</string>
+    <string name="onboarding_body">Survey the settlement arc with gaze, pointer, or controller buttons. All actions work seated and offline.</string>
+</resources>
