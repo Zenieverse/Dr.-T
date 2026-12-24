@@ -65,11 +65,44 @@ function consumeRunAllowance(clientKey: string, now: number): boolean {
   return true;
 }
 
+/**
+ * Parse a bounded Gateway response without buffering an untrusted body in full.
+ * Content-Length is only an early rejection hint; the streamed byte count is authoritative.
+ */
 async function readGatewayJson(response: globalThis.Response): Promise<any> {
   const declaredLength = Number(response.headers.get('content-length') || 0);
-  if (declaredLength > MAX_GATEWAY_RESPONSE_BYTES) throw new Error('Gateway response exceeded the allowed size.');
-  const raw = await response.text();
-  if (Buffer.byteLength(raw, 'utf8') > MAX_GATEWAY_RESPONSE_BYTES) throw new Error('Gateway response exceeded the allowed size.');
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_GATEWAY_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error('Gateway response exceeded the allowed size.');
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('Gateway response body is unavailable.');
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_GATEWAY_RESPONSE_BYTES) {
+        await reader.cancel('Gateway response size limit exceeded.');
+        throw new Error('Gateway response exceeded the allowed size.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   return JSON.parse(raw);
 }
 

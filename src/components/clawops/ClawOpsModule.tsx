@@ -5,9 +5,9 @@ type GatewayStatus = { configured: boolean; reachable: boolean; model?: string; 
 type RunResult = { success: boolean; agentId?: string; text?: string; error?: string; requestId?: string };
 
 const AGENTS = [
-  { id: 'main', name: 'Orchestrator', role: 'Breaks down approved work and coordinates execution', icon: '🧭' },
+  { id: 'main', name: 'Orchestrator', role: 'Routes an operator-approved task to the selected OpenClaw agent', icon: '🧭' },
   { id: 'research', name: 'Research', role: 'Collects sources and produces evidence-backed briefs', icon: '🔎' },
-  { id: 'builder', name: 'Builder', role: 'Plans and implements scoped repository changes', icon: '🛠️' },
+  { id: 'builder', name: 'Builder', role: 'Reviews implementation plans using read-only repository evidence', icon: '🛠️' },
   { id: 'qa', name: 'Quality Assurance', role: 'Runs checks and reports reproducible findings', icon: '🧪' },
 ];
 
@@ -56,7 +56,7 @@ export function ClawOpsModule() {
           <div>
             <div className="flex items-center gap-2 text-cyan-300 text-xs font-bold tracking-[0.2em] uppercase"><Bot className="w-4 h-4" /> Zenieverse / OpenClaw Challenge</div>
             <h1 className="text-3xl sm:text-4xl font-black mt-2">ClawOps <span className="text-cyan-300">Command Center</span></h1>
-            <p className="text-slate-400 mt-2 max-w-2xl">A human-governed agent operations console connected to a real OpenClaw Gateway. Each run is executed by the configured Gateway agent—not simulated in this interface.</p>
+            <p className="text-slate-400 mt-2 max-w-2xl">A human-operated console for real OpenClaw agent runs. The selected Gateway agent—not this interface—executes the task using its configured tools. The challenge profile is read-only.</p>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200"><ShieldCheck className="w-4 h-4" /> Approval-first · least privilege</div>
         </header>
