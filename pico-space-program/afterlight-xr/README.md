@@ -1,6 +1,6 @@
 # AFTERLIGHT: Worlds Reborn — PICO Spatial SDK Application
 
-**Status:** Official PICO Spatial SDK `6.3.4` Stage project generated under `pico-app/` with spatial valley scene, floating HUD, command/crisis/log panels, lifecycle-safe `StateFlow` session wrapper, and expanded JVM unit tests (14 simulation tests + session state tests). The prior GitHub Actions CI failure root cause (`crewAssignmentPreservesPopulation` in run `51538348060`) has been fixed. **Not yet compiled or run on JVM/Gradle, APK, PICO OS 6 emulator, or headset** in this Linux gVisor container (missing JDK 21, Gradle, Android SDK, and supported Windows/macOS emulator host).
+**Status:** Official PICO Spatial SDK `6.3.4` Stage project generated under `pico-app/` with spatial valley scene, floating HUD, command/crisis/log panels, lifecycle-safe `StateFlow` session wrapper, and expanded JVM unit tests (14 simulation tests + session state tests). The deterministic simulation test suite passed in GitHub Actions run `51540843850` on merge commit `fc0341d4f0930bf59b895b7fac11e4627dca3fc7`; this validates the JVM simulation project only, not the PICO Android app. **The PICO Android app has not yet been compiled, packaged as an APK, or run on the PICO OS 6 emulator or headset** in this Linux gVisor container (missing JDK 21, Gradle, Android SDK, and supported Windows/macOS emulator host).
 
 This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterlight browser game — not a browser wrapper, mockup, or simulated headset UI.
 
@@ -34,7 +34,7 @@ This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterl
   - `app/src/test/java/com/zenieverse/afterlightxr/AfterlightSessionStateTest.kt` — JUnit 4 tests for pause guard, site selection, restart, recenter, and crew consistency.
 - `ARCHITECTURE.md` — separation of simulation, session state, spatial scene, UI panels, and Stage lifecycle.
 - `VERIFICATION_PLAN.md` — Gate 0–4 checklist (only completed items checked).
-- `VERIFICATION_REPORT.md` — factual record of host toolchain, CI run `51538348060` root cause, `pico-cli` results, static checks, and remaining blockers.
+- `VERIFICATION_REPORT.md` — factual record of host toolchain, successful simulation CI run `51540843850`, PICO CLI results, static checks, and remaining blockers.
 - `DEMO_SCRIPT.md` — under-3-minute emulator recording script.
 - `BUILD_BRIEF.md`, `AI_STUDIO_BUILD_PROMPT.md`, `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` — product direction, prompt, and eligibility disclosures.
 
