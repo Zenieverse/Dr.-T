@@ -37,6 +37,7 @@ This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterl
 - `VERIFICATION_REPORT.md` — factual record of successful GitHub Actions simulation + Android build, APK artifact identity, PICO CLI results, and remaining runtime/evidence blockers.
 - `DEMO_SCRIPT.md` — under-3-minute emulator recording script.
 - `BUILD_BRIEF.md`, `AI_STUDIO_BUILD_PROMPT.md`, `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` — product direction, prompt, and eligibility disclosures.
+- `DEVPOST_SUBMISSION_DRAFT.md` — submission copy, verified CI/APK evidence, AI disclosure placeholders, eligibility, and final evidence checklist.
 
 ## Build & Run
 
