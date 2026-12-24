@@ -1,6 +1,6 @@
 # AFTERLIGHT: Worlds Reborn — PICO Spatial Adaptation
 
-**Status:** Deterministic simulation source and unit tests authored. First GitHub Actions run compiled Kotlin sources but failed two tests; both causes were corrected on the branch. A fresh passing run is not yet confirmed. PICO app shell and emulator validation pending.
+**Status (2026-12-24):** Phase 1 deterministic Kotlin simulation and tests are merged in PR #114. Phase 2 CI exposed an incorrect crew-assignment test expectation; the test was corrected to cover valid and invalid assignments. A fresh CI rerun is in progress and is not yet confirmed passing. The official PICO Spatial SDK app shell, APK, emulator validation and PICO Space Pro validation remain pending. Phase 2 work is tracked in [draft PR #115](https://github.com/Zenieverse/Dr.-T/pull/115).
 
 This is a spatial adaptation of Zenieverse's existing Afterlight browser game, not a web wrapper.
 
