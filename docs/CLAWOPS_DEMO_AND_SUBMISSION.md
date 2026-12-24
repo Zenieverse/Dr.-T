@@ -2,13 +2,15 @@
 
 ## Current release state
 
-The ClawOps integration is merged into `main`. The earlier GitHub verification workflow passed on a prior revision. The stream-cap hardening in this branch is a new change and must pass CI before merge:
+The ClawOps integration and streamed-response hardening are merged into `main`.
 
-- `npm run test:clawops` — expected 16/16 static contract assertions (pending CI on this branch)
+- Main commit: `84fae164a20e9d0ad61e99d2f06e2eaf2d1eef98`
+- [Main-branch ClawOps Verification](https://github.com/Zenieverse/Dr.-T/actions/runs/51496535789) — PASS
+- `npm run test:clawops` — PASS (16/16 static contract assertions)
 - `npm run lint` — PASS
 - `npm run build:dev` — PASS
 
-This verifies the repository build and static contracts. It does **not** prove that a live OpenClaw Gateway is configured, reachable, or executing tools. Do not submit a recording or claim a live workflow until the real Gateway steps below have been completed.
+These CI results verify repository-level contracts, lint, and build. They do **not** prove that a live OpenClaw Gateway is configured, reachable, or executing tools. Do not submit a recording or claim a live workflow until the real Gateway steps below have been completed.
 
 ## Required live setup
 
@@ -18,14 +20,14 @@ Configure these server-side on the Dr. T backend (Cloud Run Secret Manager or th
 - `OPENCLAW_GATEWAY_URL`: private HTTPS Gateway base URL, without a trailing `/v1`.
 - `OPENCLAW_GATEWAY_TOKEN`: OpenClaw Gateway operator token.
 
-Never place the Gateway token in the browser, repository, DEV post, screenshots, or chat. The backend defaults to an allowlist of `main,research,builder,qa`; narrow it with `CLAWOPS_ALLOWED_AGENTS` if fewer agents are deployed. Redirects are rejected, Gateway responses are streamed with a 64 KiB hard cap, and ClawOps API responses are marked no-store. Do not expose the Gateway publicly. The Gateway Chat Completions endpoint must be explicitly enabled. The bearer token is an operator credential; restrict the Gateway to private ingress and configure dedicated agents with the minimum read-only tools needed for the demo.
+Never place the Gateway token in the browser, repository, DEV post, screenshots, or chat. The backend defaults to an allowlist of `main,research,builder,qa`; narrow it with `CLAWOPS_ALLOWED_AGENTS` if fewer agents are deployed. Redirects are rejected, Gateway response bodies are streamed and capped at 64 KiB before parsing, and ClawOps API responses are marked no-store. Do not expose the Gateway publicly. The Gateway Chat Completions endpoint must be explicitly enabled. The bearer token is an operator credential; restrict the Gateway to private ingress and configure dedicated agents with the minimum read-only tools needed for the demo.
 
 Create the configured agents `main`, `research`, `builder`, and `qa`, or remove any agent from the UI that does not exist. Start with read-only repository inspection and test/reporting tools. Do not enable production writes, deployments, clinical workflows, financial actions, or external publishing for the competition demo.
 
 ## Live verification sequence
 
 1. Deploy the merged `main` revision to the Dr. T development environment.
-2. Set the three server-side secrets above and restart/redeploy the backend.
+2. Confirm the three server-side secrets above are configured and the backend has restarted/redeployed.
 3. Open the development app at `?tab=clawops`.
 4. Enter the operator key in the UI and select **Check Gateway**. Confirm the response says the authenticated models endpoint responded successfully.
 5. Select the `research` agent and run this synthetic, read-only task:
@@ -82,10 +84,10 @@ The Gateway is kept on private ingress, its operator token remains server-side, 
 
 ### Verification
 
-- ClawOps static contract checks: 16/16 PASS (after branch CI confirms)
-- TypeScript check: pending branch CI
-- Development build: pending branch CI
-- CI run: add the successful branch workflow URL after it completes
+- ClawOps static contract checks: 16/16 PASS
+- `npm run lint`: PASS
+- `npm run build:dev`: PASS
+- Main-branch CI: [ClawOps Verification run](https://github.com/Zenieverse/Dr.-T/actions/runs/51496535789) — PASS
 
 These checks verify the codebase, not live Gateway connectivity. Add the live Gateway test result and demo recording after completing the setup above.
 
