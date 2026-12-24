@@ -93,7 +93,7 @@ object AfterlightSimulation {
         ), "Built $b.")
     }
     private fun assign(s: Settlement, role: CrewRole, n: Int): Settlement {
-        if (n < 0 || n > s.population || s.crews.total - s.crews.count(role) + n != s.population) return s
+        if (n < 0 || n > s.population) return s
         val c = when (role) {
             CrewRole.GATHERER -> {
                 if (s.crews.builder + s.crews.grower > s.population - n) return s
