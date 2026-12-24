@@ -21,10 +21,10 @@ Create a genuine spatial adaptation of Afterlight: a walk-up civilization sandbo
 ### MVP scope
 
 - One polished valley scene, bounded play area and fixed comfortable horizon.
-- Five resources: food, water, wood, stone, metal.
-- Three buildable structures for MVP: shelter, water collector, farm.
-- Three worker roles for MVP: gatherer, builder, grower.
-- One crisis: drought or food shortage.
+- Five primary resources: food, water, wood, stone, metal, plus processed resources (purified water, charcoal, tools, medicine and solar glass).
+- Seven existing building concepts to preserve in the adaptation: shelter, water filter, greenhouse, timber mill, forge, clinic and beacon. Stage the MVP rollout, but retain a path to all seven.
+- Four existing worker roles: forager, lumberjack, crafter and medic.
+- Preserve the existing eight-technology / three-era progression and seeded crisis system after the core loop is stable.
 - Deterministic local simulation; no network or account dependency.
 - Save/resume only if supported cleanly by the SDK and validated.
 - Optional AI advisor is a separate, explicitly network-dependent enhancement; core gameplay must work offline.
@@ -40,7 +40,7 @@ Create a genuine spatial adaptation of Afterlight: a walk-up civilization sandbo
 
 ### Reuse and provenance
 
-The browser Afterlight project is pre-existing. This work is a new PICO spatial adaptation created during the PICO submission period. Clearly disclose the pre-existing game rules, assets, and logic reused; identify every newly authored spatial feature. Do not claim the project is wholly new or eligible for a new-project-only first/runner-up award. It may be considered for categories open to existing projects if it meets their rules. Do not claim an XR-port award unless the original project independently meets the rule requiring an existing XR title publicly released before February 1, 2027.
+The browser Afterlight project is pre-existing. Its current engine includes action points, five primary resources plus processed resources, seven building types, four worker roles, eight technologies across three eras, weather, crises, expeditions, tutorial progression and FLOURISHING / FRAGILE / COLLAPSE endings. This work is a new PICO spatial adaptation created during the PICO submission period. Clearly disclose the pre-existing game rules, assets, and logic reused; identify every newly authored spatial feature. Do not claim the project is wholly new or eligible for a new-project-only first/runner-up award. It may be considered for categories open to existing projects if it meets their rules. Do not claim an XR-port award unless the original project independently meets the rule requiring an existing XR title publicly released before February 1, 2027.
 
 ### Definition of done
 
