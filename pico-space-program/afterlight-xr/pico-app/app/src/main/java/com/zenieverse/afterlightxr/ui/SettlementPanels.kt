@@ -48,7 +48,7 @@ fun ValleyHorizonPanel(settlement: Settlement) {
         modifier = Modifier
             .width(1260.dp)
             .clip(RoundedCornerShape(32.dp))
-            .backgroundMaterial(Material.Regular)
+            .backgroundMaterial(enable = true, style = Material.Regular)
             .background(Color(0x9913222A))
             .padding(horizontal = 36.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -103,7 +103,7 @@ fun SettlementSiteCard(
         modifier = Modifier
             .width(340.dp)
             .clip(RoundedCornerShape(20.dp))
-            .backgroundMaterial(Material.Regular)
+            .backgroundMaterial(enable = true, style = Material.Regular)
             .background(if (isSelected) Color(0xDD164E63) else PanelBg)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -143,7 +143,7 @@ fun SettlementCommandPanel(
         modifier = Modifier
             .width(960.dp)
             .clip(RoundedCornerShape(24.dp))
-            .backgroundMaterial(Material.Regular)
+            .backgroundMaterial(enable = true, style = Material.Regular)
             .background(PanelBg)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -429,7 +429,7 @@ fun SettlementLogPanel(settlement: Settlement) {
         modifier = Modifier
             .width(360.dp)
             .clip(RoundedCornerShape(20.dp))
-            .backgroundMaterial(Material.Regular)
+            .backgroundMaterial(enable = true, style = Material.Regular)
             .background(PanelBg)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
