@@ -2,9 +2,9 @@
 
 ## Current release state
 
-The ClawOps integration is merged into `main`. The GitHub verification workflow has passed on commit `7602d5ddaf28da320b65ce8da774367d9b629bf4`:
+The ClawOps integration is merged into `main`. The earlier GitHub verification workflow passed on a prior revision. The stream-cap hardening in this branch is a new change and must pass CI before merge:
 
-- `npm run test:clawops` — PASS (8/8 static contract assertions)
+- `npm run test:clawops` — expected 16/16 static contract assertions (pending CI on this branch)
 - `npm run lint` — PASS
 - `npm run build:dev` — PASS
 
@@ -18,7 +18,7 @@ Configure these server-side on the Dr. T backend (Cloud Run Secret Manager or th
 - `OPENCLAW_GATEWAY_URL`: private HTTPS Gateway base URL, without a trailing `/v1`.
 - `OPENCLAW_GATEWAY_TOKEN`: OpenClaw Gateway operator token.
 
-Never place the Gateway token in the browser, repository, DEV post, screenshots, or chat. The backend defaults to an allowlist of `main,research,builder,qa`; narrow it with `CLAWOPS_ALLOWED_AGENTS` if fewer agents are deployed. Redirects are rejected, Gateway responses are limited to 64 KiB, and ClawOps API responses are marked no-store. Do not expose the Gateway publicly. The Gateway Chat Completions endpoint must be explicitly enabled. The bearer token is an operator credential; restrict the Gateway to private ingress and configure dedicated agents with the minimum read-only tools needed for the demo.
+Never place the Gateway token in the browser, repository, DEV post, screenshots, or chat. The backend defaults to an allowlist of `main,research,builder,qa`; narrow it with `CLAWOPS_ALLOWED_AGENTS` if fewer agents are deployed. Redirects are rejected, Gateway responses are streamed with a 64 KiB hard cap, and ClawOps API responses are marked no-store. Do not expose the Gateway publicly. The Gateway Chat Completions endpoint must be explicitly enabled. The bearer token is an operator credential; restrict the Gateway to private ingress and configure dedicated agents with the minimum read-only tools needed for the demo.
 
 Create the configured agents `main`, `research`, `builder`, and `qa`, or remove any agent from the UI that does not exist. Start with read-only repository inspection and test/reporting tools. Do not enable production writes, deployments, clinical workflows, financial actions, or external publishing for the competition demo.
 
@@ -64,7 +64,7 @@ Engineering work often requires coordinating research, implementation planning, 
 
 ### Where OpenClaw does the work
 
-OpenClaw is not used merely to generate code for this project. In the live demo, configured OpenClaw agents must use their actual repository/research tools to inspect source files and report evidence. The Dr. T UI sends the task to the Gateway's OpenAI-compatible Chat Completions endpoint; the selected OpenClaw agent performs the work under its configured tool policy and returns the result.
+OpenClaw is not used merely to generate code for this project. In the live demo, configured OpenClaw agents must use their actual repository/research tools to inspect source files and report evidence. The Dr. T UI sends the task to the Gateway's OpenAI-compatible Chat Completions endpoint; the selected OpenClaw agent performs the work under its configured tool policy and returns the result. The console routes to one selected agent per run; do not describe it as multi-agent delegation unless Gateway activity proves actual agent-to-agent coordination.
 
 **Important:** Keep this description only if the demo proves real tool execution. Do not claim multi-agent coordination unless the Gateway logs show the agents actually coordinating or delegating.
 
@@ -82,10 +82,10 @@ The Gateway is kept on private ingress, its operator token remains server-side, 
 
 ### Verification
 
-- ClawOps static contract checks: 8/8 PASS
-- TypeScript check: PASS
-- Development build: PASS
-- CI run: [link to passing run](https://github.com/Zenieverse/Dr.-T/actions/runs/51281354790)
+- ClawOps static contract checks: 16/16 PASS (after branch CI confirms)
+- TypeScript check: pending branch CI
+- Development build: pending branch CI
+- CI run: add the successful branch workflow URL after it completes
 
 These checks verify the codebase, not live Gateway connectivity. Add the live Gateway test result and demo recording after completing the setup above.
 
