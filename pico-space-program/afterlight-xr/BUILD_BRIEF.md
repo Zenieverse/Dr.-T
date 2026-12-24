@@ -55,7 +55,7 @@ The browser Afterlight project is pre-existing. Its current engine includes acti
 
 ## Toolchain reality
 
-PICO's current quickstart says PICO CLI supports macOS, Windows and Linux and can create, build, install and inspect Spatial SDK projects. Its emulator is a desktop virtual device with significant host requirements (the official docs recommend 12 GB free memory and 32 GB disk). An iPad alone is not a supported PICO CLI/emulator host. Use an approved remote Linux/macOS/Windows build host only if available and compatible; do not represent GitHub web editing or AI Studio preview as PICO emulator testing.
+PICO CLI setup requires Node.js 20+, Git and a supported macOS/Windows/Linux host. However, the official PICO OS 6 Emulator currently supports **Windows 10/11 64-bit** (Intel Core i5, NVIDIA GTX 1060 with 8 GB VRAM, 16 GB RAM, 40 GB disk) or **macOS 14+ on Apple M1 Pro or later** (16 GB RAM, 40 GB disk); Linux is not listed as a supported emulator host. Reserve at least 12 GB available memory for emulator use. An iPad alone cannot host this toolchain. GitHub Actions Linux may run the pure Kotlin JVM tests, but it is not a substitute for the official PICO emulator. Do not claim emulator validation unless it runs on a supported host. Current official docs: https://developer.picoxr.com/document/pico-cli/quickstart-common/ ; https://developer.picoxr.com/document/pico-cli/command-reference/ ; https://developer.picoxr.com/document/pico-cli/emulator-guide/ .
 
 ## Official references
 
