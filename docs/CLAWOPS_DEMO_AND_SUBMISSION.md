@@ -2,11 +2,11 @@
 
 ## Current release state
 
-The ClawOps hardening changes live on feature branch `hardening/clawops-final-build` (PR #109). Verify the latest CI workflow run on the exact published commit before merging.
+PR #109 (`hardening/clawops-final-build`) is merged into `main`. The current workspace adds explicit four-state connection diagnostics (`disconnected`, `unauthorized`, `connected`, `operational`), boolean-only `configChecklist` flags, a live **Demo readiness checklist**, and synthetic read-only demo prompt presets. **All four backend secrets (`CLAWOPS_UI_TOKEN`, `OPENCLAW_GATEWAY_URL`, `OPENCLAW_GATEWAY_TOKEN`, `CLAWOPS_ALLOWED_AGENTS`) remain unset in this workspace, so live Gateway integration is still pending.**
 
 Verification commands (see final release report for exact run outputs):
 
-- `npm run test:clawops` (static contract checks + config checks + runtime integration tests with an ephemeral local mock Gateway)
+- `npm run test:clawops` (static contract checks + config/diagnostics checks + runtime integration tests with an ephemeral local mock Gateway)
 - `npm run lint` (`tsc --noEmit`)
 - `npm run build:dev`
 
@@ -28,17 +28,17 @@ Do not enable repository writes, deployments, clinical workflows, financial acti
 ## Live verification sequence
 
 1. Deploy the verified branch/merged revision to the Dr. T development environment.
-2. Set the server-side secrets above and restart/redeploy the backend.
+2. Set the four server-side secrets (`CLAWOPS_UI_TOKEN`, `OPENCLAW_GATEWAY_URL`, `OPENCLAW_GATEWAY_TOKEN`, `CLAWOPS_ALLOWED_AGENTS`) in Cloud Run Secret Manager / deployment secrets and restart the backend. Keep Gateway ingress private (no public tunnels).
 3. Open the development app at `?tab=clawops`.
-4. Enter the operator key in the UI and select **Check Gateway**. Confirm the response says the authenticated models endpoint responded successfully and lists the expected allowlisted agents.
-5. Select the `research` agent and run this synthetic, read-only task:
+4. Enter the operator key in the UI and select **Check Gateway**. Confirm the status transitions to **`● Connected (/v1/models verified)`**, the **Demo readiness checklist** marks the configured backend values `OK`, and the expected allowlisted agents are listed. (If status shows `● Unauthorized` or `● Disconnected`, fix the exact `Blocker:` shown before recording.)
+5. Select a synthetic read-only preset (for example **ClawOps CI & security read (`research`)** or **Synthetic QA summary (`qa`)**) and select **Execute with OpenClaw**:
 
-   > Inspect the Dr. T repository's ClawOps integration and its verification workflow. Use your available repository tools to inspect the actual files. Report the files inspected, the exact CI checks visible in the repository, any security limitations, and three evidence-backed next steps. Do not edit files, create issues, publish, deploy, or access patient data.
+   > Inspect the Dr. T ClawOps integration and its verification workflow using read-only repository tools. List inspected files, visible CI checks, security limitations, and three next steps. Do not edit files or access patient data.
 
-6. Confirm the agent actually invokes its configured OpenClaw tools. Capture the tool activity/logs in the Gateway and the resulting response. A text response alone is **not** proof of tool execution.
-7. Select `qa` and run a read-only verification task against the documented checks. Capture the real tool output and final report.
+6. Confirm the UI transitions to **`● Operational (text response only)`** with a real Request ID, model, and finish reason. Keep the **Gateway tool execution logs** checklist item marked `MANUAL` until you inspect actual tool activity in OpenClaw Gateway logs. A text response alone is **not** proof of tool execution.
+7. Select `qa` and run the **Synthetic QA summary** preset (synthetic data only) or a read-only verification task. Capture the real Gateway log output and final response.
 8. Verify no files, issues, deployments, or external systems were changed. Use only synthetic/public repository data.
-9. Record a 2–3 minute screen demo showing the ClawOps UI, the Gateway status probe, the agent's real tool execution, its findings, and the safety boundary. Do not show tokens, private URLs, personal data, or secrets.
+9. Record a 2–3 minute screen demo showing the ClawOps UI, the `connected` Gateway status probe, the **Demo readiness checklist**, the agent's real tool execution in Gateway logs, the `operational` text response with Request ID, and the safety boundary. Do not show tokens, private URLs, personal data, or secrets.
 
 ## Demo narration (2–3 minutes)
 
@@ -85,9 +85,9 @@ The Gateway is kept on private ingress, its operator token remains server-side, 
 
 ### Verification
 
-- `npm run test:clawops`: 21 static + 10 config + 11 runtime integration checks (PASS)
+- `npm run test:clawops`: 21 static + 14 config/diagnostics + 15 runtime integration checks (PASS)
 - `npm run lint`: PASS
-- `npm run build:dev`: [confirm final run status]
+- `compile_applet`: PASS
 - Live Gateway verification: **BLOCKED / PENDING** until server-side OpenClaw secrets and private Gateway are configured.
 
 ### Demo

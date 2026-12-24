@@ -16,7 +16,36 @@ const BLOCKED_METADATA_HOSTS = new Set([
   '169.254.169.254',
   'metadata.google.internal',
   'metadata.goog',
+  '0.0.0.0',
+  '::',
+  '[::]',
+  'fd00:ec2::254',
+  '[fd00:ec2::254]',
 ]);
+
+export type ClawOpsConnectionState =
+  | 'disconnected'
+  | 'unauthorized'
+  | 'connected'
+  | 'operational';
+
+export type GatewayConfigChecklist = {
+  uiTokenConfigured: boolean | null;
+  gatewayUrlConfigured: boolean;
+  gatewayTokenConfigured: boolean;
+  allowedAgentsConfigured: boolean;
+  allowedAgentsValid: boolean;
+};
+
+export type GatewayConfigDiagnostic = {
+  config: { baseUrl: string; token: string } | null;
+  gatewayUrlConfigured: boolean;
+  gatewayTokenConfigured: boolean;
+  allowedAgentsConfigured: boolean;
+  allowedAgentsValid: boolean;
+  allowedAgents: string[];
+  blocker: string | null;
+};
 
 type WindowBucket = { count: number; resetAt: number };
 
@@ -112,6 +141,14 @@ function allowedAgents(): Set<string> {
   return parseAllowedAgents(process.env.CLAWOPS_ALLOWED_AGENTS);
 }
 
+function isBlockedGatewayHost(hostname: string): boolean {
+  return (
+    BLOCKED_METADATA_HOSTS.has(hostname) ||
+    hostname.startsWith('169.254.') ||
+    hostname.startsWith('[::ffff:169.254.')
+  );
+}
+
 export function resolveGatewayConfig(
   rawUrl: string | undefined,
   rawToken: string | undefined
@@ -128,11 +165,81 @@ export function resolveGatewayConfig(
   const hostname = url.hostname.toLowerCase();
   const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1';
   if (url.protocol !== 'https:' && !isLocalhost) return null;
-  if (BLOCKED_METADATA_HOSTS.has(hostname) || hostname.startsWith('169.254.')) return null;
+  if (isBlockedGatewayHost(hostname)) return null;
   if (url.username || url.password || url.search || url.hash) return null;
   const cleanPath = url.pathname.replace(/\/+$/, '');
   if (cleanPath === '/v1' || cleanPath.endsWith('/v1')) return null;
   return { baseUrl: `${url.origin}${cleanPath}`, token };
+}
+
+export function diagnoseGatewayConfig(
+  rawUrl: string | undefined,
+  rawToken: string | undefined,
+  rawAllowedAgents?: string
+): GatewayConfigDiagnostic {
+  const trimmedUrl = (rawUrl || '').trim();
+  const trimmedToken = (rawToken || '').trim();
+  const allowedAgentsConfigured = Boolean((rawAllowedAgents ?? '').trim());
+  const agents = Array.from(parseAllowedAgents(rawAllowedAgents));
+  const allowedAgentsValid = agents.length > 0;
+
+  let gatewayUrlConfigured = false;
+  let urlBlocker: string | null = null;
+  if (!trimmedUrl) {
+    urlBlocker = 'OPENCLAW_GATEWAY_URL is not configured in backend secrets.';
+  } else {
+    try {
+      const parsed = new URL(trimmedUrl);
+      const hostname = parsed.hostname.toLowerCase();
+      const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1';
+      const cleanPath = parsed.pathname.replace(/\/+$/, '');
+      if (parsed.protocol !== 'https:' && !isLocalhost) {
+        urlBlocker = 'OPENCLAW_GATEWAY_URL must use HTTPS (plain HTTP is allowed only for localhost testing).';
+      } else if (isBlockedGatewayHost(hostname)) {
+        urlBlocker = 'OPENCLAW_GATEWAY_URL points to a blocked metadata or wildcard host.';
+      } else if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+        urlBlocker = 'OPENCLAW_GATEWAY_URL must not contain embedded credentials, query parameters, or fragments.';
+      } else if (cleanPath === '/v1' || cleanPath.endsWith('/v1')) {
+        urlBlocker = 'OPENCLAW_GATEWAY_URL must not end with /v1.';
+      } else {
+        gatewayUrlConfigured = true;
+      }
+    } catch {
+      urlBlocker = 'OPENCLAW_GATEWAY_URL is not a valid URL.';
+    }
+  }
+
+  const gatewayTokenConfigured = Boolean(trimmedToken);
+  const tokenBlocker = gatewayTokenConfigured
+    ? null
+    : 'OPENCLAW_GATEWAY_TOKEN is not configured in backend secrets.';
+  const allowlistBlocker = allowedAgentsValid
+    ? null
+    : 'CLAWOPS_ALLOWED_AGENTS is set but contains no valid agent IDs.';
+
+  const config =
+    gatewayUrlConfigured && gatewayTokenConfigured
+      ? resolveGatewayConfig(trimmedUrl, trimmedToken)
+      : null;
+
+  const blockers = [urlBlocker, tokenBlocker, allowlistBlocker].filter((b): b is string => Boolean(b));
+  return {
+    config,
+    gatewayUrlConfigured,
+    gatewayTokenConfigured,
+    allowedAgentsConfigured,
+    allowedAgentsValid,
+    allowedAgents: agents,
+    blocker: blockers.length > 0 ? blockers.join(' ') : null,
+  };
+}
+
+function gatewayDiagnostic(): GatewayConfigDiagnostic {
+  return diagnoseGatewayConfig(
+    process.env.OPENCLAW_GATEWAY_URL,
+    process.env.OPENCLAW_GATEWAY_TOKEN,
+    process.env.CLAWOPS_ALLOWED_AGENTS
+  );
 }
 
 function gatewayConfig() {
@@ -212,7 +319,10 @@ export function createClawOpsRouter(): express.Router {
     const supplied = String(req.header('x-clawops-key') || '').trim();
     if (!expected || !supplied || !safeEqual(expected, supplied)) {
       authFailLimiter.consume(clientKey);
-      res.status(401).json({ error: 'Unauthorized: configure CLAWOPS_UI_TOKEN and provide the operator key.' });
+      res.status(401).json({
+        state: 'unauthorized',
+        error: 'Unauthorized: configure CLAWOPS_UI_TOKEN and provide the operator key.',
+      });
       return;
     }
     next();
@@ -226,62 +336,145 @@ export function createClawOpsRouter(): express.Router {
       res.status(429).json({ error: 'Status check limit reached. Try again after one minute.' });
       return;
     }
-    const agents = Array.from(allowedAgents());
-    const config = gatewayConfig();
-    if (!config) {
+    const diag = gatewayDiagnostic();
+    const configChecklist: GatewayConfigChecklist = {
+      uiTokenConfigured: true,
+      gatewayUrlConfigured: diag.gatewayUrlConfigured,
+      gatewayTokenConfigured: diag.gatewayTokenConfigured,
+      allowedAgentsConfigured: diag.allowedAgentsConfigured,
+      allowedAgentsValid: diag.allowedAgentsValid,
+    };
+    const checkedAt = new Date().toISOString();
+    if (!diag.config) {
       res.json({
+        state: 'disconnected' satisfies ClawOpsConnectionState,
         configured: false,
         reachable: false,
-        allowedAgents: agents,
-        message: 'Gateway is not configured. Set a valid HTTPS OPENCLAW_GATEWAY_URL (without /v1 suffix) and OPENCLAW_GATEWAY_TOKEN.',
+        modelsEndpointVerified: false,
+        chatCompletionsVerified: false,
+        toolExecutionVerified: false,
+        allowedAgents: diag.allowedAgents,
+        configChecklist,
+        blocker: diag.blocker,
+        message:
+          diag.blocker ||
+          'Gateway is not configured. Set a valid HTTPS OPENCLAW_GATEWAY_URL (without /v1 suffix) and OPENCLAW_GATEWAY_TOKEN.',
+        checkedAt,
       });
       return;
     }
+    const config = diag.config;
     try {
       const response = await fetch(`${config.baseUrl}/v1/models`, {
         headers: { Authorization: `Bearer ${config.token}` },
         redirect: 'error',
         signal: AbortSignal.timeout(5000),
       });
-      if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        const authBlocker = `Gateway rejected OPENCLAW_GATEWAY_TOKEN (HTTP ${response.status}). Verify the server-side Gateway token and endpoint permissions.`;
         res.json({
+          state: 'unauthorized' satisfies ClawOpsConnectionState,
           configured: true,
           reachable: false,
-          allowedAgents: agents,
-          message: `Gateway responded with HTTP ${response.status}.`,
-          checkedAt: new Date().toISOString(),
+          modelsEndpointVerified: false,
+          chatCompletionsVerified: false,
+          toolExecutionVerified: false,
+          gatewayStatus: response.status,
+          allowedAgents: diag.allowedAgents,
+          configChecklist,
+          blocker: authBlocker,
+          message: authBlocker,
+          checkedAt,
+        });
+        return;
+      }
+      if (!response.ok) {
+        const httpBlocker = `Gateway /v1/models responded with HTTP ${response.status}.`;
+        res.json({
+          state: 'disconnected' satisfies ClawOpsConnectionState,
+          configured: true,
+          reachable: false,
+          modelsEndpointVerified: false,
+          chatCompletionsVerified: false,
+          toolExecutionVerified: false,
+          gatewayStatus: response.status,
+          allowedAgents: diag.allowedAgents,
+          configChecklist,
+          blocker: httpBlocker,
+          message: httpBlocker,
+          checkedAt,
         });
         return;
       }
       const data = await readGatewayJson(response);
+      const modelsCount = Array.isArray(data?.data) ? data.data.length : 0;
       const rawModel = data?.data?.[0]?.id;
       const model =
         typeof rawModel === 'string' && rawModel.trim()
           ? sanitizeGatewayText(rawModel.trim(), config.token, 120)
           : 'Gateway models endpoint reachable';
+      if (!diag.allowedAgentsValid) {
+        const allowBlocker = 'Gateway /v1/models is reachable, but CLAWOPS_ALLOWED_AGENTS contains no valid agent IDs.';
+        res.json({
+          state: 'disconnected' satisfies ClawOpsConnectionState,
+          configured: true,
+          reachable: true,
+          modelsEndpointVerified: true,
+          chatCompletionsVerified: false,
+          toolExecutionVerified: false,
+          model,
+          modelsCount,
+          allowedAgents: diag.allowedAgents,
+          configChecklist,
+          blocker: allowBlocker,
+          message: allowBlocker,
+          checkedAt,
+        });
+        return;
+      }
       res.json({
+        state: 'connected' satisfies ClawOpsConnectionState,
         configured: true,
         reachable: true,
+        modelsEndpointVerified: true,
+        chatCompletionsVerified: false,
+        toolExecutionVerified: false,
         model,
-        allowedAgents: agents,
-        message: 'Authenticated OpenClaw models endpoint responded successfully.',
-        checkedAt: new Date().toISOString(),
+        modelsCount,
+        allowedAgents: diag.allowedAgents,
+        configChecklist,
+        blocker: null,
+        message: 'Authenticated OpenClaw /v1/models endpoint responded successfully. Run a read-only task to verify /v1/chat/completions; confirm tool execution in Gateway logs.',
+        checkedAt,
       });
     } catch {
+      const netBlocker =
+        'Gateway could not be reached or returned an invalid response. Check private network routing, TLS certificate, and Gateway availability.';
       res.json({
+        state: 'disconnected' satisfies ClawOpsConnectionState,
         configured: true,
         reachable: false,
-        allowedAgents: agents,
-        message: 'Gateway could not be reached or returned an invalid response. Check private network routing and Gateway availability.',
-        checkedAt: new Date().toISOString(),
+        modelsEndpointVerified: false,
+        chatCompletionsVerified: false,
+        toolExecutionVerified: false,
+        allowedAgents: diag.allowedAgents,
+        configChecklist,
+        blocker: netBlocker,
+        message: netBlocker,
+        checkedAt,
       });
     }
   });
 
   router.post('/run', async (req: Request, res: Response) => {
-    const config = gatewayConfig();
+    const diag = gatewayDiagnostic();
+    const config = diag.config;
     if (!config) {
-      res.status(503).json({ error: 'OpenClaw Gateway is not configured.' });
+      res.status(503).json({
+        state: 'disconnected' satisfies ClawOpsConnectionState,
+        error: diag.blocker || 'OpenClaw Gateway is not configured.',
+        blocker: diag.blocker || 'OpenClaw Gateway is not configured.',
+      });
       return;
     }
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
@@ -339,13 +532,23 @@ export function createClawOpsRouter(): express.Router {
         } catch {
           /* Keep the safe generic status message. */
         }
-        res.status(response.status === 429 ? 429 : 502).json({ error: gatewayMessage });
+        const isGatewayAuthFailure = response.status === 401 || response.status === 403;
+        res.status(response.status === 429 ? 429 : 502).json({
+          state: isGatewayAuthFailure ? ('unauthorized' satisfies ClawOpsConnectionState) : undefined,
+          gatewayStatus: response.status,
+          error: isGatewayAuthFailure
+            ? `Gateway rejected OPENCLAW_GATEWAY_TOKEN (HTTP ${response.status}). ${gatewayMessage}`
+            : gatewayMessage,
+        });
         return;
       }
       const data = await readGatewayJson(response);
       const rawText = data?.choices?.[0]?.message?.content;
       if (typeof rawText !== 'string') {
-        res.status(502).json({ error: 'Gateway response did not contain assistant text.' });
+        res.status(502).json({
+          state: 'connected' satisfies ClawOpsConnectionState,
+          error: 'Gateway response did not contain assistant text.',
+        });
         return;
       }
       const rawRequestId = typeof data?.id === 'string' && data.id.trim() ? data.id.trim() : null;
@@ -357,19 +560,25 @@ export function createClawOpsRouter(): express.Router {
 
       res.json({
         success: true,
+        state: 'operational' satisfies ClawOpsConnectionState,
         agentId,
         text: sanitizeGatewayText(rawText, config.token, 16_000),
         requestId: rawRequestId ? sanitizeGatewayText(rawRequestId, config.token, 128) : null,
         model: rawModel ? sanitizeGatewayText(rawModel, config.token, 120) : null,
         finishReason: rawFinishReason ? sanitizeGatewayText(rawFinishReason, config.token, 64) : null,
+        chatCompletionsVerified: true,
         toolExecutionVerified: false,
+        checkedAt: new Date().toISOString(),
       });
     } catch (error) {
       const message =
         error instanceof Error && error.name === 'TimeoutError'
           ? 'OpenClaw request timed out.'
           : 'OpenClaw Gateway request failed or returned an invalid response.';
-      res.status(504).json({ error: message });
+      res.status(504).json({
+        state: 'disconnected' satisfies ClawOpsConnectionState,
+        error: message,
+      });
     }
   });
 

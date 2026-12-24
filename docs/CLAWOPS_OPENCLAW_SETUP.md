@@ -31,6 +31,17 @@ For the competition build, configure each agent with **read-only repository/rese
 - No durable audit logging store is implemented yet.
 - No separate human approval service sits between operator execution and individual tool calls.
 
+## Runtime states & readiness checklist
+
+`/api/clawops/status` and `/api/clawops/run` report four distinct connection states without exposing secrets, Gateway URLs, or fabricated success states:
+
+- **`disconnected`**: Gateway config is missing/invalid, `CLAWOPS_ALLOWED_AGENTS` contains no valid agent IDs, or the Gateway cannot be reached (returns an exact non-secret `blocker` string).
+- **`unauthorized`**: The backend rejected `X-ClawOps-Key` (`HTTP 401`) or the Gateway rejected `OPENCLAW_GATEWAY_TOKEN` (`HTTP 401`/`403`).
+- **`connected`**: Authenticated `/v1/models` succeeded (`HTTP 200`, valid JSON) and at least one allowlisted agent is active; `/v1/chat/completions` has not been verified yet.
+- **`operational`**: Authenticated `/v1/chat/completions` returned HTTP `200` with assistant text (`chatCompletionsVerified: true`, `toolExecutionVerified: false`).
+
+`/api/clawops/status` also returns boolean-only `configChecklist` flags so the **Demo readiness checklist** in the UI reflects actual backend state. **Gateway tool execution logs** always remain a manual check because a text response alone does not prove tool invocation.
+
 ## Verification
 
 - `npm run test:clawops`

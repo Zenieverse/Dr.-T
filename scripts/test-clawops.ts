@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import {
   createClawOpsRouter,
+  diagnoseGatewayConfig,
   parseAllowedAgents,
   resolveGatewayConfig,
 } from '../src/server/clawops/clawOpsRouter';
@@ -37,6 +38,8 @@ assert.match(ui, /Gateway not configured/, 'UI must distinguish unconfigured fro
 console.log('ClawOps static contract checks: 21/21 PASS');
 
 assert.equal(resolveGatewayConfig('https://169.254.169.254', 'tok'), null, 'metadata IP must be rejected');
+assert.equal(resolveGatewayConfig('https://[fd00:ec2::254]', 'tok'), null, 'IPv6 metadata host must be rejected');
+assert.equal(resolveGatewayConfig('http://0.0.0.0:3000', 'tok'), null, 'wildcard host must be rejected');
 assert.equal(resolveGatewayConfig('https://metadata.google.internal', 'tok'), null, 'metadata hostname must be rejected');
 assert.equal(resolveGatewayConfig('http://gateway.example.com', 'tok'), null, 'plain HTTP non-localhost must be rejected');
 assert.equal(resolveGatewayConfig('https://user:pass@gateway.example.com', 'tok'), null, 'embedded credentials must be rejected');
@@ -49,9 +52,22 @@ assert.deepEqual(resolveGatewayConfig('https://gateway.example.com/', '  secret 
 assert.deepEqual(Array.from(parseAllowedAgents('')), ['main', 'research', 'builder', 'qa']);
 assert.deepEqual(Array.from(parseAllowedAgents('research, qa')), ['research', 'qa']);
 assert.deepEqual(Array.from(parseAllowedAgents('!!!')), [], 'explicit invalid allowlist must fail closed');
-console.log('ClawOps config & allowlist checks: 10/10 PASS');
 
-type MockMode = 'ok' | 'redirect' | 'oversized-chunked' | 'echo-secret' | 'error-500';
+const missingBoth = diagnoseGatewayConfig('', '', '');
+assert.equal(missingBoth.config, null);
+assert.equal(missingBoth.gatewayUrlConfigured, false);
+assert.equal(missingBoth.gatewayTokenConfigured, false);
+assert.match(String(missingBoth.blocker), /OPENCLAW_GATEWAY_URL/);
+assert.match(String(missingBoth.blocker), /OPENCLAW_GATEWAY_TOKEN/);
+
+const v1SuffixDiag = diagnoseGatewayConfig('https://gateway.example.com/v1', 'secret', '!!!');
+assert.equal(v1SuffixDiag.config, null);
+assert.equal(v1SuffixDiag.allowedAgentsValid, false);
+assert.match(String(v1SuffixDiag.blocker), /\/v1/);
+assert.match(String(v1SuffixDiag.blocker), /CLAWOPS_ALLOWED_AGENTS/);
+console.log('ClawOps config, diagnostics & allowlist checks: 14/14 PASS');
+
+type MockMode = 'ok' | 'redirect' | 'oversized-chunked' | 'echo-secret' | 'error-500' | 'unauthorized';
 
 async function startServer(server: http.Server): Promise<number> {
   return new Promise((resolve) => {
@@ -92,6 +108,11 @@ async function runIntegrationTests() {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Transfer-Encoding': 'chunked' });
       res.write('{"data":"' + 'x'.repeat(70 * 1024) + '"}');
       res.end();
+      return;
+    }
+    if (mockMode === 'unauthorized') {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'invalid gateway bearer token' } }));
       return;
     }
     if (mockMode === 'error-500') {
@@ -143,6 +164,8 @@ async function runIntegrationTests() {
 
     const unauth = await fetch(`${apiBase}/status`);
     assert.equal(unauth.status, 401);
+    const unauthBody: any = await unauth.json();
+    assert.equal(unauthBody.state, 'unauthorized');
     assert.equal(unauth.headers.get('cache-control'), 'no-store');
     assert.equal(unauth.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(unauth.headers.get('access-control-allow-origin'), null);
@@ -155,14 +178,21 @@ async function runIntegrationTests() {
     const unconfStatus = await fetch(`${apiBase}/status`, { headers: { 'X-ClawOps-Key': uiToken } });
     assert.equal(unconfStatus.status, 200);
     const unconfBody: any = await unconfStatus.json();
+    assert.equal(unconfBody.state, 'disconnected');
     assert.equal(unconfBody.configured, false);
     assert.equal(unconfBody.reachable, false);
+    assert.equal(unconfBody.configChecklist.uiTokenConfigured, true);
+    assert.equal(unconfBody.configChecklist.gatewayUrlConfigured, false);
+    assert.equal(unconfBody.configChecklist.gatewayTokenConfigured, false);
+    assert.ok(unconfBody.blocker, 'unconfigured status must include exact blocker');
     const unconfRun = await fetch(`${apiBase}/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-ClawOps-Key': uiToken },
       body: JSON.stringify({ agentId: 'research', task: 'check' }),
     });
     assert.equal(unconfRun.status, 503);
+    const unconfRunBody: any = await unconfRun.json();
+    assert.equal(unconfRunBody.state, 'disconnected');
 
     process.env.OPENCLAW_GATEWAY_URL = `http://127.0.0.1:${gwPort}`;
     process.env.OPENCLAW_GATEWAY_TOKEN = gwToken;
@@ -186,11 +216,29 @@ async function runIntegrationTests() {
     const okStatus = await fetch(`${apiBase}/status`, { headers: { 'X-ClawOps-Key': uiToken } });
     assert.equal(okStatus.status, 200);
     const okStatusBody: any = await okStatus.json();
+    assert.equal(okStatusBody.state, 'connected');
     assert.equal(okStatusBody.configured, true);
     assert.equal(okStatusBody.reachable, true);
+    assert.equal(okStatusBody.modelsEndpointVerified, true);
+    assert.equal(okStatusBody.chatCompletionsVerified, false);
+    assert.equal(okStatusBody.toolExecutionVerified, false);
     assert.equal(okStatusBody.model, 'openclaw:main');
+    assert.equal(okStatusBody.modelsCount, 1);
     assert.deepEqual(okStatusBody.allowedAgents, ['research', 'qa']);
+    const okStatusRaw = JSON.stringify(okStatusBody);
+    assert.ok(!okStatusRaw.includes(gwToken), 'status payload must never leak Gateway token');
+    assert.ok(!okStatusRaw.includes(uiToken), 'status payload must never leak UI token');
+    assert.ok(!okStatusRaw.includes(`127.0.0.1:${gwPort}`), 'status payload must never leak Gateway URL');
 
+    mockMode = 'unauthorized';
+    const gwUnauthStatus = await fetch(`${apiBase}/status`, { headers: { 'X-ClawOps-Key': uiToken } });
+    assert.equal(gwUnauthStatus.status, 200);
+    const gwUnauthBody: any = await gwUnauthStatus.json();
+    assert.equal(gwUnauthBody.state, 'unauthorized');
+    assert.equal(gwUnauthBody.gatewayStatus, 401);
+    assert.equal(gwUnauthBody.reachable, false);
+
+    mockMode = 'ok';
     const okRun = await fetch(`${apiBase}/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-ClawOps-Key': uiToken },
@@ -199,10 +247,22 @@ async function runIntegrationTests() {
     assert.equal(okRun.status, 200);
     const okRunBody: any = await okRun.json();
     assert.equal(okRunBody.success, true);
+    assert.equal(okRunBody.state, 'operational');
+    assert.equal(okRunBody.chatCompletionsVerified, true);
     assert.equal(okRunBody.requestId, 'req_test_123');
     assert.equal(okRunBody.model, 'openclaw:research');
     assert.equal(okRunBody.finishReason, 'stop');
     assert.equal(okRunBody.toolExecutionVerified, false);
+
+    mockMode = 'unauthorized';
+    const gwUnauthRun = await fetch(`${apiBase}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-ClawOps-Key': uiToken },
+      body: JSON.stringify({ agentId: 'research', task: 'Auth fail run.' }),
+    });
+    assert.equal(gwUnauthRun.status, 502);
+    const gwUnauthRunBody: any = await gwUnauthRun.json();
+    assert.equal(gwUnauthRunBody.state, 'unauthorized');
 
     mockMode = 'echo-secret';
     const echoRun = await fetch(`${apiBase}/run`, {
@@ -241,6 +301,14 @@ async function runIntegrationTests() {
     assert.equal(bigRun.status, 504);
 
     mockMode = 'ok';
+    process.env.CLAWOPS_ALLOWED_AGENTS = '!!!';
+    const invalidAllowStatus = await fetch(`${apiBase}/status`, { headers: { 'X-ClawOps-Key': uiToken } });
+    const invalidAllowBody: any = await invalidAllowStatus.json();
+    assert.equal(invalidAllowBody.state, 'disconnected');
+    assert.equal(invalidAllowBody.configChecklist.allowedAgentsValid, false);
+    assert.match(String(invalidAllowBody.blocker), /CLAWOPS_ALLOWED_AGENTS/);
+    process.env.CLAWOPS_ALLOWED_AGENTS = 'research,qa';
+
     let lastStatus = 0;
     for (let i = 0; i < 6; i++) {
       const r = await fetch(`${apiBase}/run`, {
@@ -253,7 +321,7 @@ async function runIntegrationTests() {
     }
     assert.equal(lastStatus, 429, 'run rate limiter must enforce MAX_RUNS_PER_WINDOW');
 
-    console.log('ClawOps runtime integration checks: 11/11 PASS');
+    console.log('ClawOps runtime integration checks: 15/15 PASS');
   } finally {
     await stopServer(apiServer);
     await stopServer(mockGateway);
