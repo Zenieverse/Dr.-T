@@ -452,7 +452,12 @@ export function ClawOpsModule() {
           </div>
         </section>
 
-        <section className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3" aria-label="Agent selection">
+        <section
+          className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3"
+          aria-label="Agent selection"
+          role="tablist"
+          aria-orientation="horizontal"
+        >
           {AGENTS.map((agent) => {
             const isAllowed = !allowedSet || allowedSet.has(agent.id);
             const isSelected = agent.id === agentId;
@@ -479,8 +484,26 @@ export function ClawOpsModule() {
                 <p className="text-xs text-slate-400 mt-1">{agent.role}</p>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-controls="clawops-agent-workflow"
+                  tabIndex={isSelected ? 0 : -1}
                   disabled={!isAllowed}
                   onClick={() => setAgentId(agent.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                      event.preventDefault();
+                      const direction = event.key === 'ArrowRight' ? 1 : -1;
+                      const currentIndex = AGENTS.findIndex((item) => item.id === agentId);
+                      for (let offset = 1; offset <= AGENTS.length; offset++) {
+                        const next = AGENTS[(currentIndex + direction * offset + AGENTS.length) % AGENTS.length];
+                        if (!allowedSet || allowedSet.has(next.id)) {
+                          setAgentId(next.id);
+                          break;
+                        }
+                      }
+                    }
+                  }}
                   className="mt-4 text-xs font-semibold text-cyan-300 hover:text-white disabled:text-slate-500 disabled:cursor-not-allowed"
                 >
                   {!isAllowed ? 'Disabled by allowlist' : isSelected ? 'Selected' : 'Select agent'}
@@ -491,7 +514,7 @@ export function ClawOpsModule() {
         </section>
 
         <div className="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.8fr)] gap-4">
-          <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-4 min-w-0">
+          <section id="clawops-agent-workflow" role="tabpanel" aria-label={`${AGENTS.find((agent) => agent.id === agentId)?.name || 'Selected'} workflow`} className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Workflow className="w-5 h-5 text-cyan-300 shrink-0" />
