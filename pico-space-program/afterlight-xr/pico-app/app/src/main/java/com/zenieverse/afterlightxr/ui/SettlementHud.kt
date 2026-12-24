@@ -44,7 +44,7 @@ fun SettlementHudPanel(
         modifier = Modifier
             .width(980.dp)
             .clip(RoundedCornerShape(24.dp))
-            .backgroundMaterial(Material.Regular)
+            .backgroundMaterial(enable = true, style = Material.Regular)
             .background(SurfaceSlate)
             .padding(horizontal = 24.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
