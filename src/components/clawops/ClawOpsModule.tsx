@@ -13,7 +13,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Terminal,
-  Video,
   Workflow,
 } from 'lucide-react';
 
@@ -93,13 +92,6 @@ const ENV_TEMPLATE = [
   'CLAWOPS_ALLOWED_AGENTS=',
 ].join('\n');
 
-const RECORDING_CUES = [
-  { time: '0:00–0:25', label: 'Problem & Product', note: 'Open ?tab=clawops and explain ClawOps as a read-only operator console backed by a server-side Express bridge.' },
-  { time: '0:25–0:55', label: 'Checklist & Safety', note: 'Show the four agent cards, Demo readiness checklist, and Safety boundary panel (no browser-stored secrets).' },
-  { time: '0:55–1:25', label: 'Connection Probe', note: 'Enter CLAWOPS_UI_TOKEN and click Check Gateway. Show Connected (/v1/models verified) or the exact Blocker if unset.' },
-  { time: '1:25–2:15', label: 'Read-Only Run & Logs', note: 'Pick a synthetic preset, run Execute with OpenClaw, show Operational + Request ID, and verify real tool logs in Gateway.' },
-  { time: '2:15–2:45', label: 'Governance & Repo', note: 'Recap private ingress, read-only permissions, single-instance limits, and the Zenieverse/Dr.-T repository.' },
-];
 
 export function ClawOpsModule() {
   const [accessKey, setAccessKey] = useState('');
@@ -113,7 +105,6 @@ export function ClawOpsModule() {
   const [error, setError] = useState('');
   const [copiedEnv, setCopiedEnv] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [showScript, setShowScript] = useState(false);
 
   const headers = () => ({ 'Content-Type': 'application/json', 'X-ClawOps-Key': accessKey.trim() });
 
@@ -600,33 +591,6 @@ export function ClawOpsModule() {
               </div>
             )}
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-slate-200 text-sm font-semibold">
-                  <Video className="w-4 h-4 text-cyan-300 shrink-0" />
-                  2–3 minute recording cue sheet
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowScript((prev) => !prev)}
-                  className="text-xs font-semibold text-cyan-300 hover:text-white"
-                >
-                  {showScript ? 'Hide script' : 'Show script'}
-                </button>
-              </div>
-              {showScript && (
-                <ol className="mt-3 space-y-2 text-xs text-slate-300">
-                  {RECORDING_CUES.map((cue) => (
-                    <li key={cue.time} className="grid sm:grid-cols-[84px_1fr] gap-1 sm:gap-3 border-b border-slate-800/70 pb-2 last:border-b-0 last:pb-0">
-                      <span className="font-mono text-cyan-300">{cue.time}</span>
-                      <span>
-                        <strong className="text-slate-100">{cue.label}:</strong> {cue.note}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
           </section>
 
           <aside className="space-y-4 min-w-0">
