@@ -12,7 +12,7 @@ class AfterlightSimulationTest {
         assertEquals(3, n.actionPoints); assertTrue(n.inventory.wood > s.inventory.wood)
     }
     @Test fun unaffordableBuildIsRejected() {
-        val s = AfterlightSimulation.initial()
+        val s = AfterlightSimulation.initial().copy(inventory = Inventory(wood = 2, stone = 0))
         assertEquals(s, AfterlightSimulation.apply(s, GameAction.Build(Building.SHELTER)))
     }
     @Test fun affordableBuildConsumesCostAndActions() {
