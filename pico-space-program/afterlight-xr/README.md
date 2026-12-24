@@ -1,6 +1,6 @@
 # AFTERLIGHT: Worlds Reborn — PICO Spatial SDK Application
 
-**Status:** Official PICO Spatial SDK `6.3.4` Stage project generated under `pico-app/` with spatial valley scene, floating HUD, command/crisis/log panels, lifecycle-safe `StateFlow` session wrapper, and expanded JVM unit tests (14 simulation tests + session state tests). The deterministic simulation test suite passed in GitHub Actions run `51540843850` on merge commit `fc0341d4f0930bf59b895b7fac11e4627dca3fc7`; this validates the JVM simulation project only, not the PICO Android app. **The PICO Android app has not yet been compiled, packaged as an APK, or run on the PICO OS 6 emulator or headset** in this Linux gVisor container (missing JDK 21, Gradle, Android SDK, and supported Windows/macOS emulator host).
+**Status (verified 2026-12-24):** Official PICO Spatial SDK `6.3.4` Stage project with spatial valley scene, floating HUD, command/crisis/log panels, lifecycle-safe `StateFlow` session wrapper, and JVM unit tests. GitHub Actions run [#46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172) completed successfully on `main` commit [`35f175b3f58a3c65eb72a456b0091b2eeb3686eb`](https://github.com/Zenieverse/Dr.-T/commit/35f175b3f58a3c65eb72a456b0091b2eeb3686eb): simulation tests, Android `testDebugUnitTest`, `assembleDebug`, and APK artifact upload all passed. A real debug APK was produced (34,328,923 bytes; SHA-256 `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`). **Not yet verified:** installation or launch on the official PICO OS 6 emulator or physical headset, spatial interaction/runtime behavior, screenshots, or video. The bundled `box.usdz` remains a template placeholder and needs replacement or explicit disclosure.
 
 This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterlight browser game — not a browser wrapper, mockup, or simulated headset UI.
 
@@ -34,30 +34,46 @@ This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterl
   - `app/src/test/java/com/zenieverse/afterlightxr/AfterlightSessionStateTest.kt` — JUnit 4 tests for pause guard, site selection, restart, recenter, and crew consistency.
 - `ARCHITECTURE.md` — separation of simulation, session state, spatial scene, UI panels, and Stage lifecycle.
 - `VERIFICATION_PLAN.md` — Gate 0–4 checklist (only completed items checked).
-- `VERIFICATION_REPORT.md` — factual record of host toolchain, successful simulation CI run `51540843850`, PICO CLI results, static checks, and remaining blockers.
+- `VERIFICATION_REPORT.md` — factual record of successful GitHub Actions simulation + Android build, APK artifact identity, PICO CLI results, and remaining runtime/evidence blockers.
 - `DEMO_SCRIPT.md` — under-3-minute emulator recording script.
 - `BUILD_BRIEF.md`, `AI_STUDIO_BUILD_PROMPT.md`, `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` — product direction, prompt, and eligibility disclosures.
 
-## Build & Run (On a Supported Host)
-Requirements: macOS 14+ (Apple M1 Pro, 16 GB RAM+) or Windows 10/11 (NVIDIA GPU, 16 GB RAM+), Node.js 20+, JDK 21, Android SDK 35, and PICO CLI (`@picoxr/pico-cli`).
+## Build & Run
+
+### Verified CI build (2026-12-24)
+The repository's GitHub Actions workflow successfully ran:
+- deterministic simulation tests;
+- `:app:testDebugUnitTest`;
+- `:app:assembleDebug`;
+- debug APK artifact upload.
+
+Evidence: [GitHub Actions run #46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172), commit `35f175b3f58a3c65eb72a456b0091b2eeb3686eb`.
+
+The resulting APK was downloaded from the run artifact and inspected as an APK archive:
+- File: `app-debug.apk`
+- Size: `34,328,923` bytes
+- SHA-256: `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`
+
+This is a **debug APK**, not a signed production release. CI build success does not prove that the app installs, launches, or behaves correctly on a PICO emulator/headset.
+
+### Local build and runtime validation
+Requirements for a supported build host: Node.js 20+, Git, JDK 21, Android SDK 35, and PICO CLI (`@picoxr/pico-cli`). The official PICO OS 6 emulator requires a supported Windows 10/11 or macOS 14+ host with the hardware specified in current PICO documentation. An iPad alone cannot run the Android build toolchain or official emulator.
 
 ```bash
-# 1. Verify / complete PICO environment setup on the supported host
+# Configure the PICO CLI on a supported host
 npx @picoxr/pico-cli setup
 
-# 2. Run pure Kotlin simulation tests (from pico-space-program/afterlight-xr/)
-gradle test --no-daemon
-
-# 3. Configure & build the PICO Spatial SDK Stage debug APK
+# Build from the PICO app directory
 cd pico-space-program/afterlight-xr/pico-app
 npx @picoxr/pico-cli project configure --project .
 ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
-# 4. Install and launch on the official PICO OS 6 emulator
-npx @picoxr/pico-cli emulator list
+# Install and launch on the official PICO OS 6 emulator
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.zenieverse.afterlightxr/.platform.LaunchActivity
 ```
+
+**Runtime status:** No emulator or headset installation/launch has yet been performed. No runtime screenshots or demo video are claimed.
 
 ## Provenance & Integrity Disclosure
 Game concept and core mechanics derive from Zenieverse's pre-existing **Afterlight** browser game. This project is a native PICO Spatial SDK adaptation, not a wholly new original title. Review `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` and confirm award-category and team representative eligibility with the organizers (`hello@picospaceprogram.com`) prior to submission.
