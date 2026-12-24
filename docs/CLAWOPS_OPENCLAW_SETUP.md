@@ -36,3 +36,53 @@ A successful status probe confirms the authenticated Gateway models endpoint. A 
 ## Challenge scope
 
 Track: Workshop Wonders. Use synthetic/sample project data in demos. Submission must include a short screen-recorded demo and explain OpenClaw's meaningful execution role. The NVIDIA OpenShell sponsor award is not targeted from Vietnam because its published country eligibility list excludes Vietnam.
+
+
+## Provisioning checklist — values must be generated, not guessed
+
+The four ClawOps entries are **three required runtime values plus one optional allowlist**. There is no valid Gateway URL or Gateway token until a real Gateway has been deployed and onboarded.
+
+### Values and their source
+
+| ClawOps setting | How to obtain it |
+| --- | --- |
+| `CLAWOPS_UI_TOKEN` | Generate a new random operator secret on a trusted admin workstation or in Cloud Shell. Do not reuse the Gateway token. |
+| `OPENCLAW_GATEWAY_URL` | Use the HTTPS origin of the deployed Gateway reverse proxy, with no `/v1` suffix. This depends on the chosen private-network/TLS design and DNS name. |
+| `OPENCLAW_GATEWAY_TOKEN` | Generate during official OpenClaw onboarding, or configure a fresh random token in the Gateway. Retrieve it only on the VM and transfer it directly into Secret Manager. |
+| `CLAWOPS_ALLOWED_AGENTS` | Optional non-secret value: `main,research,builder,qa`. It is already the backend default; setting it explicitly is useful for deployment clarity. |
+
+**A model-provider credential is also required by OpenClaw onboarding** (for example, the user's own supported model-provider API key or OAuth setup). It is separate from the four ClawOps settings and must be stored only in the Gateway's protected configuration. Do not put it in the Dr. T backend.
+
+### Recommended hosting topology
+
+Use a dedicated Debian 12 Compute Engine VM for the persistent Gateway, separate from the Dr. T Cloud Run service. Keep TCP 18789 closed to the public Internet. The official GCP guide recommends SSH-based administration and explicitly warns against publicly exposing the Gateway port. The Gateway's own Docker setup creates a token in its protected `.env` during onboarding.
+
+Official deployment references:
+- GCP VM: https://docs.openclaw.ai/platforms/gcp
+- Docker VM runtime: https://docs.openclaw.ai/install/docker-vm-runtime
+- Docker install/onboarding: https://docs.openclaw.ai/install/docker
+
+**Important network dependency:** the Dr. T Cloud Run backend must reach the Gateway over authenticated HTTPS. A laptop-only SSH tunnel is suitable for administration but is not a backend-to-backend production connection. Before entering `OPENCLAW_GATEWAY_URL`, establish a private Cloud Run-to-VM route and a TLS certificate whose hostname is trusted by the Dr. T runtime. Do not solve this by opening port 18789 to `0.0.0.0/0`, disabling TLS verification, or embedding a self-signed-certificate bypass.
+
+### Generate the operator key safely
+
+Run this in an authenticated, trusted Cloud Shell session. It prints a fresh value once; capture it directly into Secret Manager rather than pasting it into chat, GitHub, or a browser console:
+
+```bash
+python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
+```
+
+Generate a separate Gateway token during OpenClaw onboarding. Never reuse the operator key as the Gateway token.
+
+### Deployment gate
+
+Do not mark the integration live until all of these have been demonstrated:
+1. Gateway VM is running and persistent storage is protected.
+2. Gateway Chat Completions endpoint is enabled.
+3. Gateway agents exist and have read-only tool allowlists; prompts alone are not a security control.
+4. Cloud Run reaches the Gateway through private networking and trusted HTTPS.
+5. The three required values are bound to the **development** Cloud Run service from Secret Manager (not plain-text source or client-side config); optional allowlist is set to the actual deployed agents.
+6. The service is redeployed/restarted, **Check Gateway** succeeds, and Gateway logs prove a real read-only tool invocation.
+7. No secret values appear in logs, screenshots, GitHub, the DEV post, or this chat.
+
+No infrastructure, secret, or runtime change is implied by this checklist. It is a safe provisioning guide; live provisioning still requires an authenticated Google Cloud session, billing/permission confirmation, a model-provider credential, and a trusted DNS/TLS/private-connectivity design.
