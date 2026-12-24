@@ -56,7 +56,7 @@ Do not paste secret values, bearer tokens, service-account keys, or full unredac
 
 ## 3. ClawOps live configuration gate (development only)
 
-**Source/CI state:** PASS on `main` at `bb35f0ab061ad33144b9ae0d6617a75747fcf608`. This is a source and build verification only; it does not establish that the current Cloud Run revision contains this commit.
+**Source/CI state:** PASS on `main` at `122fda1eb3e607ef97463ae656859823d81ff7a7`. ClawOps Verification [run #19](https://github.com/Zenieverse/Dr.-T/actions/runs/51499352603) completed successfully: `npm run test:clawops`, `npm run lint`, and `npm run build:dev`. This is a source and build verification only; it does not establish that the current Cloud Run revision contains this commit.
 
 The server-side configuration names required by the merged ClawOps implementation are:
 
@@ -83,9 +83,12 @@ VitalGarden Round 2 remains **HOLD / NO-GO** for external submission until a rea
 
 ## Completion record
 
+**Latest verification update (2026-12-24):** the setup guide was extended in commit `122fda1eb3e607ef97463ae656859823d81ff7a7`; ClawOps Verification run #19 passed all three checks. No Google Cloud resource was created or modified by that commit or CI run. The live GCP inventory and Gateway deployment remain blocked on an authenticated Google Cloud session and authorized infrastructure choices.
+
+
 | Gate | State on 2026-12-24 |
 |---|---|
-| Repository source & CI | PASS (`bb35f0ab061ad33144b9ae0d6617a75747fcf608`; ClawOps Verification run #17) |
+| Repository source & CI | PASS (`122fda1eb3e607ef97463ae656859823d81ff7a7`; ClawOps Verification run #19) |
 | Cloud Run project ID for project 393352619239 | BLOCKED — authenticated project lookup required |
 | Cloud Run service inventory / latest ready revisions | NOT VERIFIED |
 | ClawOps runtime secrets & private Gateway reachability | NOT VERIFIED |
