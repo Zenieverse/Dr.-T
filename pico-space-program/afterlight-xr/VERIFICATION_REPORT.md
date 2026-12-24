@@ -91,3 +91,32 @@ The following results supersede earlier statements in this report that the Andro
 ### Submission consequence
 
 The project now has a real, CI-built Android debug APK. However, the competition rules require a working spatial project and installable APK with sufficient testing instructions. Do not represent CI compilation as emulator/headset runtime acceptance. The official PICO OS 6 emulator has not been run in the available iPad/Linux workflow.
+
+## 10. Audit clarification: artifact hashes, model disclosure, and actual scene content (2026-12-24)
+
+This section adds source-level findings from the iPad-focused submission audit and supersedes any ambiguous wording above.
+
+### GitHub Actions artifact and APK are different files
+
+- GitHub Actions artifact: `AfterlightXR-debug-apk`, artifact ID `17751012271`, ZIP wrapper size `13,021,776` bytes, SHA-256 `b4d551a0426eef7fb54c6d65b48044af0f02009dcf8d69a759ceb1ebaf382a12`.
+- Extracted APK: `app-debug.apk`, size `34,328,923` bytes, SHA-256 `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`.
+- These hashes are not interchangeable: one identifies the compressed Actions ZIP artifact, the other identifies the APK inside it.
+
+### Current spatial scene is panel-based; no 3D valley mesh is attached
+
+Source files inspected: `HomeStage.kt` and `ValleySceneController.kt`.
+
+- `pico-app/app/src/main/assets/box.usdz` is 217,200 bytes and is not referenced or loaded by Kotlin source.
+- `HomeStage.kt` instantiates a bare `Entity()` for `valleyRoot`; no `ModelComponent` is attached.
+- `ValleySceneController.kt`'s `ValleyModelAttachment.applyConditionTint` hook is consequently a safe no-op in the current source because there is no model component to tint.
+- The seven visible spatial elements are Compose `AttachmentPanel`s: `afterlight_horizon`, `afterlight_hud`, `afterlight_command`, `afterlight_log`, `afterlight_site_shelter`, `afterlight_site_water`, and `afterlight_site_farm`.
+
+Do not claim that the current build renders a 3D valley environment. A 3D asset integration would require an original/licensed mesh and a separate code change using model-loading APIs verified against PICO Spatial SDK 6.3.4, followed by CI compilation and actual emulator/headset visual validation. No such change has been made.
+
+### AI model disclosure
+
+The audit environment exposed `models/gemini-4-hydrogen` for the 2026-12-24 audit session only. This is not evidence for the model used in earlier Google AI Studio development sessions. Earlier session model identifiers remain unconfirmed and must be checked against AI Studio history before final submission.
+
+### CI after documentation-only commit
+
+After the documentation commit `bda7b31d17b98ad73c1e2292abd92ed1f2903e87`, GitHub Actions run [`51545384952` / run #51](https://github.com/Zenieverse/Dr.-T/actions/runs/51545384952) completed with conclusion `success`. This was a documentation-only commit; the prior run #46 remains the recorded evidence for the Android compile, unit tests, APK assembly, and artifact upload.
