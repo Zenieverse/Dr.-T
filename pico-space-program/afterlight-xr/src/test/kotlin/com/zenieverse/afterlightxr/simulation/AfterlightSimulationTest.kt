@@ -24,9 +24,13 @@ class AfterlightSimulationTest {
     }
     @Test fun crewAssignmentPreservesPopulation() {
         val s = AfterlightSimulation.initial()
-        assertEquals(s, AfterlightSimulation.apply(s, GameAction.AssignCrew(CrewRole.GROWER, 3)))
+        assertEquals(s, AfterlightSimulation.apply(s, GameAction.AssignCrew(CrewRole.GROWER, 4)))
+        val maxGrowers = AfterlightSimulation.apply(s, GameAction.AssignCrew(CrewRole.GROWER, 3))
+        assertEquals(3, maxGrowers.crews.grower)
+        assertEquals(s.population, maxGrowers.crews.total)
         val n = AfterlightSimulation.apply(s, GameAction.AssignCrew(CrewRole.GROWER, 2))
-        assertEquals(2, n.crews.grower); assertEquals(s.population, n.crews.total)
+        assertEquals(2, n.crews.grower)
+        assertEquals(s.population, n.crews.total)
     }
     @Test fun dayAdvanceResetsActionPoints() {
         val n = AfterlightSimulation.apply(AfterlightSimulation.initial().copy(actionPoints = 0), GameAction.AdvanceDay)
