@@ -1,0 +1,31 @@
+name: Afterlight XR Simulation Tests
+
+on:
+  push:
+    branches: [ "feat/pico-afterlight-xr" ]
+    paths:
+      - "pico-space-program/afterlight-xr/**"
+      - ".github/workflows/afterlight-xr-tests.yml"
+  pull_request:
+    paths:
+      - "pico-space-program/afterlight-xr/**"
+      - ".github/workflows/afterlight-xr-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  simulation-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pico-space-program/afterlight-xr
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Run deterministic simulation unit tests
+        run: gradle test --no-daemon
