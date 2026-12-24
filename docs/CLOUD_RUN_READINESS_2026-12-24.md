@@ -2,11 +2,12 @@
 
 **Purpose:** finish the authenticated Cloud Run inventory and development deployment checks without changing production or exposing credentials.
 
-## Verified repository facts (2026-12-23)
+## Verified repository facts (2026-12-24)
 
 - Repository: `Zenieverse/Dr.-T`; default branch: `main`.
-- Latest inspected commit: `10d4a8f7c9610ac736058ce886141d509231579a` (ClawOps hardening merge).
-- GitHub Actions on that commit: **ClawOps Verification** passed (install, `npm run test:clawops`, `npm run lint`, `npm run build:dev`); **ChatQuest Live CI** passed (type check, tests, development build, production build).
+- Latest ClawOps main commit: `bb35f0ab061ad33144b9ae0d6617a75747fcf608` (runbook synchronized after the hardening merge).
+- ClawOps hardening merge: `84fae164a20e9d0ad61e99d2f06e2eaf2d1eef98`.
+- Latest ClawOps Verification: [run #17](https://github.com/Zenieverse/Dr.-T/actions/runs/51497057770) — PASS; install, `npm run test:clawops` (16 assertions), `npm run lint`, and `npm run build:dev` all succeeded.
 - README deployment endpoints are `ais-dev-4s4jvpipr3mh3mz6x2hpfp` and `ais-pre-4s4jvpipr3mh3mz6x2hpfp` in `asia-southeast1`, project number `393352619239`.
 - Firebase app config identifies project ID `gen-lang-client-0611153209`, project number `764082783379`, and development Firestore database ID `ai-studio-drt-2e1619d9-9932-4538-9b6c-26b489ebfec2`. This is distinct from the README's Cloud Run project number.
 - The repository's friction log records anonymous shared-preview requests being redirected to an interactive Google cookie check (HTTP 302). That is an authentication barrier, not evidence that the service is down.
@@ -55,6 +56,8 @@ Do not paste secret values, bearer tokens, service-account keys, or full unredac
 
 ## 3. ClawOps live configuration gate (development only)
 
+**Source/CI state:** PASS on `main` at `bb35f0ab061ad33144b9ae0d6617a75747fcf608`. This is a source and build verification only; it does not establish that the current Cloud Run revision contains this commit.
+
 The server-side configuration names required by the merged ClawOps implementation are:
 
 - `CLAWOPS_UI_TOKEN`
@@ -80,9 +83,9 @@ VitalGarden Round 2 remains **HOLD / NO-GO** for external submission until a rea
 
 ## Completion record
 
-| Gate | State on 2026-12-23 |
+| Gate | State on 2026-12-24 |
 |---|---|
-| Repository source & CI | PASS (latest inspected commit; workflows above) |
+| Repository source & CI | PASS (`bb35f0ab061ad33144b9ae0d6617a75747fcf608`; ClawOps Verification run #17) |
 | Cloud Run project ID for project 393352619239 | BLOCKED — authenticated project lookup required |
 | Cloud Run service inventory / latest ready revisions | NOT VERIFIED |
 | ClawOps runtime secrets & private Gateway reachability | NOT VERIFIED |
