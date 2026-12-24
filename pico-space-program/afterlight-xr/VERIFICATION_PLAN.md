@@ -2,7 +2,7 @@
 
 ## Gate 0: Host readiness
 - [ ] PICO CLI installed on a supported macOS/Windows/Linux host.
-- [ ] Node.js 18+ and compatible Java/Android toolchain available.
+- [ ] Node.js 20+ and compatible Java/Android toolchain available.
 - [ ] PICO Spatial SDK template creation succeeds.
 - [ ] Official PICO emulator image downloaded and emulator boots.
 - [ ] Host has sufficient free memory/storage per current PICO docs.
