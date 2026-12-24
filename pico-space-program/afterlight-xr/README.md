@@ -20,11 +20,14 @@ This is a spatial adaptation of Zenieverse's existing Afterlight browser game, n
 - `src/test/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulationTest.kt` — JVM unit tests.
 
 ## Next
-1. Generate the official PICO Spatial SDK Stage project with current PICO CLI on a supported host.
-2. Add this simulation and tests to that project.
-3. Implement the spatial valley, interactions and HUD with verified SDK APIs.
-4. Build/install/play-test in the official emulator.
-5. Capture real evidence and document tool versions and results.
+1. Use a supported PICO CLI host (macOS 14+ Apple M1 Pro or Windows 10/11 with the documented GPU/RAM/storage requirements) and install Node.js 20+, Git and PICO CLI.
+2. Generate the official Spatial SDK Stage project using the documented CLI sequence.
+3. Add this simulation and tests to that project.
+4. Implement the spatial valley, interactions and HUD with verified SDK APIs.
+5. Build/install/play-test in the official PICO emulator.
+6. Capture real evidence and document tool versions and results.
+
+GitHub Actions is configured to run the pure Kotlin simulation tests on Ubuntu. That CI job does not run the PICO emulator.
 
 ## Truth in testing
 The Kotlin source and tests are committed, but compilation, unit-test execution, APK generation, PICO emulator installation, physical-headset testing and Devpost submission have **not** been completed.
