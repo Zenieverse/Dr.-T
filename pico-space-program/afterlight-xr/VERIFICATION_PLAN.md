@@ -11,9 +11,10 @@
 
 ## Gate 1: Build
 - [x] Official Stage template generated with package `com.zenieverse.afterlightxr` (`AfterlightValleyStage`, `style="3"`).
-- [ ] Pure Kotlin simulation tests pass on JVM (`gradle test --no-daemon` / GitHub Actions `afterlight-xr-tests.yml`).
-- [ ] Debug APK builds without errors (`./gradlew assembleDebug --no-daemon`).
-- [ ] APK installs and launches on official PICO OS 6 emulator.
+- [x] Deterministic simulation tests pass in GitHub Actions run `51543983172`.
+- [x] PICO Android app unit tests pass (`:app:testDebugUnitTest`) in GitHub Actions run `51543983172`.
+- [x] Debug APK builds and is uploaded as a GitHub Actions artifact (`:app:assembleDebug`, run `51543983172`).
+- [ ] APK installs and launches on official PICO OS 6 emulator (not yet tested).
 
 ## Gate 2: Functional (Unit-tested in source; emulator run pending)
 - [ ] Onboarding/tutorial and pause/recenter flows verified on emulator.
@@ -38,9 +39,9 @@
 - [ ] Public YouTube demo under 3 minutes (`DEMO_SCRIPT.md` ready for recording).
 - [ ] APK download link.
 - [x] English README, architecture docs, and build instructions authored.
-- [ ] AI tools/models and workflow disclosed.
+- [ ] AI tools and exact model names disclosed in Devpost text (confirm the model/version actually used before submission).
 - [x] Reused IP/assets (pre-existing Afterlight browser game) and new PICO work disclosed in README & `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md`.
 - [ ] Team representative eligibility confirmed with `hello@picospaceprogram.com`.
 - [ ] Devpost form reviewed and submitted by authorized representative.
 
-**Current state:** Project generated and source/test/doc edits completed; static inspection performed. **JVM compilation, unit-test execution, APK build, emulator launch, screenshots, and Devpost submission are NOT yet complete.** See `VERIFICATION_REPORT.md` for exact evidence and blockers.
+**Current state (2026-12-24):** GitHub Actions simulation tests, Android unit tests, Android debug APK assembly, and artifact upload have passed. **PICO emulator/headset installation and launch, runtime playthroughs, screenshots, demo video, eligibility confirmation, and Devpost submission remain incomplete.** See `VERIFICATION_REPORT.md` for exact evidence and blockers.
