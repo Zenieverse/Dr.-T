@@ -1,6 +1,6 @@
 # AFTERLIGHT: Worlds Reborn — PICO Spatial Adaptation
 
-**Status:** Deterministic simulation source and unit tests authored. PICO app shell and emulator validation pending.
+**Status:** Deterministic simulation source and unit tests authored. First GitHub Actions run compiled Kotlin sources but failed two tests; both causes were corrected on the branch. A fresh passing run is not yet confirmed. PICO app shell and emulator validation pending.
 
 This is a spatial adaptation of Zenieverse's existing Afterlight browser game, not a web wrapper.
 
@@ -15,6 +15,7 @@ This is a spatial adaptation of Zenieverse's existing Afterlight browser game, n
 - `BUILD_BRIEF.md` — product direction and eligibility boundaries.
 - `AI_STUDIO_BUILD_PROMPT.md` — implementation instructions.
 - `VERIFICATION_PLAN.md` — evidence gates.
+- `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` — country/team eligibility, project classification and five-entry limits.
 - `ARCHITECTURE.md` — separation of simulation and spatial presentation.
 - `src/main/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulation.kt` — pure Kotlin game rules.
 - `src/test/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulationTest.kt` — JVM unit tests.
@@ -27,7 +28,7 @@ This is a spatial adaptation of Zenieverse's existing Afterlight browser game, n
 5. Build/install/play-test in the official PICO emulator.
 6. Capture real evidence and document tool versions and results.
 
-GitHub Actions is configured to run the pure Kotlin simulation tests on Ubuntu. That CI job does not run the PICO emulator.
+GitHub Actions is configured to run the pure Kotlin simulation tests on Ubuntu. The first CI run compiled Kotlin source and tests but failed two assertions; the fixture and crew-allocation logic have since been corrected, and the corrected branch still needs a fresh passing CI result. This CI job does not run the PICO emulator.
 
 ## Truth in testing
 The Kotlin source and tests are committed, but compilation, unit-test execution, APK generation, PICO emulator installation, physical-headset testing and Devpost submission have **not** been completed.
