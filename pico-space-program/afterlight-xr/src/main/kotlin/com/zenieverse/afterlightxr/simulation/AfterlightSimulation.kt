@@ -95,9 +95,20 @@ object AfterlightSimulation {
     private fun assign(s: Settlement, role: CrewRole, n: Int): Settlement {
         if (n < 0 || n > s.population || s.crews.total - s.crews.count(role) + n != s.population) return s
         val c = when (role) {
-            CrewRole.GATHERER -> s.crews.copy(gatherer = n)
-            CrewRole.BUILDER -> s.crews.copy(builder = n)
-            CrewRole.GROWER -> s.crews.copy(grower = n)
+            CrewRole.GATHERER -> {
+                if (s.crews.builder + s.crews.grower > s.population - n) return s
+                s.crews.copy(gatherer = n)
+            }
+            CrewRole.BUILDER -> {
+                val gatherers = s.population - n - s.crews.grower
+                if (gatherers < 0) return s
+                s.crews.copy(gatherer = gatherers, builder = n)
+            }
+            CrewRole.GROWER -> {
+                val gatherers = s.population - n - s.crews.builder
+                if (gatherers < 0) return s
+                s.crews.copy(gatherer = gatherers, grower = n)
+            }
         }
         return note(s.copy(crews = c), "Reassigned $role crew to $n.")
     }
