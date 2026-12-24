@@ -74,3 +74,20 @@ This addendum supersedes earlier statements in this report that the simulation t
 - **Scope of that passing CI:** the Gradle/JVM deterministic simulation test project only. It does not compile the PICO Android app, resolve the PICO Spatial SDK AARs, assemble an APK, or validate an emulator/headset run.
 - The later main commit `94b121b` had narrowed the workflow push-branch filter to the Phase 1 branch only. The Phase 2 branch now restores push triggers for `main`, `feat/pico-afterlight-xr`, and `feat/pico-afterlight-xr-phase2`; pull-request and manual triggers remain enabled. A separate `android-build` job was also added to install Android SDK 35, run `:app:testDebugUnitTest`, assemble the debug APK, and upload the APK as a GitHub Actions artifact if successful. The PR-triggered workflow run is pending; its result will determine whether the app actually compiles.
 - The current local AI Studio/gVisor host limitations remain: no JDK/Gradle/Android SDK/ADB and no supported PICO OS 6 emulator host. APK, emulator, screenshots, video and headset validation remain **not performed**.
+
+
+## 9. Verified Android CI build and APK artifact (2026-12-24)
+
+The following results supersede earlier statements in this report that the Android app had not been compiled or packaged:
+
+- **Repository commit:** `35f175b3f58a3c65eb72a456b0091b2eeb3686eb` on `main`.
+- **GitHub Actions run:** [`51543983172` / run #46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172), workflow `Afterlight XR Simulation Tests`, completed with conclusion `success`.
+- **Verified successful jobs/steps:** deterministic simulation tests; Android `:app:testDebugUnitTest`; Android `:app:assembleDebug`; debug APK artifact upload.
+- **APK artifact:** `app-debug.apk`, 34,328,923 bytes, SHA-256 `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`.
+- **Artifact inspection:** the downloaded file is a valid ZIP-format APK archive containing Android package content including DEX files and the bundled `box.usdz` asset. The build is a debug build, not a signed release APK.
+- **Not established by CI or archive inspection:** successful installation, launch, or functional runtime on PICO OS 6 emulator/headset; PICO-specific rendering/input behavior; visual quality; performance; screenshots; video.
+- **Remaining known asset issue:** `pico-app/app/src/main/assets/box.usdz` is still the generated template placeholder mesh and is not a finished valley asset.
+
+### Submission consequence
+
+The project now has a real, CI-built Android debug APK. However, the competition rules require a working spatial project and installable APK with sufficient testing instructions. Do not represent CI compilation as emulator/headset runtime acceptance. The official PICO OS 6 emulator has not been run in the available iPad/Linux workflow.
