@@ -62,3 +62,15 @@ Known items requiring compiler verification on a JDK 21 / Gradle host:
 ## 7. Scope Isolation & Integrity
 - Unrelated Dr. T modules (`src/`, `server.impl.ts`, `package.json`, ClawOps, VitalGarden, CareBridge, etc.) were **not** modified.
 - Pre-existing browser Afterlight provenance is preserved in `README.md`, `VERIFICATION_PLAN.md`, and `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md`.
+
+
+## 8. Publication and CI update (2026-12-24)
+
+This addendum supersedes earlier statements in this report that the simulation test correction had not been published and that GitHub publication was blocked. Those statements accurately described the initial local-container inspection, but the repository was subsequently updated through the connected GitHub integration.
+
+- The PICO Spatial SDK Stage application source tree, including `pico-app/`, `HomeStage.kt`, `AfterlightSessionState.kt`, and the verification/demo documents, is present on GitHub `main` at commit `94b121b60112ac2bccf9215c47ae9205e84daabb`.
+- The Phase 2 branch was fast-forwarded from `ddf2b5627b3a20a68e5165a1dcd80cb4f9aea66d` to that published main commit. No force push was used.
+- GitHub Actions run `51540843850` on merge commit `fc0341d4f0930bf59b895b7fac11e4627dca3fc7` completed successfully. Its `simulation-tests` job and the step `Run deterministic simulation unit tests` both report `success`.
+- **Scope of that passing CI:** the Gradle/JVM deterministic simulation test project only. It does not compile the PICO Android app, resolve the PICO Spatial SDK AARs, assemble an APK, or validate an emulator/headset run.
+- The later main commit `94b121b` had narrowed the workflow push-branch filter to the Phase 1 branch only. The Phase 2 branch now restores push triggers for `main`, `feat/pico-afterlight-xr`, and `feat/pico-afterlight-xr-phase2`; pull-request and manual triggers remain enabled. A fresh run for this correction must still be observed.
+- The current local AI Studio/gVisor host limitations remain: no JDK/Gradle/Android SDK/ADB and no supported PICO OS 6 emulator host. APK, emulator, screenshots, video and headset validation remain **not performed**.
