@@ -2,7 +2,7 @@ name: Afterlight XR Simulation Tests
 
 on:
   push:
-    branches: [ "main", "feat/pico-afterlight-xr", "feat/pico-afterlight-xr-phase2" ]
+    branches: [ "main", "feat/pico-afterlight-xr", "feat/pico-afterlight-xr-phase2", "feat/afterlight-judge-demo-readiness" ]
     paths:
       - "pico-space-program/afterlight-xr/**"
       - ".github/workflows/afterlight-xr-tests.yml"
