@@ -1,6 +1,6 @@
 # AFTERLIGHT: Worlds Reborn — PICO Spatial SDK Application
 
-**Status (2026-12-24, Phase 3 local workspace):** Official PICO Spatial SDK `6.3.4` Stage application with seven Compose spatial `AttachmentPanel`s, deterministic Kotlin simulation, **and a newly generated original low-poly glTF 2.0 valley diorama (`afterlight_valley.glb`) wired asynchronously into `HomeStage.kt` and `ValleySceneController.kt`** with pure JVM visibility/tint tests (`ValleyVisualStateTest.kt`).
+**Status (2026-12-25, Phase 3 merged and CI-built):** Official PICO Spatial SDK `6.3.4` Stage application with seven Compose spatial `AttachmentPanel`s, deterministic Kotlin simulation, **and a newly generated original low-poly glTF 2.0 valley diorama (`afterlight_valley.glb`) wired asynchronously into `HomeStage.kt` and `ValleySceneController.kt`** with pure JVM visibility/tint tests (`ValleyVisualStateTest.kt`).
 
 > **Truth in verification:** Prior GitHub Actions run [#46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172) (`35f175b3f5`) passed simulation tests, `:app:testDebugUnitTest`, `:app:assembleDebug`, and debug APK upload for the **panel-only** Phase 2 baseline (published separately as `afterlight-xr-v1.0.0`, which is untouched). **The Phase 3 3D valley edits below exist in the local workspace only and have NOT yet been pushed, compiled on Gradle/CI, installed on the PICO OS 6 emulator, or validated on a physical headset.**
 
@@ -11,7 +11,7 @@ This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterl
 - **Application Name:** `AFTERLIGHT: Worlds Reborn`
 - **Android Package:** `com.zenieverse.afterlightxr`
 - **Stage ID / Style:** `AfterlightValleyStage` / `style="3"` (`StageStyle.Full`)
-- **Target Branch (Phase 3):** `feat/afterlight-judge-demo-readiness`
+- **Integrated Branch:** `main` (PR #120, merge commit `b02fec0`)
 - **SDK & Toolchain:** PICO Spatial SDK BOM `6.3.4`, AGP `8.13.2`, Kotlin `2.1.20`, Gradle `8.13`, `compileSdk`/`minSdk`/`targetSdk = 35`
 - **Permissions:** Zero `INTERNET` or `CAMERA` permissions (offline-first)
 
@@ -51,7 +51,7 @@ adb shell am start -n com.zenieverse.afterlightxr/.platform.LaunchActivity
 ```
 
 ## Known Limitations & Runtime Status
-- **Phase 3 CI / APK:** Not yet run — local container lacks JDK 21, Android SDK 35, and Git credentials to push to `feat/afterlight-judge-demo-readiness`.
-- **Emulator / Headset Runtime:** **Not performed.** Lighting, diorama scale, material tint intensity, gaze/pointer interaction, readability, and performance remain unverified until tested on a PICO OS 6 emulator or physical headset.
+- **Phase 3 CI / APK:** Passed on GitHub Actions run [#68](https://github.com/Zenieverse/Dr.-T/actions/runs/51741048510). Artifact: `AfterlightXR-debug-apk` (34,399,709-byte APK inside 13,033,960-byte ZIP); APK SHA-256 `1548c4420842f1fbc168a3fb3c871b4bcf336efb5f2777024fa6bbafcf566189`. GitHub artifact ID `17831770464`; expires 2027-01-24. Download from the run's Artifacts section.
+- **Emulator / Headset Runtime:** **Not performed.** Lighting, diorama scale, material tint intensity, gaze/pointer interaction, readability, and performance remain unverified until tested on a PICO OS 6 emulator or physical headset. CI compile and unit tests do not prove runtime rendering.
 - **Visual art:** Procedural low-poly stylized geometry (2,910 triangles) without baked texture maps; adequate for a clear miniature diorama, subject to visual tuning once observed in-headset.
 - **Provenance & eligibility:** Adaptation of Zenieverse's pre-existing Afterlight browser game; confirm category and Eligible Representative requirements with `hello@picospaceprogram.com` per `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md`.
