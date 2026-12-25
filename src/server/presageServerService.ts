@@ -104,6 +104,7 @@ export class PresageServerService {
   }
 
   public getStatus(): PresageServerStatus {
+    return withToolSpan('presage.sdk_readiness', () => {
     const hasKey = Boolean(process.env.PRESAGE_API_KEY && process.env.PRESAGE_API_KEY.trim().length > 0);
     const mod = getSmartSpectraModule();
 
@@ -119,6 +120,7 @@ export class PresageServerService {
         ? 'Presage SmartSpectra SDK authenticated.' 
         : 'Presage API key not configured in environment (PRESAGE_API_KEY). Set key for live cloud model delivery.'
     };
+    }, { 'dr_t.module': 'presage-sense' });
   }
 
   public async processFrame(
