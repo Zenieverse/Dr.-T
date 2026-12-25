@@ -43,10 +43,23 @@ if (sentryDsn) {
     environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'development',
     tracesSampleRate,
     sendDefaultPii: false,
+    maxBreadcrumbs: 0,
     dataCollection: {
       userInfo: false,
       genAI: { inputs: false, outputs: false },
       mcp: { inputs: false, outputs: false },
+    },
+    // Defense in depth: keep request/user/payload content out of error events too.
+    beforeSend(event) {
+      delete event.user;
+      delete event.request;
+      delete event.extra;
+      delete event.breadcrumbs;
+      if (event.message) event.message = 'Redacted exception message';
+      for (const exception of event.exception?.values || []) {
+        exception.value = 'Redacted exception message';
+      }
+      return event;
     },
   });
 }
