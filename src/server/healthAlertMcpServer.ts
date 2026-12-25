@@ -11,6 +11,7 @@ import {
   ST_COOL_DISCLAIMER 
 } from './stCoolService';
 import { GeminiCircuitBreaker } from './geminiCircuitBreaker';
+import { withAgentSpan, withToolSpan } from './sentryAgentTracing';
 
 export const SUPPORTED_MCP_PROTOCOL_VERSIONS = ['2025-11-25', '2024-11-05'];
 export const DEFAULT_MCP_PROTOCOL_VERSION = '2025-11-25';
@@ -411,6 +412,7 @@ export async function runAgentOrchestration(
     toolsExecuted: number;
   };
 }> {
+  return withAgentSpan('dr-t.health-alert-mcp', async () => {
   const overallStart = Date.now();
   const sessionId = `HAC-AGENT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
   const toolExecutionTrace: any[] = [];
@@ -441,11 +443,11 @@ export async function runAgentOrchestration(
 
   // 1. Mandatory Safety Check FIRST (Step 3)
   const t0 = Date.now();
-  const safetyResult = executeCheckSafetyEscalation({
+  const safetyResult = withToolSpan('health_alert.check_safety_escalation', () => executeCheckSafetyEscalation({
     symptoms: extractedSymptoms.length > 0 ? extractedSymptoms : [userQuery],
     bloodPressure: extractedBp,
     region
-  });
+  }));
   toolExecutionTrace.push({
     toolName: 'check_safety_escalation',
     input: { symptoms: extractedSymptoms, bloodPressure: extractedBp, region },
@@ -456,13 +458,13 @@ export async function runAgentOrchestration(
 
   // 2. Health Alert Explanation (Step 4)
   const t1 = Date.now();
-  const explainResult = await executeExplainHealthAlert({
+  const explainResult = await withToolSpan('health_alert.explain_health_alert', () => executeExplainHealthAlert({
     alert: userQuery,
     measurement: extractedFerritin,
     unit: extractedFerritin !== undefined ? 'ng/mL' : undefined,
     symptoms: extractedSymptoms,
     context: `User reported via HealthAlert Companion conversational interface (${region})`
-  }, geminiClient);
+  }, geminiClient));
   toolExecutionTrace.push({
     toolName: 'explain_health_alert',
     input: { alert: userQuery, measurement: extractedFerritin, symptoms: extractedSymptoms },
@@ -473,11 +475,11 @@ export async function runAgentOrchestration(
 
   // 3. Prepare Follow-up Questions (Step 5)
   const t2 = Date.now();
-  const questionsResult = executePrepareFollowUpQuestions({
+  const questionsResult = withToolSpan('health_alert.prepare_follow_up_questions', () => executePrepareFollowUpQuestions({
     primaryConcern: userQuery,
     triageTier: safetyResult.isEmergency ? safetyResult.triageTier : explainResult.urgency,
     findings: safetyResult.triggeredRules.concat(explainResult.interpretations)
-  });
+  }));
   toolExecutionTrace.push({
     toolName: 'prepare_follow_up_questions',
     input: { primaryConcern: userQuery, triageTier: safetyResult.triageTier },
@@ -510,5 +512,5 @@ export async function runAgentOrchestration(
       providerUsed: explainResult.telemetry.providerUsed,
       toolsExecuted: toolExecutionTrace.length
     }
-  };
+  };  }, { 'dr_t.module': 'health-alert-mini' });
 }
