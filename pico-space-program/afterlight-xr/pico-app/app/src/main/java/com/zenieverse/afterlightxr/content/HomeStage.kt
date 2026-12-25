@@ -47,20 +47,24 @@ fun HomeStage() {
     SpatialView(
         modifier = Modifier.size(2200.dp, 1400.dp),
         initial = { content, attachments ->
-            // Load the generated GLB off the UI thread. A missing/invalid asset must never
-            // prevent the seven existing playable Compose panels from being attached.
-            val valley = runCatching {
+            // Keep a dedicated scene root: the loaded GLB is its child, allowing the
+            // controller to resolve and update named model nodes without reparenting
+            // an entity to itself. The fallback preserves all seven playable panels.
+            val valleyRoot = Entity()
+            sceneController.attachRoot(valleyRoot)
+
+            val valleyModel = runCatching {
                 withContext(Dispatchers.IO) { Entity.load("asset://afterlight_valley.glb") }
-            }.onFailure { android.util.Log.e("AfterlightXR", "Valley GLB load failed; panels remain available", it) }
-                .getOrNull()
-            if (valley != null) {
-                valley.components.get<TransformComponent>()?.apply {
-                    setPosition(Vector3(0f, 0.34f, -2.52f))
-                    setEulerAngles(EulerAngles(0f, 0f, 0f))
-                    setScaleVector(Vector3(0.90f, 0.90f, 0.90f))
-                }
-                sceneController.attachRoot(valley)
-                content.addEntity(valley)
+            }.onFailure {
+                android.util.Log.e("AfterlightXR", "Valley GLB load failed; panels remain available", it)
+            }.getOrNull()
+
+            if (valleyModel != null) {
+                sceneController.attachLoadedValleyModel(valleyModel)
+                content.addEntity(valleyRoot)
+            } else {
+                // Keep the empty root out of the scene when the model is unavailable.
+                sceneController.dispose()
             }
 
             attachments.entity(ATTACHMENT_HORIZON)?.let { entity ->
