@@ -1,5 +1,7 @@
 # AFTERLIGHT: Worlds Reborn — Verification Report
 
+**Current status correction (2026-12-25):** This report contains historical audit notes. For the current authoritative status, the later publication and CI evidence in Sections 8–10 supersedes the earlier blocked-publication and blocked-build statements in Sections 1, 2, and 6. The repository is public on the `main` default branch. GitHub Actions run [#46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172) successfully ran deterministic simulation tests, Android `:app:testDebugUnitTest`, `:app:assembleDebug`, and APK artifact upload. The resulting file is a **debug APK**, not a signed release. Emulator/headset installation, runtime acceptance, screenshots, and demo video remain unverified. The current spatial scene is seven Compose attachment panels; no 3D valley model is attached. This correction does not claim any new build or runtime test on this date.
+
 **Date:** 2026-12-24  
 **Project Directory:** `pico-space-program/afterlight-xr/`  
 **Package:** `com.zenieverse.afterlightxr`  
