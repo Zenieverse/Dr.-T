@@ -7,7 +7,7 @@
 **Package:** `com.zenieverse.afterlightxr`  
 **Stage ID:** `AfterlightValleyStage` (`pico.spatial.stage.style="3"`)
 
-> This report records only what was actually executed and observed. No JVM test run, APK build, emulator launch, screenshot capture, frame-rate measurement, or GitHub push is claimed.
+> Historical note: this sentence described the initial local audit snapshot only. It is superseded by Sections 8–10 and the current status correction above, which document the later GitHub publication and successful CI build. Emulator launch, screenshot capture, and frame-rate measurement remain unverified.
 
 ---
 
