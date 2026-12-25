@@ -8,16 +8,16 @@ import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
 import com.zenieverse.afterlightxr.simulation.Building
-import com.zenieverse.afterlightxr.simulation.Crisis
-import com.zenieverse.afterlightxr.simulation.Outcome
 import com.zenieverse.afterlightxr.simulation.Settlement
 
 /**
  * Spatial layout constants tuned for seated, comfortable viewing inside a PICO Spatial Stage.
- * Keeps all primary HUD and construction panels within 1.55m–2.25m with stable horizon alignment.
+ * Keeps all primary HUD and construction panels within 1.55m-2.55m with the 3D valley diorama
+ * positioned cleanly behind and below the command panel (world Z in [-3.47m, -1.78m]).
  */
 object ValleySpatialLayout {
-    val VALLEY_ROOT_POSITION = Vector3(0f, 0f, 0f)
+    val VALLEY_ROOT_POSITION = Vector3(0f, 0.36f, -2.52f)
+    val VALLEY_ROOT_SCALE = Vector3(0.90f, 0.90f, 0.90f)
     val HUD_POSITION = Vector3(0f, 1.58f, -1.78f)
     val COMMAND_PANEL_POSITION = Vector3(0f, 0.96f, -1.62f)
     val COMMAND_PANEL_TILT = EulerAngles(-12f, 0f, 0f)
@@ -38,22 +38,6 @@ object ValleySpatialLayout {
     }
 }
 
-/**
- * Optional asset-bundle hook so authored USDZ valley meshes (terrain, mountains, ruins,
- * water basin, forest, and settlement structures) can be mounted onto the Stage ECS hierarchy
- * once compiled on a supported Windows/macOS PICO toolchain host.
- */
-interface ValleyModelAttachment {
-    fun applyConditionTint(entity: Entity, settlement: Settlement) {
-        val material =
-            entity.components[ModelComponent::class.java]?.materials?.firstOrNull()
-                as? PhysicallyBasedMaterial ?: return
-        val tint = ValleyAtmospherePalette.ambientTint(settlement)
-        material.setBaseColor(tint.base)
-        material.setEmissiveColor(tint.emissive)
-    }
-}
-
 data class AtmosphereTint(
     val base: Color4,
     val emissive: Color4,
@@ -61,73 +45,91 @@ data class AtmosphereTint(
     val description: String,
 )
 
+private fun RgbaColor.toColor4() = Color4(r, g, b, a)
+
 object ValleyAtmospherePalette {
-    fun ambientTint(s: Settlement): AtmosphereTint = when {
-        s.outcome == Outcome.FLOURISHING -> AtmosphereTint(
-            base = Color4(0.24f, 0.56f, 0.42f, 1f),
-            emissive = Color4(0.08f, 0.22f, 0.14f, 0.35f),
-            moodLabel = "Restored Valley",
-            description = "Clean water channels shimmer and terraced fields glow at dawn.",
-        )
-        s.outcome == Outcome.FRAGILE -> AtmosphereTint(
-            base = Color4(0.62f, 0.48f, 0.24f, 1f),
-            emissive = Color4(0.14f, 0.10f, 0.04f, 0.25f),
-            moodLabel = "Fragile Dawn",
-            description = "The valley endures under haze. Shelter and reserves remain strained.",
-        )
-        s.outcome == Outcome.COLLAPSE -> AtmosphereTint(
-            base = Color4(0.38f, 0.22f, 0.22f, 1f),
-            emissive = Color4(0.12f, 0.04f, 0.04f, 0.2f),
-            moodLabel = "Abandoned Ruins",
-            description = "Cold wind crosses empty terraces. The settlement could not hold.",
-        )
-        s.crisis == Crisis.DROUGHT -> AtmosphereTint(
-            base = Color4(0.66f, 0.46f, 0.22f, 1f),
-            emissive = Color4(0.18f, 0.10f, 0.02f, 0.25f),
-            moodLabel = "Drought Haze",
-            description = "The riverbed runs low beneath dry mountain air.",
-        )
-        s.crisis == Crisis.FOOD_SHORTAGE -> AtmosphereTint(
-            base = Color4(0.56f, 0.36f, 0.26f, 1f),
-            emissive = Color4(0.16f, 0.08f, 0.04f, 0.25f),
-            moodLabel = "Sparse Harvest",
-            description = "Terraced plots need tending before stores run thin.",
-        )
-        s.day >= 6 -> AtmosphereTint(
-            base = Color4(0.28f, 0.44f, 0.42f, 1f),
-            emissive = Color4(0.05f, 0.12f, 0.10f, 0.2f),
-            moodLabel = "Recovering Basin",
-            description = "First sprouts and smoke from rebuilt hearths steady the valley.",
-        )
-        else -> AtmosphereTint(
-            base = Color4(0.32f, 0.36f, 0.40f, 1f),
-            emissive = Color4(0.04f, 0.06f, 0.08f, 0.18f),
-            moodLabel = "Post-Collapse Valley",
-            description = "Broken stone arches overlook quiet water and iron-streaked ridges.",
+    fun ambientTint(s: Settlement): AtmosphereTint {
+        val c = ValleyVisualMapper.atmosphereFor(s)
+        return AtmosphereTint(
+            base = c.terrainBase.toColor4(),
+            emissive = c.terrainEmissive.toColor4(),
+            moodLabel = c.moodLabel,
+            description = c.description,
         )
     }
 }
 
 /**
- * Owns lifecycle-safe ECS anchor entities for the Afterlight valley Stage.
- * Uses only verified PICO Spatial SDK 6.3.x ECS APIs.
+ * Owns lifecycle-safe ECS anchor entities and the loaded `afterlight_valley.glb` hierarchy.
+ * Uses only APIs verified against official PICO Spatial SDK 6.3.4 samples:
+ * `Entity.load`, `addChild`, `findEntity`, `getChildren`, `enabled`, `TransformComponent`,
+ * `ModelComponent`, `PhysicallyBasedMaterial` (`setBaseColor`/`setEmissiveColor`), `destroy`.
  */
-class ValleySceneController : ValleyModelAttachment {
+class ValleySceneController {
     private var rootEntity: Entity? = null
+    private var loadedModelRoot: Entity? = null
+    private var terrainMeshEntities: List<Entity> = emptyList()
+    private var waterMeshEntities: List<Entity> = emptyList()
+    private val buildingNodes = mutableMapOf<Building, Entity>()
     private val anchorEntities = mutableListOf<Entity>()
     private var lastAppliedRevision: Int = -1
 
+    var isDisposed: Boolean = false
+        private set
+
     fun attachRoot(root: Entity) {
-        if (rootEntity === root) return
+        if (isDisposed || rootEntity === root) return
         rootEntity = root
         root.components[TransformComponent::class.java]?.apply {
             setPosition(ValleySpatialLayout.VALLEY_ROOT_POSITION)
             setEulerAngles(EulerAngles(0f, 0f, 0f))
-            setScaleVector(Vector3(1f, 1f, 1f))
+            setScaleVector(ValleySpatialLayout.VALLEY_ROOT_SCALE)
+        }
+    }
+
+    /**
+     * Attaches the asynchronously loaded valley glTF 2.0 hierarchy under [rootEntity],
+     * resolves the five named settlement nodes via `findEntity`, and caches descendant
+     * entities that hold [ModelComponent] so condition tinting never targets an empty root.
+     */
+    fun attachLoadedValleyModel(loadedModel: Entity) {
+        val root = rootEntity
+        if (isDisposed || root == null || !root.valid) {
+            loadedModel.takeIf { it.valid }?.destroy()
+            return
+        }
+
+        // Clean up any previously attached model before replacing.
+        loadedModelRoot?.takeIf { it.valid }?.let { prev ->
+            prev.removeFromParent()
+            prev.destroy()
+        }
+        buildingNodes.clear()
+        terrainMeshEntities = emptyList()
+        waterMeshEntities = emptyList()
+
+        root.addChild(loadedModel)
+        loadedModelRoot = loadedModel
+
+        loadedModel.findEntity(ValleyNodeNames.NODE_VALLEY_TERRAIN)?.let { node ->
+            terrainMeshEntities = collectModelEntities(node)
+        }
+        loadedModel.findEntity(ValleyNodeNames.NODE_WATER)?.let { node ->
+            waterMeshEntities = collectModelEntities(node)
+        }
+        loadedModel.findEntity(ValleyNodeNames.NODE_SITE_SHELTER)?.let {
+            buildingNodes[Building.SHELTER] = it
+        }
+        loadedModel.findEntity(ValleyNodeNames.NODE_SITE_WATER)?.let {
+            buildingNodes[Building.WATER_COLLECTOR] = it
+        }
+        loadedModel.findEntity(ValleyNodeNames.NODE_SITE_FARM)?.let {
+            buildingNodes[Building.FARM] = it
         }
     }
 
     fun registerAnchor(entity: Entity, position: Vector3, eulerAngles: EulerAngles = EulerAngles(0f, 0f, 0f)) {
+        if (isDisposed) return
         entity.components[TransformComponent::class.java]?.apply {
             setPosition(position)
             setEulerAngles(eulerAngles)
@@ -136,17 +138,82 @@ class ValleySceneController : ValleyModelAttachment {
     }
 
     fun sync(settlement: Settlement, recenterRevision: Int) {
+        if (isDisposed) return
         if (recenterRevision != lastAppliedRevision) {
             lastAppliedRevision = recenterRevision
-            rootEntity?.components[TransformComponent::class.java]?.apply {
+            rootEntity?.takeIf { it.valid }?.components?.get(TransformComponent::class.java)?.apply {
                 setPosition(ValleySpatialLayout.VALLEY_ROOT_POSITION)
                 setEulerAngles(EulerAngles(0f, 0f, 0f))
+                setScaleVector(ValleySpatialLayout.VALLEY_ROOT_SCALE)
             }
         }
-        rootEntity?.takeIf { it.valid }?.let { applyConditionTint(it, settlement) }
+
+        val visual = ValleyVisualMapper.snapshot(settlement)
+
+        // Authoritative building visibility and gentle upgrade scaling.
+        Building.entries.forEach { building ->
+            val node = buildingNodes[building] ?: return@forEach
+            if (!node.valid) return@forEach
+            val nodeState = visual.stateFor(building)
+            node.enabled = nodeState.visible
+            if (nodeState.visible) {
+                node.components[TransformComponent::class.java]?.apply {
+                    setScaleVector(Vector3(nodeState.scaleFactor, nodeState.scaleFactor, nodeState.scaleFactor))
+                }
+            }
+        }
+
+        // Dynamic atmosphere tinting targeting actual descendant ModelComponent materials.
+        val terrainBase = visual.atmosphere.terrainBase.toColor4()
+        val terrainEmissive = visual.atmosphere.terrainEmissive.toColor4()
+        applyMaterialTint(terrainMeshEntities, terrainBase, terrainEmissive)
+
+        val waterBase = visual.atmosphere.waterBase.toColor4()
+        val waterEmissive = visual.atmosphere.waterEmissive.toColor4()
+        applyMaterialTint(waterMeshEntities, waterBase, waterEmissive)
+    }
+
+    private fun collectModelEntities(start: Entity): List<Entity> {
+        val result = mutableListOf<Entity>()
+        val stack = ArrayDeque<Entity>()
+        val visited = mutableSetOf<Entity>()
+        stack.add(start)
+        while (stack.isNotEmpty() && visited.size < 256) {
+            val current = stack.removeLast()
+            if (!current.valid || !visited.add(current)) continue
+            if (current.components[ModelComponent::class.java] != null) {
+                result.add(current)
+            }
+            current.getChildren().forEach { child ->
+                if (child.valid && child !in visited) stack.add(child)
+            }
+        }
+        return result
+    }
+
+    private fun applyMaterialTint(entities: List<Entity>, base: Color4, emissive: Color4) {
+        entities.forEach { entity ->
+            if (!entity.valid) return@forEach
+            val modelComponent = entity.components[ModelComponent::class.java] ?: return@forEach
+            modelComponent.materials.forEach { mat ->
+                val pbr = mat as? PhysicallyBasedMaterial ?: return@forEach
+                pbr.setBaseColor(base)
+                pbr.setEmissiveColor(emissive)
+            }
+        }
     }
 
     fun dispose() {
+        if (isDisposed) return
+        isDisposed = true
+        buildingNodes.clear()
+        terrainMeshEntities = emptyList()
+        waterMeshEntities = emptyList()
+        loadedModelRoot?.takeIf { it.valid }?.let { model ->
+            model.removeFromParent()
+            model.destroy()
+        }
+        loadedModelRoot = null
         anchorEntities.forEach { entity ->
             if (entity.valid) {
                 entity.removeFromParent()

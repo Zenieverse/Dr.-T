@@ -1,18 +1,20 @@
 package com.zenieverse.afterlightxr.content
 
+import android.util.Log
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.core.ecs.Entity
-import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.zenieverse.afterlightxr.simulation.Building
 import com.zenieverse.afterlightxr.simulation.GameAction
+import com.zenieverse.afterlightxr.spatial.ValleyNodeNames
 import com.zenieverse.afterlightxr.spatial.ValleySceneController
 import com.zenieverse.afterlightxr.spatial.ValleySpatialLayout
 import com.zenieverse.afterlightxr.state.AfterlightSessionState
@@ -21,7 +23,11 @@ import com.zenieverse.afterlightxr.ui.SettlementHudPanel
 import com.zenieverse.afterlightxr.ui.SettlementLogPanel
 import com.zenieverse.afterlightxr.ui.SettlementSiteCard
 import com.zenieverse.afterlightxr.ui.ValleyHorizonPanel
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+private const val TAG = "AfterlightHomeStage"
 private const val ATTACHMENT_HUD = "afterlight_hud"
 private const val ATTACHMENT_COMMAND = "afterlight_command"
 private const val ATTACHMENT_HORIZON = "afterlight_horizon"
@@ -36,6 +42,27 @@ fun HomeStage() {
     val uiState by session.uiState.collectAsState()
     val sceneController = remember { ValleySceneController() }
     val valleyRoot = remember { Entity() }
+
+    // Load the original low-poly glTF 2.0 valley diorama asynchronously off the main thread.
+    // On any load error, all seven Compose panels remain fully playable.
+    LaunchedEffect(sceneController) {
+        try {
+            val loadedModel = withContext(Dispatchers.IO) {
+                Entity.load(ValleyNodeNames.VALLEY_MODEL_URI)
+            }
+            if (sceneController.isDisposed) {
+                loadedModel.takeIf { it.valid }?.destroy()
+            } else {
+                sceneController.attachLoadedValleyModel(loadedModel)
+                val latest = session.current
+                sceneController.sync(latest.settlement, latest.recenterRevision)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.w(TAG, "Unable to load ${ValleyNodeNames.VALLEY_MODEL_URI}; continuing with panel UI.", t)
+        }
+    }
 
     DisposableEffect(sceneController) {
         onDispose {
@@ -79,10 +106,6 @@ fun HomeStage() {
                 ATTACHMENT_SITE_FARM to Building.FARM,
             ).forEach { (id, building) ->
                 attachments.entity(id)?.let { entity ->
-                    entity.components.get<TransformComponent>()?.apply {
-                        setPosition(ValleySpatialLayout.sitePosition(building))
-                        setEulerAngles(ValleySpatialLayout.siteTilt(building))
-                    }
                     sceneController.registerAnchor(
                         entity,
                         ValleySpatialLayout.sitePosition(building),

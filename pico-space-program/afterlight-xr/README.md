@@ -1,6 +1,8 @@
 # AFTERLIGHT: Worlds Reborn — PICO Spatial SDK Application
 
-**Status (verified 2026-12-24):** Official PICO Spatial SDK `6.3.4` Stage project with a seated spatial interface, seven Compose attachment panels, floating HUD, command/crisis/log panels, lifecycle-safe `StateFlow` session wrapper, and JVM unit tests. **A 3D valley model is not yet attached:** the bundled `box.usdz` is unreferenced in Kotlin source. GitHub Actions run [#46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172) completed successfully on `main` commit [`35f175b3f58a3c65eb72a456b0091b2eeb3686eb`](https://github.com/Zenieverse/Dr.-T/commit/35f175b3f58a3c65eb72a456b0091b2eeb3686eb): simulation tests, Android `testDebugUnitTest`, `assembleDebug`, and APK artifact upload all passed. A real debug APK was produced (34,328,923 bytes; SHA-256 `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`). **Not yet verified:** installation or launch on the official PICO OS 6 emulator or physical headset, spatial interaction/runtime behavior, screenshots, or video. The bundled `box.usdz` remains a template placeholder and needs replacement or explicit disclosure.
+**Status (2026-12-24, Phase 3 local workspace):** Official PICO Spatial SDK `6.3.4` Stage application with seven Compose spatial `AttachmentPanel`s, deterministic Kotlin simulation, **and a newly generated original low-poly glTF 2.0 valley diorama (`afterlight_valley.glb`) wired asynchronously into `HomeStage.kt` and `ValleySceneController.kt`** with pure JVM visibility/tint tests (`ValleyVisualStateTest.kt`).
+
+> **Truth in verification:** Prior GitHub Actions run [#46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172) (`35f175b3f5`) passed simulation tests, `:app:testDebugUnitTest`, `:app:assembleDebug`, and debug APK upload for the **panel-only** Phase 2 baseline (published separately as `afterlight-xr-v1.0.0`, which is untouched). **The Phase 3 3D valley edits below exist in the local workspace only and have NOT yet been pushed, compiled on Gradle/CI, installed on the PICO OS 6 emulator, or validated on a physical headset.**
 
 This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterlight browser game — not a browser wrapper, mockup, or simulated headset UI.
 
@@ -9,76 +11,47 @@ This is a native PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterl
 - **Application Name:** `AFTERLIGHT: Worlds Reborn`
 - **Android Package:** `com.zenieverse.afterlightxr`
 - **Stage ID / Style:** `AfterlightValleyStage` / `style="3"` (`StageStyle.Full`)
-- **SDK & Toolchain (Generated Template):** `@picoxr/pico-cli@1.0.1`, PICO Spatial SDK `6.3.4` (global template `6.3.0`), AGP `8.13.2`, Kotlin `2.1.20`, Gradle `8.13`, `compileSdk = 35`, `minSdk = 35`, `targetSdk = 35`
-- **Permissions:** Zero `INTERNET` or `CAMERA` permissions (offline-first vertical slice)
+- **Target Branch (Phase 3):** `feat/afterlight-judge-demo-readiness`
+- **SDK & Toolchain:** PICO Spatial SDK BOM `6.3.4`, AGP `8.13.2`, Kotlin `2.1.20`, Gradle `8.13`, `compileSdk`/`minSdk`/`targetSdk = 35`
+- **Permissions:** Zero `INTERNET` or `CAMERA` permissions (offline-first)
 
-## Playable Campaign Slice
-- **Five resources:** `FOOD`, `WATER`, `WOOD`, `STONE`, `METAL`
-- **Three structures:** `SHELTER`, `WATER_COLLECTOR`, `FARM`
-- **Three crew roles:** `GATHERER`, `BUILDER`, `GROWER`
-- **Two crises:** `DROUGHT`, `FOOD_SHORTAGE` (with meaningful choice trade-offs)
-- **Ten-day campaign:** Deterministic `FLOURISHING`, `FRAGILE`, and `COLLAPSE` endings
-- **Spatial controls:** Seated arc layout (`1.6m–2.55m`), onboarding card, pause/resume, recenter valley, restart campaign, and live event log
+## Implemented Spatial Valley Scene (Phase 3)
+- **Model asset:** `pico-app/app/src/main/assets/afterlight_valley.glb` (`242,408` bytes, `2,910` triangles, `8,730` vertices, `13` PBR materials, SHA-256 `21a91d9e8465b9af524eb2c4581e2bd91365cceb6240716c26885ac798bffb3b`)
+- **Provenance:** 100% original procedural glTF 2.0 geometry generated deterministically by `tools/generate-valley-glb.mjs` (zero external dependencies, zero copyrighted artwork). Note: the unused template file `assets/box.usdz` remains untouched on disk but is **not** loaded.
+- **Named nodes (right-handed Y-up, 1 unit = 1 meter):**
+  - `node_valley_terrain` — sculpted terraced valley basin, horseshoe mountain ridges, snow-dusted crests, riverbed bank, post-collapse stone archway ruin, central hearth landmark, 12 stylized conifer trees, and mossy boulders.
+  - `node_water` — semi-transparent teal riverbed & basin water mesh (`alphaMode: "BLEND"`).
+  - `node_site_shelter` — stone foundation, timber cabin, slate gable roof, chimney, firewood pile, glowing doorway lantern (hidden until `SHELTER` count ≥ 1).
+  - `node_site_water` — octagonal stone cistern, water disc, timber tripod, angled condensation sails, copper intake pipe (hidden until `WATER_COLLECTOR` count ≥ 1).
+  - `node_site_farm` — three stepped raised timber beds, dark soil strips, sprouting crop rows, rain barrel, fence posts (hidden until `FARM` count ≥ 1).
+- **Seated placement:** `valleyRoot` at `Vector3(0f, 0.36f, -2.52f)` with scale `0.90f` (world X `[-1.40m, +1.40m]`, Y `[+0.23m, +0.99m]`, Z `[-3.47m, -1.78m]`), keeping the diorama cleanly behind and below the seven existing spatial panels (`afterlight_hud`, `afterlight_horizon`, `afterlight_command`, `afterlight_log`, and three `SettlementSiteCard`s).
+- **Verified PICO Spatial SDK `6.3.4` APIs:** `Entity.load("asset://afterlight_valley.glb")` on `Dispatchers.IO`, `addChild`, `findEntity`, `getChildren`, `enabled`, `TransformComponent`, `ModelComponent`, `PhysicallyBasedMaterial` (`setBaseColor`/`setEmissiveColor`), `destroy`, and `androidResources { noCompress += listOf(".usdz", ".glb") }`.
+- **Graceful fallback:** Any model-load exception is caught and logged; all seven Compose panels remain playable.
+- **Authoritative simulation link:** `ValleyVisualState.kt` (`ValleyVisualMapper`) maps `Settlement` building counts directly to node visibility (`count > 0`) and capped upgrade scale (`1.0f` to `1.28f`), and maps crisis/outcome state to terrain and water PBR tints targeting descendant `ModelComponent` entities (not an empty root).
 
-## Project Structure
-- `src/main/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulation.kt` — authoritative pure deterministic Kotlin game engine (reused directly by `pico-app` via `kotlin.srcDir("../../src/main/kotlin")`).
-- `src/test/kotlin/com/zenieverse/afterlightxr/simulation/AfterlightSimulationTest.kt` — 14 deterministic JVM unit tests covering resource bounds, construction, crew invariants, crises, and hand-traced `FLOURISHING`, `FRAGILE`, and `COLLAPSE` endings.
-- `pico-app/` — official PICO Spatial SDK Stage project generated with `pico-cli project create`:
-  - `app/build.gradle.kts` — wires shared `simulation/` source directory alongside PICO Compose fork (`com.pico.spatial.ui:*`).
-  - `app/src/main/AndroidManifest.xml` — declares `AfterlightValleyStage` (`style="3"`), zero network/camera permissions.
-  - `app/src/main/java/com/zenieverse/afterlightxr/state/AfterlightSessionState.kt` — lifecycle-safe `StateFlow` state holder wrapping `AfterlightSimulation`.
-  - `app/src/main/java/com/zenieverse/afterlightxr/spatial/ValleySceneController.kt` — ECS anchor lifecycle, seated layout constants, atmosphere palette, `PhysicallyBasedMaterial` tinting, and `dispose()`.
-  - `app/src/main/java/com/zenieverse/afterlightxr/ui/SettlementHud.kt` — floating spatial HUD (`FOOD`, `WATER`, `WOOD`, `STONE`, `METAL`, `POP`, `AP`, `HEALTH`, `HOPE`, `Day X/10`, crisis/condition banner).
-  - `app/src/main/java/com/zenieverse/afterlightxr/ui/SettlementPanels.kt` — `ValleyHorizonPanel`, `SettlementSiteCard`, `SettlementCommandPanel` (Gather / Build / Crews tabs, Crisis decision card, Campaign ending summary, Onboarding, Pause / Recenter / Restart), `SettlementLogPanel`.
-  - `app/src/main/java/com/zenieverse/afterlightxr/content/HomeStage.kt` — wires `SpatialView` (`initial`, `update`, `attachments` with 7 `AttachmentPanel`s) and `DisposableEffect` cleanup.
-  - `app/src/test/java/com/zenieverse/afterlightxr/AfterlightSessionStateTest.kt` — JUnit 4 tests for pause guard, site selection, restart, recenter, and crew consistency.
-- `ARCHITECTURE.md` — separation of simulation, session state, spatial scene, UI panels, and Stage lifecycle.
-- `VERIFICATION_PLAN.md` — Gate 0–4 checklist (only completed items checked).
-- `VERIFICATION_REPORT.md` — factual record of successful GitHub Actions simulation + Android build, APK artifact identity, PICO CLI results, and remaining runtime/evidence blockers.
-- `DEMO_SCRIPT.md` — under-3-minute emulator recording script.
-- `BUILD_BRIEF.md`, `AI_STUDIO_BUILD_PROMPT.md`, `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` — product direction, prompt, and eligibility disclosures.
-- `DEVPOST_SUBMISSION_DRAFT.md` — submission copy, verified CI/APK evidence, AI disclosure placeholders, eligibility, and final evidence checklist.
+## Preserved Playable Campaign
+- Five resources (`FOOD`, `WATER`, `WOOD`, `STONE`, `METAL`), gather actions, three crew roles (`GATHERER`, `BUILDER`, `GROWER`), `SHELTER` / `WATER_COLLECTOR` / `FARM` construction, `DROUGHT` and `FOOD_SHORTAGE` crises, ten-day campaign, `FLOURISHING` / `FRAGILE` / `COLLAPSE` endings, onboarding, pause/resume, recenter, restart, and Chronicle/event log.
 
-## Build & Run
-
-### Verified CI build (2026-12-24)
-The repository's GitHub Actions workflow successfully ran:
-- deterministic simulation tests;
-- `:app:testDebugUnitTest`;
-- `:app:assembleDebug`;
-- debug APK artifact upload.
-
-Evidence: [GitHub Actions run #46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172), commit `35f175b3f58a3c65eb72a456b0091b2eeb3686eb`.
-
-The resulting APK was downloaded from the run artifact and inspected as an APK archive:
-- File: `app-debug.apk`
-- Size: `34,328,923` bytes
-- SHA-256: `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`
-
-This is a **debug APK**, not a signed production release. CI build success does not prove that the app installs, launches, or behaves correctly on a PICO emulator/headset.
-
-### Local build and runtime validation
-Requirements for a supported build host: Node.js 20+, Git, JDK 21, Android SDK 35, and PICO CLI (`@picoxr/pico-cli`). The official PICO OS 6 emulator requires a supported Windows 10/11 or macOS 14+ host with the hardware specified in current PICO documentation. An iPad alone cannot run the Android build toolchain or official emulator.
-
+## Build, Asset Regeneration & Test Commands
 ```bash
-# Configure the PICO CLI on a supported host
-npx @picoxr/pico-cli setup
+# Regenerate & structurally validate the original glTF 2.0 valley diorama (Node.js)
+node pico-space-program/afterlight-xr/tools/generate-valley-glb.mjs
 
-# Build from the PICO app directory
+# Pure deterministic simulation tests (JVM)
+cd pico-space-program/afterlight-xr
+gradle test --no-daemon
+
+# Android unit tests (AfterlightSessionStateTest + ValleyVisualStateTest) & debug APK
 cd pico-space-program/afterlight-xr/pico-app
-npx @picoxr/pico-cli project configure --project .
-./gradlew testDebugUnitTest assembleDebug --no-daemon
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
-# Install and launch on the official PICO OS 6 emulator
+# Install & launch on official PICO OS 6 emulator or headset (requires supported host)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.zenieverse.afterlightxr/.platform.LaunchActivity
 ```
 
-**Runtime status:** No emulator or headset installation/launch has yet been performed. No runtime screenshots or demo video are claimed.
-
-## Provenance & Integrity Disclosure
-Game concept and core mechanics derive from Zenieverse's pre-existing **Afterlight** browser game. This project is a native PICO Spatial SDK adaptation, not a wholly new original title. Review `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md` and confirm award-category and team representative eligibility with the organizers (`hello@picospaceprogram.com`) prior to submission.
-
-
-## Spatial scene accuracy note (2026-12-24)
-The current Kotlin scene uses seven Compose `AttachmentPanel` elements. The bundled `pico-app/app/src/main/assets/box.usdz` is not loaded or referenced in Kotlin code, and `valleyRoot` is currently a bare `Entity()` without a `ModelComponent`. The current build must therefore be described as a panel-based spatial Stage interface, not a finished 3D valley environment. See `VERIFICATION_REPORT.md` for the source audit and safe next steps.
+## Known Limitations & Runtime Status
+- **Phase 3 CI / APK:** Not yet run — local container lacks JDK 21, Android SDK 35, and Git credentials to push to `feat/afterlight-judge-demo-readiness`.
+- **Emulator / Headset Runtime:** **Not performed.** Lighting, diorama scale, material tint intensity, gaze/pointer interaction, readability, and performance remain unverified until tested on a PICO OS 6 emulator or physical headset.
+- **Visual art:** Procedural low-poly stylized geometry (2,910 triangles) without baked texture maps; adequate for a clear miniature diorama, subject to visual tuning once observed in-headset.
+- **Provenance & eligibility:** Adaptation of Zenieverse's pre-existing Afterlight browser game; confirm category and Eligible Representative requirements with `hello@picospaceprogram.com` per `ELIGIBILITY_AND_SUBMISSION_STRATEGY.md`.

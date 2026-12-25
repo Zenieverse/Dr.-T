@@ -18,11 +18,11 @@
 
 ## Gate 2: Functional (Unit-tested in source; emulator run pending)
 - [ ] Onboarding/tutorial and pause/recenter flows verified on emulator.
-- [ ] Resource totals never become negative (covered by passing simulation tests in GitHub Actions run `51543983172`; emulator runtime confirmation pending).
-- [ ] Invalid building placement is rejected (covered by passing simulation tests in GitHub Actions run `51543983172`; emulator runtime confirmation pending).
-- [ ] Valid placement consumes exactly the intended resources (covered by passing simulation tests in GitHub Actions run `51543983172`; emulator runtime confirmation pending).
-- [ ] Crew assignment updates production deterministically (covered by passing simulation tests in GitHub Actions run `51543983172`; emulator runtime confirmation pending).
-- [ ] Crisis choices produce expected consequences (covered by passing simulation tests in GitHub Actions run `51543983172`; emulator runtime confirmation pending).
+- [ ] Resource totals never become negative (covered by unit tests; CI run `51543983172` passed; emulator verification pending).
+- [ ] Invalid building placement is rejected (covered by unit tests; CI run `51543983172` passed; emulator verification pending).
+- [ ] Valid placement consumes exactly the intended resources (covered by unit tests; CI run `51543983172` passed; emulator verification pending).
+- [ ] Crew assignment updates production deterministically (`crewAssignmentPreservesPopulation` fixed; CI run `51543983172` passed; emulator verification pending).
+- [ ] Crisis choices produce expected consequences (covered by unit tests; CI run `51543983172` passed; emulator verification pending).
 - [ ] `FLOURISHING`, `FRAGILE`, and `COLLAPSE` outcomes and restart verified on emulator.
 - [ ] Core loop works offline (zero `INTERNET`/`CAMERA` permissions in `AndroidManifest.xml`; runtime confirmation pending).
 
@@ -31,7 +31,7 @@
 - [ ] No crashes in monitored sessions.
 - [ ] Text remains readable at intended seated viewing distance (`1.6m–2.55m`).
 - [ ] Motion comfort and interaction alternatives reviewed.
-- [ ] Known emulator limitations disclosed; 3D valley model is not yet wired (the bundled `box.usdz` is unreferenced by Kotlin code).
+- [ ] Known emulator limitations and placeholder `.usdz` assets disclosed.
 
 ## Gate 4: Evidence and submission
 - [ ] Actual emulator screenshots.

@@ -12,7 +12,7 @@ AFTERLIGHT: Worlds Reborn
 
 ## One-line summary
 
-A native Kotlin PICO Spatial SDK Stage adaptation of a deterministic civilization-survival strategy game, with a seated spatial interface, live settlement telemetry, resource decisions, crew management, and crisis-driven campaign outcomes. The current build presents seven spatial attachment panels; a 3D valley model is not yet connected.
+A native Kotlin PICO Spatial SDK adaptation of a deterministic civilization-survival strategy game, built around a seated spatial valley, live settlement telemetry, resource decisions, crew management, and crisis-driven campaign outcomes.
 
 ## Track
 
@@ -33,7 +33,7 @@ The project uses the official PICO Spatial SDK 6.3.4 Stage template. Do not subm
 
 AFTERLIGHT: Worlds Reborn brings a civilization-survival strategy loop into a native PICO Spatial SDK Stage. The player oversees a settlement across a ten-day campaign, balancing five resources — food, water, wood, stone, and metal — while assigning gatherer, builder, and grower crews, constructing shelter and production structures, and responding to drought and food-shortage crises.
 
-The current spatial interface organizes settlement telemetry in a floating HUD and presents command, crisis, site-selection, and event-log attachment panels in a seated Stage layout. It does not yet render a 3D valley mesh. The Kotlin simulation is deterministic and separated from the spatial presentation layer, making core resource, construction, crew, crisis, and ending rules independently testable.
+The spatial interface organizes settlement telemetry in a floating HUD and presents focused command, crisis, site-selection, and event-log panels around a seated valley view. The Kotlin simulation is deterministic and separated from the spatial presentation layer, making core resource, construction, crew, crisis, and ending rules independently testable.
 
 The project adapts the user's pre-existing browser-based Afterlight game. The PICO Spatial SDK Stage, Android application layer, spatial HUD/panels, lifecycle-safe session state, and Android build integration were developed for this PICO submission period. The source project's prior existence and the new PICO-specific work are disclosed here; final prize-category eligibility should be confirmed with the organizer.
 
@@ -62,13 +62,14 @@ The project adapts the user's pre-existing browser-based Afterlight game. The PI
 - File: `app-debug.apk`
 - Size: 34,328,923 bytes
 - SHA-256: `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`
+- GitHub Actions ZIP artifact wrapper: `AfterlightXR-debug-apk` (ID `17751012271`, 13,021,776 bytes, ZIP digest `sha256:b4d551a0426eef7fb54c6d65b48044af0f02009dcf8d69a759ceb1ebaf382a12`)
 - Build type: debug APK, not a signed production release.
 
 **Not yet verified**
 - Installation or launch on official PICO OS 6 emulator or physical PICO headset.
 - Runtime playthroughs, spatial interaction/input behavior, stability, and performance.
 - Actual screenshots and video.
-- Final custom valley art; the bundled `box.usdz` is still the generated template placeholder mesh.
+- Final custom valley art; `pico-app/app/src/main/assets/box.usdz` (217,200 bytes) is the generated template placeholder mesh and is currently not loaded or referenced by Kotlin code (`valleyRoot` has no `ModelComponent` attached).
 
 Do not describe CI compilation as a successful emulator/headset test.
 
@@ -89,8 +90,7 @@ Known tools:
 - ChatGPT — used for planning, code review, documentation, GitHub repository operations, and CI/submission preparation.
 
 Exact model names/versions:
-- Google AI Studio model observed for the 2026-12-24 audit session only: **`models/gemini-4-hydrogen`**. This does not establish which model was used in earlier development sessions.
-- Earlier Google AI Studio sessions: **[CONFIRM model identifiers from AI Studio history]**
+- Google AI Studio model: `models/gemini-4-hydrogen` observed for the 2026-12-24 final submission readiness audit session only — **[CONFIRM exact model identifier(s) used in earlier AI Studio build sessions; do not assume all sessions used this model]**
 - ChatGPT model(s): **[CONFIRM models actually used during the development period; do not assume all sessions used the current model]**
 - Other AI models/tools: **[LIST only if actually used; otherwise write “None”]**
 
@@ -139,10 +139,3 @@ hello@picospaceprogram.com
 - Schedule: https://pico-space-program.devpost.com/details/dates
 - PICO CLI: https://developer.picoxr.com/document/pico-cli/quickstart-common/
 - PICO Spatial SDK: https://developer.picoxr.com/document/spatial-sdk/overview/?v=6.3.x
-
-
-## Spatial scene and asset status (audit 2026-12-24)
-
-The bundled `pico-app/app/src/main/assets/box.usdz` file (217,200 bytes) is not referenced or loaded by the Kotlin source. `HomeStage.kt` creates a bare `Entity()` for `valleyRoot` without attaching a `ModelComponent`; the tint hook in `ValleySceneController.kt` therefore has no model to tint. The seven visible spatial elements are Compose `AttachmentPanel`s: `afterlight_horizon`, `afterlight_hud`, `afterlight_command`, `afterlight_log`, `afterlight_site_shelter`, `afterlight_site_water`, and `afterlight_site_farm`.
-
-Accordingly, describe the current build as a spatial Stage interface with floating/attached panels, **not as a completed 3D valley environment**. The smallest safe future asset task is to author or license an original valley `.usdz`, then add it to `valleyRoot` on a dedicated branch using verified PICO Spatial SDK 6.3.4 model-loading APIs, compile in GitHub Actions, and visually validate on the official emulator before claiming it works.

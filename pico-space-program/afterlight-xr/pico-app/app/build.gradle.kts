@@ -38,6 +38,10 @@ android {
     buildFeatures {
         compose = true
     }
+
+    androidResources {
+        noCompress += listOf(".usdz", ".glb")
+    }
     sourceSets {
         named("main") {
             kotlin.srcDir("../../src/main/kotlin")
