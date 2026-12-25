@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.impl.ts --bundle --platform=node --format=cjs --external:vite --external:lightningcss --sourcemap --outfile=dist/server.cjs && node scripts/prepare-build-artifacts.cjs",
-    "build:dev": "VITE_RUNTIME_ENV=development vite build --mode development && esbuild server.impl.ts --bundle --platform=node --format=cjs --external:vite --external:lightningcss --sourcemap --outfile=dist/server.cjs && node scripts/prepare-build-artifacts.cjs",
+    "build": "vite build && esbuild server.impl.ts --bundle --platform=node --format=cjs --external:vite --external:lightningcss --external:@sentry/node --sourcemap --outfile=dist/server.cjs && node scripts/prepare-build-artifacts.cjs",
+    "build:dev": "VITE_RUNTIME_ENV=development vite build --mode development && esbuild server.impl.ts --bundle --platform=node --format=cjs --external:vite --external:lightningcss --external:@sentry/node --sourcemap --outfile=dist/server.cjs && node scripts/prepare-build-artifacts.cjs",
     "build:soundgarden:public": "vite build --config vite.soundgarden.config.ts",
     "start": "node server.ts",
     "lint": "tsc --noEmit",
