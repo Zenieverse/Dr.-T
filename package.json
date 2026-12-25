@@ -34,7 +34,8 @@
     "test:streetvendors": "tsx scripts/test-street-vendors.ts",
     "test:gatherglow": "tsx scripts/test-gather-and-glow.ts",
     "hedera:harness": "tsx hedera_harness/harness_runner.ts",
-    "test:chatquest": "tsx chatquest-live/tests/core.test.ts && tsx chatquest-live/tests/server.integration.test.ts"
+    "test:chatquest": "tsx chatquest-live/tests/core.test.ts && tsx chatquest-live/tests/server.integration.test.ts",
+    "test:sentry-agent": "tsx scripts/test-sentry-agent.ts"
   },
   "dependencies": {
     "@evenrealities/even_hub_sdk": "^0.0.16",
