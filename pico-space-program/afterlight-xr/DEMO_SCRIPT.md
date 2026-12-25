@@ -1,52 +1,50 @@
-# AFTERLIGHT: Worlds Reborn — Demo Recording Script (< 3 Minutes)
+# AFTERLIGHT: Worlds Reborn — Honest Demo Recording Script
 
-**Target length:** 2:30–2:50 (strictly under 3:00 for PICO Space Program Devpost submission)  
-**Platform:** Official PICO OS 6 Emulator (or physical PICO headset) running `com.zenieverse.afterlightxr`  
-**Important:** Record genuine live footage from the installed APK only. Do not splice browser footage or mock UI frames as spatial footage.
+**Target length:** 2:30–2:50 (under the PICO Space Program 3-minute limit).  
+**Capture target:** A real installed build running on a PICO OS 6 emulator or physical PICO headset.  
+**Current source truth:** The present build is a native Kotlin/PICO Spatial SDK Stage with seven Compose attachment panels. It does **not** yet render a 3D valley mesh. Do not narrate or film an unimplemented valley, hand-tracking interaction, or physical-headset validation.
 
----
+## Recording gate
 
-## Pre-Recording Checklist
-- [ ] Debug APK built with `./gradlew assembleDebug` and installed on PICO OS 6 emulator.
-- [ ] Clear previous app data so the campaign starts at Day 1 with onboarding visible.
-- [ ] Confirm HUD text (`FOOD`, `WATER`, `WOOD`, `STONE`, `METAL`, `POP`, `AP`, `HEALTH`, `HOPE`, `Day 1/10`) is legible at seated arc distance (`1.6m–2.55m`).
-- [ ] Note honestly if placeholder `box.usdz` geometry is still active during capture.
+Do not publish a video represented as PICO runtime footage until the APK has actually been installed and launched on the emulator/headset. If that gate is not available, record a clearly labelled desktop/source walkthrough only as supplementary material; it is not a substitute for the required runtime demo.
 
----
+Before recording:
+- Build and install the current APK on a supported PICO OS 6 emulator or headset.
+- Confirm launch, panel visibility, readable text, input operation, and no crash.
+- Reset app data or use Restart so the session begins at Day 1.
+- Capture the real app display; keep the device/emulator context clear.
+- Do not splice browser Afterlight gameplay into the PICO app footage.
 
-## Shot-by-Shot Script
+## Shot-by-shot script
 
-### 0:00–0:20 | Cold Open & Spatial Stage Launch
-- **Visual:** Launch `AFTERLIGHT: Worlds Reborn` in `AfterlightValleyStage` (`StageStyle.Full`). Slowly pan across the valley arc showing the floating HUD, horizon panel, site cards, command panel, and log panel.
-- **Narration:**
-  > "This is AFTERLIGHT: Worlds Reborn, a native PICO Spatial SDK adaptation of Zenieverse's Afterlight survival strategy game. Everything runs offline inside a seated spatial Stage, powered by a deterministic Kotlin simulation engine."
+### 0:00–0:20 | Identify the project
+**Show:** Launch the installed Afterlight XR application and its Stage interface.
+**Narration:** “This is AFTERLIGHT: Worlds Reborn, a native Kotlin adaptation of Zenieverse’s existing civilization-survival game for PICO Spatial SDK. The current build presents its settlement controls as spatial panels and runs its deterministic game simulation locally.”
 
-### 0:20–0:45 | Onboarding, Layout & Controls
-- **Visual:** Point to and dismiss the onboarding card. Click **Recenter** once to demonstrate seated arc recentering, then briefly click **Pause** and **Resume**.
-- **Narration:**
-  > "The layout keeps critical telemetry at eye level in a comfortable viewing arc. Players can dismiss guidance, recenter the valley at any time, or pause the simulation cleanly."
+### 0:20–0:45 | Orientation and status
+**Show:** Horizon/status panel, resource HUD, onboarding card; select Begin; point out the Chronicle/log panel.
+**Narration:** “The Stage organizes the settlement status, commands, building sites, and event history into a seated spatial layout. The five core resources are Food, Water, Wood, Stone, and Metal.”
 
-### 0:45–1:15 | Gathering & Crew Assignment
-- **Visual:** Open the **Gather** tab on the command panel and gather resources (show `AP` decrementing and HUD totals updating). Switch to the **Crews** tab and reassign workers across `GATHERER`, `BUILDER`, and `GROWER` while keeping total population constant. Highlight the **Log** panel updating in real time.
-- **Narration:**
-  > "Every turn gives limited action points. Gathering pulls food, water, wood, stone, or metal directly from the authoritative simulation. Reassigning crews shifts daily production while strictly enforcing population invariants."
+### 0:45–1:15 | Gather and manage crews
+**Show:** Gather tab; perform two or three affordable gather actions and show resource/AP changes. Open Crews; increment/decrement roles and show the total population invariant.
+**Narration:** “Each action changes the authoritative simulation. Crew assignments affect production, while the game preserves the total population and rejects invalid allocations.”
 
-### 1:15–1:50 | Construction & Invalid Action Guard
-- **Visual:** Select a structure site card (`SHELTER`, `WATER_COLLECTOR`, or `FARM`). Attempt to build when missing a resource (or show the exact blocker message) — then build an affordable structure and show exact cost deduction and HUD update.
-- **Narration:**
-  > "Selecting any valley site focuses the Build tab. The simulation rejects invalid placements with clear feedback and deducts exact resource costs when construction succeeds."
+### 1:15–1:45 | Construct settlement
+**Show:** Build tab and the Shelter, Water Collector, and Farm site cards. Show a blocked build if the current state provides one; gather resources if needed, then complete one affordable construction. Show updated costs/counts and Chronicle.
+**Narration:** “Players invest scarce resources and action points in shelter, water collection, and food production. Construction is validated by the simulation before resources are spent.”
 
-### 1:50–2:25 | Crisis Decision & Day Advancement
-- **Visual:** Advance through days until a `DROUGHT` or `FOOD_SHORTAGE` crisis appears on the HUD banner and command panel. Attempt to advance day before resolving (showing the gate), then choose a crisis resolution option and advance the day.
-- **Narration:**
-  > "Across the ten-day campaign, droughts and food shortages force trade-offs between resources, health, and hope. Days cannot advance until every active crisis is resolved."
+### 1:45–2:20 | Crisis and day progression
+**Show:** Advance days until a drought or food-shortage crisis appears. Show both decision choices, select one, then advance when permitted.
+**Narration:** “Environmental crises force trade-offs. The next day is gated until the active crisis is resolved, so decisions have consequences for settlement health and hope.”
 
-### 2:25–2:45 | Campaign Ending & Restart
-- **Visual:** Show reaching Day 10 (`FLOURISHING`, `FRAGILE`, or `COLLAPSE` ending summary card), briefly call out the final status, and click **Restart** to confirm a clean reset to Day 1.
-- **Narration:**
-  > "Surviving ten days produces one of three deterministic endings — Flourishing, Fragile, or Collapse — with one-tap restart for replayability. Thanks for watching."
+### 2:20–2:45 | Campaign result and replay
+**Show:** Continue to a campaign ending if achievable within the recording window; otherwise show the verified ending from a separate fresh run only if captured live. Show the outcome panel and Play Again/Restart.
+**Narration:** “A campaign can end in Flourishing, Fragile, or Collapse. The session can be restarted for another attempt.”
 
----
+## Claims and disclosure
 
-## Submission Disclosure Note
-Include a brief caption/description note disclosing that this is a PICO Spatial SDK adaptation of Zenieverse's pre-existing Afterlight browser game, naming AI tools/workflows used, and linking the real emulator APK download.
+- Describe the current scene as a **spatial panel-based Stage interface**, not a 3D valley.
+- Do not claim PICO headset or emulator validation unless the recording proves it.
+- Disclose that the original browser Afterlight game predates this PICO adaptation.
+- Include the exact APK/release link and testing instructions in the submission.
+- Any future 3D valley model, spatial object manipulation, hand tracking, or physical-device testing must be shown only after it is implemented and independently verified.
