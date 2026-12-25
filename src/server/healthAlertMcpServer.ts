@@ -512,5 +512,6 @@ export async function runAgentOrchestration(
       providerUsed: explainResult.telemetry.providerUsed,
       toolsExecuted: toolExecutionTrace.length
     }
-  };  }, { 'dr_t.module': 'health-alert-mini' });
+  };
+  }, { 'dr_t.module': 'health-alert-mini' });
 }
