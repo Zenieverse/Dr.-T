@@ -60,4 +60,4 @@ jobs:
           name: AfterlightXR-debug-apk
           path: pico-space-program/afterlight-xr/pico-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
