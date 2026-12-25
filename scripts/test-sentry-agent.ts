@@ -15,11 +15,18 @@ async function main() {
   const asyncValue = await withAgentSpan('test.async-agent', async () => 'async-ok');
   assert.equal(asyncValue, 'async-ok');
 
-  await assert.rejects(
-    () => Promise.resolve(withToolSpan('test.failure', () => {
+  assert.throws(
+    () => withToolSpan('test.failure', () => {
       throw new Error('expected-test-error');
-    })),
+    }),
     /expected-test-error/,
+  );
+
+  await assert.rejects(
+    () => withAgentSpan('test.async-failure', async () => {
+      throw new Error('expected-async-test-error');
+    }),
+    /expected-async-test-error/,
   );
 
   console.log('PASS: Sentry tracing helpers preserve sync, async, and error behavior with no DSN.');
