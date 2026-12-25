@@ -16,6 +16,7 @@ import {
   clearNativeSessionOwnerUnlocked,
   withSmartSpectraNativeLock,
 } from './smartSpectraNativeLock';
+import { withAgentSpan, withToolSpan } from './sentryAgentTracing';
 
 let sdkLoadedModule: any = null;
 
@@ -131,7 +132,7 @@ export class PresageServerService {
     lastMetrics: any;
     validation: { code: number; hint: string } | null;
   }> {
-    return withSmartSpectraNativeLock(async () => {
+    return withAgentSpan('dr-t.presage-sense', () => withToolSpan('presage.process_frame', () => withSmartSpectraNativeLock(async () => {
       const mod = getSmartSpectraModule();
       if (!mod) {
         return { accepted: false, lastMetrics: null, validation: null };
@@ -183,7 +184,7 @@ export class PresageServerService {
           validation: { code: typeof err?.code === 'number' ? err.code : -1, hint: err?.message || 'Frame send failed' }
         };
       }
-    });
+    })), { 'dr_t.module': 'presage-sense' });
   }
 
   public async destroySessionUnlocked(): Promise<void> {
@@ -236,6 +237,7 @@ export class PresageServerService {
     pacingTip: string;
     disclaimer: string;
   }> {
+    return withAgentSpan('dr-t.presage-sense', async () => {
     const disclaimer = 'EDUCATIONAL WELLNESS INSIGHT ONLY: Presage Sense measurements and AI reflections are for general fitness and wellness awareness. They are not medical diagnostics, clinical evaluations, or therapeutic advice. For any health concerns, consult a licensed healthcare professional.';
 
     const pulse = vitals.pulseRateBpm ? `${Math.round(vitals.pulseRateBpm)} BPM` : 'Baseline in progress';
@@ -304,5 +306,6 @@ Output JSON format:
         disclaimer
       };
     }
+    }, { 'dr_t.module': 'presage-sense', 'dr_t.operation': 'wellness-reflection' });
   }
 }
