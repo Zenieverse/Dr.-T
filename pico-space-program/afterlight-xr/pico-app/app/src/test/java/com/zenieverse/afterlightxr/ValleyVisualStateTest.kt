@@ -40,7 +40,7 @@ class ValleyVisualStateTest {
         assertTrue(oneState.visible)
         assertTrue(fourState.scaleFactor > oneState.scaleFactor)
         assertEquals(1.24f, fourState.scaleFactor, 0.0001f)
-        assertEquals(fourState.scaleFactor, manyState.scaleFactor, 0f)
+        assertEquals(1.28f, manyState.scaleFactor, 0.0001f)
         assertFalse(ValleyVisualMapper.snapshot(one).farm.visible)
     }
 
