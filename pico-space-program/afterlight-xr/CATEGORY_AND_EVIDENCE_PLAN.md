@@ -1,65 +1,74 @@
 # Afterlight XR — Category & Evidence Plan
 
-**Repository:** `Zenieverse/Dr.-T` (public)  
-**Working branch:** `feat/pico-afterlight-xr-phase2`  
-**Phase 1:** merged in PR #114 on 2026-12-24.  
-**Current reality:** deterministic Kotlin simulation source exists. The official PICO Spatial SDK Stage application, APK, emulator validation and Space Pro validation are not yet complete. A PICO Space Pro loan application has been submitted; approval and access are pending.
+**Status date:** 2026-12-25  
+**Repository:** Zenieverse/Dr.-T (public)  
+**Main implementation:** PR #120 merged; documentation correction PR #121 merged.  
+**Build evidence:** GitHub Actions run #68 passed simulation and Android build/APK jobs; PR run #70 passed the same jobs. Main-branch post-merge run #71 was still in progress at last check.  
+**Runtime:** no official PICO emulator or physical PICO Space Pro run verified.
 
-## Target categories and proof gates
+## Current project classification
 
-| Category | Strategy | Required evidence before claiming |
+Afterlight existed as a browser-based game before this PICO submission period. The Android/Kotlin PICO Spatial SDK Stage, seven spatial panels, session integration, original procedural GLB valley and live scene binding are PICO-specific adaptation work.
+
+Do not assume a browser-game source automatically qualifies as an existing mobile-app or XR-game port. The official rules reserve the main track Best/Runner-Up prizes for new Projects only. Request written organizer guidance on whether this adaptation is considered new or existing and which track awards it may enter.
+
+## Award-category proof gates
+
+| Category | Current status | Proof required before selecting |
 |---|---|---|
-| Headset Project Prize | Primary hardware target | Public source repository; installable APK; successful build and installation on PICO Space Pro; real gameplay validation; public demo video showing the actual app running on PICO Platform; complete build/run instructions and visible appropriate licence. |
-| Best Use of Frontier Models | Build an optional in-world settlement advisor that receives a minimized, structured snapshot of current game state and returns player-facing strategic advice. | Actual frontier-model API/model integration; model and version documented; in-app interaction captured; error/offline fallback; prompt and safety tests; no fabricated model output. Core game must remain playable without network/model availability. |
-| Best Use of Agentic Workflow | Preserve a reproducible record of agent-assisted development using the actual available tools (Google AI Studio and PICO CLI/agent where available). | Dated prompts, generated diffs/commits, CLI outputs, test reports, human review decisions and a concise workflow explanation. Do not claim a tool was used unless it was. |
-| Emulator submission (separate entry, if pursued) | Maintain a separate emulator-tested build and submission package. | Official emulator install/launch evidence and separate Devpost project; it counts separately toward the five-entry limit. Emulator evidence is not headset evidence. |
+| Best Native Spatial SDK Track | Correct technical track | Project uses PICO Spatial SDK 6.3.4 and Kotlin. Confirm classification with organizer; first/runner-up prizes are new-project only. |
+| Native Spatial SDK Honorable Mention — Emulator Project | Potential target; not yet qualified | Install and run on official PICO emulator; real gameplay validation; actual emulator footage in public YouTube demo under 3 minutes. |
+| Native Spatial SDK Honorable Mention — Headset Project | Blocked while headset loan pending | Build and deploy on PICO Space Pro; real playthrough; public GitHub repository; actual headset footage; full source/assets/build/run instructions and visible license. |
+| Best Use of Frontier Models | Not evidenced | Concrete frontier model contribution, exact provider/model/version, real app behavior, prompts and evaluation; video explains AI usage. |
+| Best Use of Agentic Workflow | Not evidenced to prize standard yet | Dated evidence of an AI coding agent performing meaningful work through PICO development workflow; prompts, diffs, CLI outputs, human review and test results. General AI assistance or template generation alone is not enough. |
+| Best Mobile App Port | Not a fit on current provenance | Source project would need to be an existing mobile app; current source is a browser game. |
+| Best XR Game Port | Not a fit on current provenance | Source project would need to be an existing XR game; current source is a browser game. |
+| University Cup | Unknown | Every team member must meet student/researcher requirements. |
 
-## Eligibility and provenance guardrails
+## Eligibility and team guardrails
 
-- Afterlight existed previously as a browser game. Disclose reused game rules, concepts, and assets. Identify newly created PICO spatial code and interactions.
-- Do not describe this as an existing XR app port: the source project is a browser game, not a previously released XR title.
-- Do not assume the new-project-only first/runner-up awards apply to this adaptation. Confirm category rules before selecting awards.
-- University Cup is only relevant if every team member qualifies as a university student or researcher.
-- Social virality is a separate promotion effort; use `#PICOSpaceProgram` and the official tracking portal, without artificial engagement.
-- The entrant/representative must satisfy the official country and team rules. Vietnam is not on the eligible representative-country list reviewed on 2026-12-24; use only a real, consenting, authorized eligible representative. Never misstate residency or roles.
+- Vietnam is not listed among eligible countries for an individual Representative.
+- A participant based in Vietnam may join as a Non-Eligible Team Member if the team has a real, consenting, authorized Representative who is an Eligible Individual.
+- Only eligible team members receive prizes and finale travel.
+- Do not invent, borrow or misrepresent an eligible Representative.
+- Ask the organizer if project classification is unclear: hello@picospaceprogram.com.
 
-## Public repository checklist
+## Confirmed technical evidence
 
-- [ ] Public repository confirmed at submission time.
-- [ ] Add an appropriate open-source licence at repository root and verify it is visible in GitHub About/License metadata.
-- [ ] Keep source, assets, build instructions, model disclosures and provenance in the repository.
-- [ ] Publish a release only after a genuine APK has been built and tested.
-- [ ] Attach a checksum and exact version/build information to the APK release.
-- [ ] No credentials, API keys, personal data, or private loan correspondence committed.
-- [ ] Include a truthful test/evidence report; distinguish JVM tests, emulator tests and physical Space Pro tests.
+- PR #120 merged: https://github.com/Zenieverse/Dr.-T/pull/120
+- PR #120 merge commit: b02fec092dcd4840e1890d216cd4a948503eb631
+- Run #68: https://github.com/Zenieverse/Dr.-T/actions/runs/51741048510 — simulation tests, Android unit tests, assembleDebug and APK upload passed.
+- PR #121 merged: https://github.com/Zenieverse/Dr.-T/pull/121
+- PR #121 run #70: https://github.com/Zenieverse/Dr.-T/actions/runs/51741615606 — simulation and Android build/APK jobs passed.
+- Debug APK SHA-256: 1548c4420842f1fbc168a3fb3c871b4bcf336efb5f2777024fa6bbafcf566189.
+- Root MIT license exists.
+- No runtime emulator/headset evidence yet.
 
-## Model integration design (planned, not implemented)
+## Submission requirements and remaining gates
 
-1. The simulation remains deterministic and offline-first.
-2. Add a small interface such as `SettlementAdvisor` with a local deterministic fallback and a separately configured remote model implementation.
-3. Send only a minimized state snapshot: day, resources, building counts, crew allocation, current crisis and outcome status. Do not send identifiers or personal data.
-4. Ask for concise strategic recommendations grounded only in the supplied state; validate response structure and reject invented resource values/actions.
-5. Clearly label model-generated advice, show loading/error state, provide retry and deterministic fallback, and never let model output mutate the authoritative simulation state.
-6. Test malformed output, timeout, unavailable credentials, prompt injection in any future user-entered text, and offline gameplay.
-7. Document exact model/provider/version, data sent, retention assumptions and required user configuration. Never commit secrets.
+- [x] Public repository.
+- [x] Root MIT license.
+- [x] Kotlin/PICO Spatial SDK source, generated valley asset, build and test instructions.
+- [x] CI debug APK artifact.
+- [ ] Verify post-merge main CI run #71.
+- [ ] Stable public APK URL or Devpost attachment; preserve exact APK unchanged until winner announcement.
+- [ ] Official PICO emulator or Space Pro install/launch.
+- [ ] Gameplay acceptance test: gather, crew assignment, construction, crisis, day advancement, ending and restart.
+- [ ] Real screenshots from PICO runtime.
+- [ ] Public YouTube video under 3 minutes showing actual PICO Platform or official emulator footage.
+- [ ] Exact AI tool/model and agent-workflow evidence.
+- [ ] Written organizer clarification of project classification.
+- [ ] Eligible authorized Representative confirmed.
+- [ ] Devpost submission by authorized Representative.
 
-## Evidence ledger
+## Model integration — optional future enhancement, not currently implemented
 
-| Evidence | Status |
-|---|---|
-| Phase 1 source merged | Confirmed |
-| Corrected Phase 1 CI pass | Not yet verified |
-| Phase 2 Stage project generated | Pending |
-| PICO SDK APIs verified against current docs | Pending |
-| JVM tests passing on current main/Phase 2 | Pending |
-| APK built | Pending |
-| Official emulator install and playthrough | Pending |
-| PICO Space Pro loan approved/received | Pending |
-| Space Pro install and playthrough | Pending |
-| Frontier model integrated and tested | Pending |
-| Agentic workflow evidence captured | Pending |
-| Public licence and release package | Pending |
-| Public demo under three minutes | Pending |
-| Authorized eligible representative confirmed | Pending |
+The simulation should remain authoritative and playable offline. If a settlement advisor is added:
+1. Define a SettlementAdvisor interface with deterministic fallback.
+2. Send only minimized game-state data (day, resource totals, building counts, crew allocation and current crisis); no identifiers or personal data.
+3. Treat model output as advice only; never allow it to mutate authoritative game state.
+4. Validate output schema and reject invented resource values/actions.
+5. Test malformed output, timeouts, missing credentials, offline mode and prompt injection in any user-entered content.
+6. Document exact model/provider/version and data sent. Never commit API keys.
 
-This file is a plan and status ledger, not proof that pending work has happened.
+This is a proposal only; do not claim model integration until implemented and tested.
