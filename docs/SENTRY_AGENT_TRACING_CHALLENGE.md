@@ -21,6 +21,7 @@ The DEV challenge requires one published post using the challenge template and `
 - Presage Sense server adapter is `src/server/presageServerService.ts`; it calls SmartSpectra for frame processing and Google GenAI for optional wellness reflection.
 - Existing tests include `scripts/test-health-alert.ts` and `scripts/test-presage-sense.ts`; package scripts include `test`, `test:presage`, `lint`, and `build:dev`.
 - `package.json` uses Bun's `bun.lock` (not `package-lock.json`).
+- This challenge branch already contains **starter instrumentation edits**: `@sentry/node` in `package.json`, early server initialization and privacy scrubbing in `server.ts`, reusable wrappers in `src/server/sentryAgentTracing.ts`, initial Health Alert/Presage agent and tool spans, and a no-DSN helper smoke test. These changes have been committed remotely but are **not yet build- or runtime-verified**. The lockfile currently does not contain `@sentry/node`; run `bun install` in AI Studio and commit the resulting `bun.lock` update.
 
 Preserve the existing product, routes, safety logic, consent gates, Firestore behavior, and all other Dr. T modules. Do not add a new top-level navigation tab. Add only the minimum development-only observability surface if a UI is needed.
 
@@ -97,17 +98,17 @@ You are the senior TypeScript/Node.js observability engineer working inside the 
 **Implementation tasks:**
 
 1. Inspect the current branch and all exact call sites before editing. Confirm package manager, Bun version, server entry points, health-alert routes, MCP dispatch, Presage routes, and existing tests. Do not assume paths or invent routes.
-2. Install a current compatible `@sentry/node` v11 dependency and update `package.json` plus `bun.lock`. Pin/record the resolved SDK version. Do not install a browser SDK.
-3. Initialize Sentry at the earliest server bootstrap point, before `server.impl.ts` and `@google/genai` load, for both development and built runtime. Validate the actual production build startup order. Use only server-side `SENTRY_DSN`. Sentry must remain inert when no DSN is configured.
+2. Verify the existing `@sentry/node` dependency in `package.json`; if compatible, keep it and run `bun install` to update `bun.lock`. If the resolved package version differs, record the actual resolved version. Do not install a browser SDK or create duplicate dependencies.
+3. Inspect and verify the existing Sentry initialization in `server.ts`. Keep initialization before `server.impl.ts` and `@google/genai` load, for both development and built runtime. Confirm the build externalizes `@sentry/node` so the bootstrap and helper share one SDK client. Use only server-side `SENTRY_DSN`. Sentry must remain inert when no DSN is configured.
 4. Enable Sentry tracing in challenge/test mode. Enable the built-in Google GenAI instrumentation (available in Sentry Node SDK >=11.0.0) and verify that real calls to `models.generateContent` produce model spans and provider-reported token counts. Do not manually duplicate auto-generated model spans or token counts.
 5. Explicitly disable GenAI input/output collection and user identity/IP collection. Disable MCP inputs/outputs if the selected SDK exposes MCP data collection. No patient data, prompts, completions, tool arguments/results, camera frames, face landmarks, vitals, labs, symptoms, notes, user IDs, or secrets may be sent to Sentry. Keep model name, token totals, latency, status, and safe operational metadata. Inspect real Sentry events to verify redaction.
-6. Add a small reusable server-only tracing helper for:
+6. Inspect and reuse `src/server/sentryAgentTracing.ts`; do not create a duplicate helper. Strengthen it if needed. The helper must provide:
    - `invoke_agent <agent-name>` root spans;
    - `execute_tool <tool-name>` child spans;
    - safe attributes and low-cardinality error categories;
    - no-op behavior when Sentry is disabled.
    Use the SDK's documented span API, preserve active trace context, mark failed spans as errors, and never swallow the application's original error or change response semantics.
-7. Instrument the real Health Alert Mini execution path. Add the root agent span around the actual request flow and child tool spans around real deterministic validation/triage, safety escalation, and SBAR/follow-up preparation calls where those functions are actually executed. Do not create phantom tool calls. Keep the deterministic emergency path authoritative and independent of the model.
+7. Verify and complete the existing Health Alert Mini spans in `src/server/healthAlertService.ts` and `src/server/healthAlertMcpServer.ts`. Ensure the root agent span surrounds the real request flow and child tool spans wrap real deterministic triage, safety escalation, explanation, clinician-prep, and follow-up calls where executed. Do not create phantom tool calls. Keep the deterministic emergency path authoritative and independent of the model.
 8. Instrument the real Presage Sense flow. Add an agent span around consent/readiness/process/reflection orchestration and tool spans around actual SDK readiness and frame-processing calls. Keep frame bytes, metrics, facial data, and subjective notes out of telemetry. Gemini wellness reflection should appear as an automatically instrumented model span when invoked.
 9. Use the existing application conversation/session ID only if it is already opaque and non-identifying. Otherwise generate a random UUID for a single operation and reuse it only where a real conversation continuity exists. Never derive IDs from patient identifiers. Do not call `setUser`.
 10. Add a development-only observability diagnostics surface within the existing Health Alert Mini/Presage interface only if it can be done without a new top-level tab. It must show honest status (enabled/disabled), last synthetic run result, safe correlation ID, and instructions for opening Sentry AI Agents/Traces/Conversations. No fake trace data or fabricated success.
