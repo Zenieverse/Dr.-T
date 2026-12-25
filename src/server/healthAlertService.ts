@@ -13,7 +13,7 @@ import {
   ST_COOL_EVIDENCE_REGISTRY 
 } from './stCoolService';
 import { GeminiCircuitBreaker } from './geminiCircuitBreaker';
-import { withAgentSpan } from './sentryAgentTracing';
+import { withAgentSpan, withToolSpan } from './sentryAgentTracing';
 
 export const HEALTH_ALERT_DISCLAIMER = 
   "DISCLAIMER: Non-Diagnostic Clinical Decision Support. HealthAlert Companion is an assistive health navigation and early warning screening engine designed to help people recognize warning signs and prepare for professional medical assessment. It does NOT provide formal medical diagnosis, prescribe treatments, or serve as an emergency response service. Always seek the advice of a qualified healthcare professional.";
@@ -41,10 +41,10 @@ export async function runHealthAlertAnalysis(
   const sessionId = `HLA-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
   // 1. Evaluate Deterministic Heuristic Core
-  const heuristic = evaluateHealthAlertHeuristics(intake);
+  const heuristic = withToolSpan('health_alert.deterministic_triage', () => evaluateHealthAlertHeuristics(intake), { 'dr_t.module': 'health-alert-mini' });
 
   // 2. Build Clinician Preparation & SBAR
-  const clinicianPrep = buildClinicianPrep(intake, heuristic);
+  const clinicianPrep = withToolSpan('health_alert.build_clinician_prep', () => buildClinicianPrep(intake, heuristic), { 'dr_t.module': 'health-alert-mini' });
 
   // 3. Educational Synthesis
   let topic = 'Anticipatory Health Alert & Early Orientation';
@@ -159,5 +159,6 @@ Output concise text.`;
       fhirCompliant: true
     },
     fhirRiskAssessment
-  };  }, { 'dr_t.module': 'health-alert-mini' });
+  };
+  }, { 'dr_t.module': 'health-alert-mini' });
 }
