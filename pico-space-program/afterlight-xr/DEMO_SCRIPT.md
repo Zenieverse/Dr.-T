@@ -1,54 +1,61 @@
-# AFTERLIGHT: Worlds Reborn — Honest Demo Recording Script (Phase 3)
+# AFTERLIGHT: Worlds Reborn — PICO Demo Recording Plan
 
-**Target length:** 2:30–2:50 (under the PICO Space Program 3-minute limit).  
-**Capture target:** A genuine installed Phase 3 debug APK running on a supported PICO OS 6 emulator or physical PICO headset.  
-**Important runtime gate:** The Phase 3 3D valley diorama (`afterlight_valley.glb`) is wired in Kotlin source and validated structurally as glTF 2.0, **but has not yet been compiled on Gradle/CI or launched on the PICO OS 6 emulator/headset**. Do not narrate or publish footage as runtime-verified until you capture the actual installed build.
+**Target length:** 2:30–2:50 (must remain under 3 minutes).  
+**Capture target:** Actual installed app running on official PICO OS 6 emulator or PICO Space Pro.  
+**Current gate:** CI compile and unit tests have passed, but no official emulator/headset runtime footage or playthrough has been verified. This script is a plan, not a claim that a demo exists.
 
----
+## Pre-recording acceptance checklist
 
-## Pre-Recording Checklist
-- [ ] Sync Phase 3 changes to `feat/afterlight-judge-demo-readiness` and confirm GitHub Actions (`simulation-tests` + `:app:testDebugUnitTest` + `:app:assembleDebug`) passes green.
-- [ ] Download the **Phase 3** `AfterlightXR-debug-apk` artifact (do **not** overwrite `afterlight-xr-v1.0.0`).
-- [ ] Install on a supported Windows 10/11 (NVIDIA GPU) or macOS 14+ (Apple M1 Pro, 16 GB+ RAM) host with official PICO OS 6 emulator or physical PICO headset.
-- [ ] Launch `com.zenieverse.afterlightxr/.platform.LaunchActivity` and confirm the valley diorama loads cleanly **behind and below** the seven spatial panels, with `Shelter`, `Water Collector`, and `Farm` hidden at Day 1.
-- [ ] Confirm HUD text legibility, seated viewing comfort, and controller/gaze pointer accuracy.
-- [ ] Start at Day 1 (clear data or tap **Restart**). Do not splice browser Afterlight footage into the PICO app video.
+- [ ] Use the latest verified APK and record its SHA-256 before installation.
+- [ ] Install on official PICO OS 6 emulator or physical PICO Space Pro.
+- [ ] Record runtime target, OS/runtime version, date and install result.
+- [ ] Launch package com.zenieverse.afterlightxr, activity .platform.LaunchActivity.
+- [ ] Confirm the Stage opens and the valley asset loads; verify graceful fallback if it does not.
+- [ ] Confirm all seven spatial panels are visible, readable and interactable.
+- [ ] Check seated placement, diorama scale, lighting/material tint, pointer/controller/gaze behavior and performance.
+- [ ] Complete a real playthrough: gather, crew assignment, construction, crisis resolution, day advancement, campaign ending and restart.
+- [ ] Capture only genuine emulator/headset footage. Do not substitute browser gameplay, editor previews, mockups or composited fake headset UI.
+- [ ] Upload the final video publicly to YouTube and keep it below three minutes.
 
----
+## Shot-by-shot script (use only after acceptance passes)
 
-## Shot-by-Shot Script
+### 0:00–0:20 — Open on the actual spatial valley
+Show the installed app launching. Slowly reveal the valley diorama and seven spatial panels.
 
-### 0:00–0:20 | Cold Open & Seated Valley Diorama
-- **Show:** Launch `AFTERLIGHT: Worlds Reborn`. Gently look across the seated diorama (`node_valley_terrain` + `node_water` behind the lower panel arc), highlighting the floating HUD, horizon banner, site cards, command panel, and Chronicle log.
-- **Narration:**
-  > "This is AFTERLIGHT: Worlds Reborn, a native Kotlin PICO Spatial SDK adaptation of Zenieverse's civilization-survival game. It runs offline inside a seated Stage, pairing a deterministic simulation engine with an original low-poly 3D valley diorama."
+Narration: “This is AFTERLIGHT: Worlds Reborn, a native Kotlin PICO Spatial SDK adaptation of a civilization-survival strategy game. A deterministic settlement simulation is presented through a seated spatial valley and focused management panels.”
 
-### 0:20–0:45 | Onboarding, Recenter & Empty Build Pads
-- **Show:** Dismiss the onboarding card. Tap **Recenter** once and briefly show **Pause** / **Resume**. Call out that Day 1 begins with empty pads — no constructed buildings appear until you actually build them.
-- **Narration:**
-  > "Every panel sits in a comfortable seated arc around the valley basin. Players can recenter or pause at any time, and the 3D scene mirrors authoritative game state — no structure appears until it is actually constructed."
+### 0:20–0:45 — Orientation and controls
+Show onboarding, recenter and pause/resume. Demonstrate actual interaction with the panels.
 
-### 0:45–1:15 | Gather & Crew Assignment
-- **Show:** Open **Gather**, perform 2–3 gather actions (showing AP and HUD totals changing). Open **Crews**, reassign workers across `GATHERER`, `BUILDER`, and `GROWER`, and show the Chronicle log updating.
-- **Narration:**
-  > "Players spend daily action points gathering food, water, wood, stone, and metal, and reassign crews while the simulation strictly preserves total population."
+Narration: “The interface is arranged for seated play. Players can orient the scene, pause the campaign and inspect settlement status inside the spatial environment.”
 
-### 1:15–1:50 | Construct Buildings — 3D Structures Appear
-- **Show:** Select the **Shelter** site card (focusing the Build tab), construct a `SHELTER`, and immediately pan to show `node_site_shelter` appear on the west terrace. If resources allow, build a `WATER_COLLECTOR` or `FARM` so its corresponding 3D model node appears in the valley.
-- **Narration:**
-  > "Constructing a shelter, water collector, or farm deducts the exact resource costs and enables the matching 3D node directly on its valley pad."
+### 0:45–1:15 — Gather and assign crews
+Show resource totals changing after gather actions. Reassign gatherer, builder and grower roles. Show the event log.
 
-### 1:50–2:25 | Crisis Condition Tint & Day Advancement
-- **Show:** Advance days until a `DROUGHT` or `FOOD_SHORTAGE` crisis triggers. Show the warning banner on the HUD and the matching terrain/water condition tint shift in the valley. Resolve the crisis choice and advance the day.
-- **Narration:**
-  > "As droughts and food shortages strike across the ten-day campaign, crisis choices drive trade-offs between reserves, health, and hope, while shifting the valley's terrain and water atmosphere."
+Narration: “Five resources and three crew roles create the central survival trade-offs. The simulation keeps population and resource rules deterministic.”
 
-### 2:25–2:45 | Campaign Outcome & Clean Restart
-- **Show:** Reach Day 10 (`FLOURISHING`, `FRAGILE`, or `COLLAPSE` ending card), briefly highlight the final valley mood, then tap **Restart** to confirm buildings clear and the campaign resets to Day 1.
-- **Narration:**
-  > "At Day 10 the campaign reaches a deterministic Flourishing, Fragile, or Collapse ending, with one-tap restart that resets both simulation state and the 3D valley. Thanks for watching."
+### 1:15–1:50 — Construct and show live scene binding
+Build a shelter, water collector or farm only when the actual game state allows it. Show the corresponding valley node becoming visible.
 
----
+Narration: “Construction changes the settlement and its spatial representation. The valley reflects the authoritative simulation state rather than a pre-rendered demonstration.”
 
-## Submission Disclosure Note
-Include a caption disclosing that this adapts Zenieverse's pre-existing Afterlight browser game, that `afterlight_valley.glb` is original procedural low-poly geometry (`tools/generate-valley-glb.mjs`), the verified AI tools/models used, and the link to the genuine PICO runtime APK.
+### 1:50–2:25 — Crisis and day advancement
+Show a real drought or food-shortage event, choose a response, and show the actual state/scene update.
+
+Narration: “Crises force decisions about reserves, health and hope. The campaign state also changes the valley's visual atmosphere.”
+
+### 2:25–2:45 — Outcome and restart
+Show a genuine campaign ending and restart to Day 1.
+
+Narration: “The ten-day campaign can end in Flourishing, Fragile or Collapse. Restart begins a new settlement, ready for another strategy.”
+
+## Required disclosure
+
+State that this PICO app adapts Zenieverse's pre-existing browser-based Afterlight game. Identify the PICO-specific work added during the competition period. List only AI tools and model versions actually used and evidenced. Include the exact tested APK build and target runtime.
+
+## Do not publish until
+
+- Actual emulator/headset run is recorded and footage matches the submitted APK.
+- All narration claims have been observed on target runtime.
+- Video is public on YouTube and under three minutes.
+- No third-party trademarks or unlicensed copyrighted music/material are included.
