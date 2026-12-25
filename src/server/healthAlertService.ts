@@ -13,6 +13,7 @@ import {
   ST_COOL_EVIDENCE_REGISTRY 
 } from './stCoolService';
 import { GeminiCircuitBreaker } from './geminiCircuitBreaker';
+import { withAgentSpan } from './sentryAgentTracing';
 
 export const HEALTH_ALERT_DISCLAIMER = 
   "DISCLAIMER: Non-Diagnostic Clinical Decision Support. HealthAlert Companion is an assistive health navigation and early warning screening engine designed to help people recognize warning signs and prepare for professional medical assessment. It does NOT provide formal medical diagnosis, prescribe treatments, or serve as an emergency response service. Always seek the advice of a qualified healthcare professional.";
@@ -35,6 +36,7 @@ export async function runHealthAlertAnalysis(
   intake: HealthAlertIntakeData,
   geminiClient: GoogleGenAI | null
 ): Promise<HealthAlertAnalysisResponse> {
+  return withAgentSpan('dr-t.health-alert', async () => {
   const startTime = Date.now();
   const sessionId = `HLA-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
@@ -157,5 +159,5 @@ Output concise text.`;
       fhirCompliant: true
     },
     fhirRiskAssessment
-  };
+  };  }, { 'dr_t.module': 'health-alert-mini' });
 }
