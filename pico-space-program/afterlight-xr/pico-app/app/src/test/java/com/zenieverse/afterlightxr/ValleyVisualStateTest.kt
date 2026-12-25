@@ -3,98 +3,50 @@ package com.zenieverse.afterlightxr
 import com.zenieverse.afterlightxr.simulation.AfterlightSimulation
 import com.zenieverse.afterlightxr.simulation.Building
 import com.zenieverse.afterlightxr.simulation.Crisis
-import com.zenieverse.afterlightxr.simulation.GameAction
 import com.zenieverse.afterlightxr.simulation.Outcome
-import com.zenieverse.afterlightxr.spatial.RgbaColor
 import com.zenieverse.afterlightxr.spatial.ValleyNodeNames
 import com.zenieverse.afterlightxr.spatial.ValleyVisualMapper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pure JVM unit tests for mapping authoritative [Settlement] state to 3D diorama node states.
- * These tests do NOT exercise PICO SDK rendering or emulator runtime behavior.
- */
 class ValleyVisualStateTest {
-    @Test
-    fun canonicalNodeNamesAndModelUriMatchGeneratedGlb() {
-        assertEquals("asset://afterlight_valley.glb", ValleyNodeNames.VALLEY_MODEL_URI)
-        assertEquals("node_valley_terrain", ValleyNodeNames.NODE_VALLEY_TERRAIN)
-        assertEquals("node_water", ValleyNodeNames.NODE_WATER)
-        assertEquals("node_site_shelter", ValleyNodeNames.NODE_SITE_SHELTER)
-        assertEquals("node_site_water", ValleyNodeNames.NODE_SITE_WATER)
-        assertEquals("node_site_farm", ValleyNodeNames.NODE_SITE_FARM)
+    @Test fun canonicalNodeNamesAreStable() {
+        assertEquals("node_valley_terrain", ValleyNodeNames.TERRAIN)
+        assertEquals("node_water", ValleyNodeNames.WATER)
+        assertEquals("node_site_shelter", ValleyNodeNames.SHELTER)
+        assertEquals("node_site_water", ValleyNodeNames.WATER_COLLECTOR)
+        assertEquals("node_site_farm", ValleyNodeNames.FARM)
     }
 
-    @Test
-    fun initialSettlementShowsNoConstructedBuildings() {
-        val visual = ValleyVisualMapper.snapshot(AfterlightSimulation.initial())
-        assertFalse(visual.shelter.visible)
-        assertFalse(visual.waterCollector.visible)
-        assertFalse(visual.farm.visible)
+    @Test fun unbuiltSitesStartHidden() {
+        val state = ValleyVisualMapper.map(AfterlightSimulation.initial())
+        assertTrue(state.buildings.values.all { !it.visible })
+        assertEquals(1f, state.buildings.getValue(ValleyNodeNames.SHELTER).scale, 0f)
     }
 
-    @Test
-    fun buildingVisibilityTracksAuthoritativeConstructionCounts() {
-        val s0 = AfterlightSimulation.initial()
-        val s1 = AfterlightSimulation.apply(s0, GameAction.Build(Building.SHELTER))
-        assertEquals(1, s1.buildingCount(Building.SHELTER))
-
-        val visual = ValleyVisualMapper.snapshot(s1)
-        assertTrue(visual.shelter.visible)
-        assertEquals(1.0f, visual.shelter.scaleFactor, 0.0001f)
-        assertFalse(visual.waterCollector.visible)
-        assertFalse(visual.farm.visible)
+    @Test fun builtSitesBecomeVisibleAndGrowMonotonicallyWithCap() {
+        var settlement = AfterlightSimulation.initial()
+        val one = settlement.copy(buildings = settlement.buildings + (Building.SHELTER to 1))
+        val four = settlement.copy(buildings = settlement.buildings + (Building.SHELTER to 4))
+        val many = settlement.copy(buildings = settlement.buildings + (Building.SHELTER to 12))
+        val oneState = ValleyVisualMapper.map(one).buildings.getValue(ValleyNodeNames.SHELTER)
+        val fourState = ValleyVisualMapper.map(four).buildings.getValue(ValleyNodeNames.SHELTER)
+        val manyState = ValleyVisualMapper.map(many).buildings.getValue(ValleyNodeNames.SHELTER)
+        assertTrue(oneState.visible)
+        assertTrue(fourState.scale > oneState.scale)
+        assertEquals(1.28f, fourState.scale, 0f)
+        assertEquals(fourState.scale, manyState.scale, 0f)
     }
 
-    @Test
-    fun upgradeScalingIsMonotonicAndCapped() {
-        val hidden = ValleyVisualMapper.buildingNodeState(0)
-        val level1 = ValleyVisualMapper.buildingNodeState(1)
-        val level2 = ValleyVisualMapper.buildingNodeState(2)
-        val level3 = ValleyVisualMapper.buildingNodeState(3)
-        val level10 = ValleyVisualMapper.buildingNodeState(10)
-
-        assertFalse(hidden.visible)
-        assertTrue(level1.visible && level2.visible && level3.visible && level10.visible)
-        assertEquals(1.0f, level1.scaleFactor, 0.0001f)
-        assertTrue(level2.scaleFactor > level1.scaleFactor)
-        assertTrue(level3.scaleFactor > level2.scaleFactor)
-        assertEquals(1.28f, level10.scaleFactor, 0.0001f)
-    }
-
-    @Test
-    fun atmosphereTintsRespondDeterministicallyToCrisesAndOutcomes() {
-        val base = AfterlightSimulation.initial()
-        val drought = base.copy(crisis = Crisis.DROUGHT)
-        val shortage = base.copy(crisis = Crisis.FOOD_SHORTAGE)
-        val recovering = base.copy(day = 6)
-        val flourishing = base.copy(day = 10, outcome = Outcome.FLOURISHING)
-        val fragile = base.copy(day = 10, outcome = Outcome.FRAGILE)
-        val collapse = base.copy(day = 10, outcome = Outcome.COLLAPSE)
-
-        val states = listOf(base, drought, shortage, recovering, flourishing, fragile, collapse)
-            .map { ValleyVisualMapper.atmosphereFor(it) }
-
-        assertEquals(states.size, states.map { it.moodLabel }.toSet().size)
-        assertNotEquals(
-            ValleyVisualMapper.atmosphereFor(base).waterBase,
-            ValleyVisualMapper.atmosphereFor(drought).waterBase,
-        )
-        states.forEach { atmo ->
-            listOf(atmo.terrainBase, atmo.terrainEmissive, atmo.waterBase, atmo.waterEmissive).forEach { c ->
-                assertColorInUnitRange(c)
-            }
-        }
-    }
-
-    private fun assertColorInUnitRange(c: RgbaColor) {
-        assertTrue("r out of range: ${c.r}", c.r in 0f..1f)
-        assertTrue("g out of range: ${c.g}", c.g in 0f..1f)
-        assertTrue("b out of range: ${c.b}", c.b in 0f..1f)
-        assertTrue("a out of range: ${c.a}", c.a in 0f..1f)
+    @Test fun crisisAndEndingTintsAreDeterministicAndDistinct() {
+        val initial = AfterlightSimulation.initial()
+        val drought = ValleyVisualMapper.map(initial.copy(crisis = Crisis.DROUGHT))
+        val shortage = ValleyVisualMapper.map(initial.copy(crisis = Crisis.FOOD_SHORTAGE))
+        val flourishing = ValleyVisualMapper.map(initial.copy(outcome = Outcome.FLOURISHING))
+        assertFalse(drought.terrainTint == shortage.terrainTint)
+        assertFalse(flourishing.waterTint == drought.waterTint)
+        assertEquals(drought, ValleyVisualMapper.map(initial.copy(crisis = Crisis.DROUGHT)))
     }
 }

@@ -4,6 +4,15 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val generateAfterlightValley by tasks.registering(Exec::class) {
+    val generator = rootProject.file("../tools/generate-valley-glb.mjs")
+    val output = layout.projectDirectory.file("src/main/assets/afterlight_valley.glb")
+    inputs.file(generator)
+    outputs.file(output)
+    workingDir(rootProject.projectDir)
+    commandLine("node", generator.absolutePath)
+}
+
 android {
     namespace = "com.zenieverse.afterlightxr"
     compileSdk = 35
@@ -32,22 +41,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions {
-        jvmTarget = "11"
-    }
-    buildFeatures {
-        compose = true
-    }
-
-    androidResources {
-        noCompress += listOf(".usdz", ".glb")
-    }
+    kotlinOptions { jvmTarget = "11" }
+    buildFeatures { compose = true }
     sourceSets {
         named("main") {
             kotlin.srcDir("../../src/main/kotlin")
+            androidResources { noCompress += listOf(".usdz", ".glb") }
         }
     }
 }
+
+tasks.named("preBuild") { dependsOn(generateAfterlightValley) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
