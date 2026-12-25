@@ -1,141 +1,135 @@
 # AFTERLIGHT: Worlds Reborn — PICO Space Program Submission Draft
 
-**Last verified:** 2026-12-24  
-**Official submission deadline:** February 1, 2027, 12:00 PM Pacific Time  
+**Last verified:** 2026-12-25  
+**Submission deadline:** February 1, 2027, 12:00 PM Pacific Time  
 **Official rules:** https://pico-space-program.devpost.com/rules
 
-> This is a preparation draft, not a submitted Devpost entry. Replace every `[CONFIRM]` field only with verified information. Do not claim emulator/headset runtime validation, video evidence, or eligibility that has not been established.
+> Preparation only — this is not a submitted Devpost entry. It distinguishes CI evidence from PICO runtime evidence. Do not claim a category until its requirements are met.
 
-## Project title
+## Project title and tagline
 
-AFTERLIGHT: Worlds Reborn
+**AFTERLIGHT: Worlds Reborn**  
+Rebuild civilization. Survive the aftermath. Shape humanity's future.
 
-## One-line summary
+## Short description
 
-A native Kotlin PICO Spatial SDK adaptation of a deterministic civilization-survival strategy game, built around a seated spatial valley, live settlement telemetry, resource decisions, crew management, and crisis-driven campaign outcomes.
+A native Kotlin PICO Spatial SDK adaptation of a civilization-survival strategy game, pairing a deterministic ten-day settlement simulation with a seated spatial valley diorama and seven management panels.
 
-## Track
+## Track and category caution
 
-**Best Native Spatial SDK Track Submission (PICO Spatial SDK / Kotlin).**
+**Technical track:** Best Native Spatial SDK Track (PICO Spatial SDK / Kotlin), not Unity.
 
-The project uses the official PICO Spatial SDK 6.3.4 Stage template. Do not submit it under the Unity track.
+**Prize eligibility is not established.** The official rules reserve the main Best/Runner-Up prizes in both tracks for new Projects only, while track Honorable Mentions can include existing emulator or headset projects. Afterlight's source game existed previously as a browser game. The PICO app is a new platform adaptation, but the organizer should confirm in writing how it is classified before the entrant selects any prize category. Do not assume the browser game qualifies as a mobile-app or XR-game port.
 
-## Optional award categories — current recommendation
+- Native Spatial SDK Honorable Mention — Emulator Project: possible only after installation and a real playthrough on the official PICO emulator.
+- Native Spatial SDK Headset Project prizes: not available until deployed and tested on PICO Space Pro; requires a public GitHub repository.
+- Best Use of Frontier Models: do not select until exact model/version and concrete in-project use are confirmed.
+- Best Use of Agentic Workflow: do not select until evidence shows an AI coding agent meaningfully using the PICO development workflow; retain prompts, diffs, human review and verification.
+- Best Mobile App Port / XR Port: do not select on current browser-game provenance.
+- University Cup: only if every team member meets the student/researcher condition.
 
-- **Best Use of Frontier Models:** Do not select until the exact model name/version used in Google AI Studio and any other AI tools is confirmed and the entry can explain the model's concrete contribution.
-- **Best Use of Agentic Workflow:** Do not select based only on AI-assisted prompting. Current evidence confirms Google AI Studio-assisted development and PICO CLI project generation/detection, but does not establish an agent autonomously operating the PICO CLI/build/test loop.
-- **Best Mobile App Port:** Not supported by the current provenance; the source project was a browser game, not an existing iOS/Android app.
-- **Best XR Game Port:** Not supported by the current provenance; the source project was a browser game, not an existing headset XR game.
-- **Headset Project Prizes:** Not eligible at present; no PICO Space Pro deployment has been verified. The public GitHub repository exists, but hardware deployment is still required.
-- **Emulator project awards:** Potentially relevant only after a real run on the official PICO emulator has been completed and recorded.
+## Project description — draft
 
-## Project description (draft)
+AFTERLIGHT: Worlds Reborn brings a civilization-survival strategy loop into a native PICO Spatial SDK Stage. Across a ten-day campaign, players balance five resources — food, water, wood, stone and metal — assign gatherer, builder and grower crews, construct shelter and production structures, and respond to drought and food-shortage crises.
 
-AFTERLIGHT: Worlds Reborn brings a civilization-survival strategy loop into a native PICO Spatial SDK Stage. The player oversees a settlement across a ten-day campaign, balancing five resources — food, water, wood, stone, and metal — while assigning gatherer, builder, and grower crews, constructing shelter and production structures, and responding to drought and food-shortage crises.
+The spatial interface places seven focused management panels around a seated valley diorama. A deterministic Kotlin simulation remains authoritative for resource totals, crew allocation, construction, crises and campaign outcomes. The original procedural low-poly glTF valley is integrated with live settlement state: building nodes appear when structures are built, upgrades affect scale, and crisis/outcome state drives terrain and water material tints.
 
-The spatial interface organizes settlement telemetry in a floating HUD and presents focused command, crisis, site-selection, and event-log panels around a seated valley view. The Kotlin simulation is deterministic and separated from the spatial presentation layer, making core resource, construction, crew, crisis, and ending rules independently testable.
+The PICO adaptation builds on Zenieverse's pre-existing browser-based Afterlight game. The PICO Spatial SDK Stage, Android application, spatial panels, Kotlin session integration, original procedural valley asset and platform build integration are the PICO-specific work. This provenance is disclosed so judges can assess project classification accurately.
 
-The project adapts the user's pre-existing browser-based Afterlight game. The PICO Spatial SDK Stage, Android application layer, spatial HUD/panels, lifecycle-safe session state, and Android build integration were developed for this PICO submission period. The source project's prior existence and the new PICO-specific work are disclosed here; final prize-category eligibility should be confirmed with the organizer.
+## Implemented source features
 
-## Features implemented in source
-
-- Native Kotlin PICO Spatial SDK 6.3.4 Stage project.
-- Floating settlement HUD for FOOD, WATER, WOOD, STONE, METAL, population, action points, health, hope, day, and crisis/condition.
-- Three structures: shelter, water collector, and farm.
-- Three crew roles: gatherer, builder, and grower.
+- PICO Spatial SDK 6.3.4 Stage application, Android/Kotlin.
+- Seven spatial Compose panels for HUD, horizon, commands, Chronicle and settlement sites.
+- Original procedural glTF 2.0 low-poly valley diorama (afterlight_valley.glb).
+- Live scene binding: shelter, water collector and farm visibility; upgrade scale; crisis/outcome terrain and water tints.
+- Five resources; three crew roles; three buildable structures.
 - Drought and food-shortage crisis decisions.
-- Ten-day deterministic campaign with Flourishing, Fragile, and Collapse outcomes.
-- Onboarding, pause/resume, recenter, restart, and event log.
-- Offline-first design; Android manifest has no INTERNET or CAMERA permission.
+- Deterministic ten-day campaign with Flourishing, Fragile and Collapse outcomes.
+- Onboarding, pause/resume, recenter, restart and event log.
+- Offline-first manifest with no INTERNET or CAMERA permission.
 
-## Build and test evidence
+## Verified CI and APK evidence
 
-**Verified in GitHub Actions on 2026-12-24**
-- Workflow: [Afterlight XR Simulation Tests — run #46](https://github.com/Zenieverse/Dr.-T/actions/runs/51543983172)
-- Commit: [`35f175b3f58a3c65eb72a456b0091b2eeb3686eb`](https://github.com/Zenieverse/Dr.-T/commit/35f175b3f58a3c65eb72a456b0091b2eeb3686eb)
-- Deterministic simulation tests: passed.
-- Android `:app:testDebugUnitTest`: passed.
-- Android `:app:assembleDebug`: passed.
-- APK artifact upload: passed.
+**Phase 3 implementation merged:** PR #120  
+https://github.com/Zenieverse/Dr.-T/pull/120  
+Merge commit: b02fec092dcd4840e1890d216cd4a948503eb631
 
-**APK artifact identity**
-- File: `app-debug.apk`
-- Size: 34,328,923 bytes
-- SHA-256: `663fbdf3a82cd4ca61c805b214472d5bf0e9a50de04fa6bd62c55c6c1c8fcca8`
-- GitHub Actions ZIP artifact wrapper: `AfterlightXR-debug-apk` (ID `17751012271`, 13,021,776 bytes, ZIP digest `sha256:b4d551a0426eef7fb54c6d65b48044af0f02009dcf8d69a759ceb1ebaf382a12`)
-- Build type: debug APK, not a signed production release.
+**Phase 3 CI run #68:**  
+https://github.com/Zenieverse/Dr.-T/actions/runs/51741048510  
+Simulation tests passed; Android :app:testDebugUnitTest and :app:assembleDebug passed; debug APK artifact upload passed.
 
-**Not yet verified**
-- Installation or launch on official PICO OS 6 emulator or physical PICO headset.
-- Runtime playthroughs, spatial interaction/input behavior, stability, and performance.
-- Actual screenshots and video.
-- Final custom valley art; `pico-app/app/src/main/assets/box.usdz` (217,200 bytes) is the generated template placeholder mesh and is currently not loaded or referenced by Kotlin code (`valleyRoot` has no `ModelComponent` attached).
+**Documentation correction PR #121:** merged into main  
+https://github.com/Zenieverse/Dr.-T/pull/121  
+Its run #70 also passed simulation and Android build/APK jobs.
 
-Do not describe CI compilation as a successful emulator/headset test.
+**APK from run #68:**
+- Artifact: AfterlightXR-debug-apk, ID 17831770464
+- APK size: 34,399,709 bytes
+- APK SHA-256: 1548c4420842f1fbc168a3fb3c871b4bcf336efb5f2777024fa6bbafcf566189
+- Artifact ZIP digest: sha256:d1e7b7c19cc46a1871b1d9a85d5319f3b879c429521b6cd5bebe3693a7de3c3c
+- Expiry: 2027-01-24
+- Build type: debug APK, not a signed production/store release.
 
-## Testing instructions — draft, incomplete until runtime acceptance
+Post-merge main-branch CI run #71 passed both simulation and Android build/APK jobs: https://github.com/Zenieverse/Dr.-T/actions/runs/51742050988. Its artifact ID is 17831513652; because the 90-day retention change is not yet merged, this particular artifact currently expires 2027-01-24.
 
-1. Download the submitted debug APK attached to the Devpost entry (or from a stable public release link added before submission).
-2. Install it on the official PICO OS 6 emulator or the target PICO device using the official PICO CLI/ADB workflow.
-3. Launch package `com.zenieverse.afterlightxr`.
-4. Verify the Stage opens, the HUD and panels are visible, and the player can gather resources, assign crews, construct an affordable structure, resolve a crisis, advance days, reach an ending, and restart.
-5. Record the actual environment, OS/emulator version, install/launch result, and any known limitations.
+## Runtime status — not yet verified
 
-**This procedure has not yet been executed.** Complete it before claiming the app is working on the target runtime.
+No successful PICO OS 6 official emulator or physical headset installation/launch/playthrough has been recorded. CI compilation and JVM tests do not prove runtime rendering or interaction.
 
-## AI tools and models disclosure — must be completed
+Still to verify on official emulator or PICO Space Pro:
+- Stage launch and valley asset load/fallback.
+- Visibility and legibility of all seven spatial panels.
+- Seated placement, scale, lighting and material tints.
+- Pointer/controller/gaze interaction.
+- Gather, crew assignment, construction, crisis resolution, day advancement, ending and restart.
+- Stability, performance and runtime logs.
 
-Known tools:
-- Google AI Studio — used to generate and revise the PICO Spatial SDK project and implementation.
-- ChatGPT — used for planning, code review, documentation, GitHub repository operations, and CI/submission preparation.
+## Testing instructions — execute on supported PICO runtime
 
-Exact model names/versions:
-- Google AI Studio model: `models/gemini-4-hydrogen` observed for the 2026-12-24 final submission readiness audit session only — **[CONFIRM exact model identifier(s) used in earlier AI Studio build sessions; do not assume all sessions used this model]**
-- ChatGPT model(s): **[CONFIRM models actually used during the development period; do not assume all sessions used the current model]**
-- Other AI models/tools: **[LIST only if actually used; otherwise write “None”]**
+1. Download the exact APK attached to the eventual Devpost submission or a stable public release.
+2. Install using the official PICO emulator/device workflow (ADB/official PICO tooling).
+3. Launch package com.zenieverse.afterlightxr, activity .platform.LaunchActivity.
+4. Confirm Stage launch, valley visibility and all seven panels.
+5. Play a representative loop: gather resources, reassign crews, construct a structure, resolve a crisis, advance days, reach an ending, restart.
+6. Record runtime target, OS/runtime version, APK SHA-256, date, install/launch result, test cases, failures and logs.
 
-PICO CLI:
-- `@picoxr/pico-cli@1.0.1` was used to generate/detect/configure the official Spatial Stage project. This alone does not establish that an autonomous agent ran the full CLI build/test loop.
+**This runtime procedure has not yet been executed.**
 
-## Existing project and IP disclosure
+## AI tools and models — truthful disclosure required
 
-The underlying Afterlight game concept and core game mechanics derive from the creator's pre-existing browser game in the Zenieverse/Dr.-T repository. The PICO Spatial SDK adaptation is new work for the PICO submission period. The entrant should explain exactly which simulation logic was reused and which PICO-specific scene, UI, session, build, and testing work was added.
+Known development assistance:
+- Google AI Studio: used by the project owner for PICO Spatial SDK implementation/build prompts. Exact model identifiers and dated session evidence must be confirmed from actual AI Studio history/export.
+- ChatGPT: planning, code review, GitHub repository operations, documentation, CI review and submission preparation. Preserve exact model/date details if the category requires them.
+- GitHub Actions: automated deterministic tests, Android unit tests, Android compile and debug APK artifact upload.
+- PICO CLI: repository records @picoxr/pico-cli@1.0.1 for project generation/detection. Do not claim an AI agent autonomously ran PICO CLI build/deploy/test unless actual logs prove it.
 
-The official rules distinguish new projects from existing projects and reserve some awards for existing mobile/XR ports. Because the source project was browser-based, do not assume that it automatically qualifies as a mobile-app port or XR-game port. Request written category guidance from the organizer.
+Do not invent model names, prompt logs, CLI output or agent autonomy. Best Use of Frontier Models and Best Use of Agentic Workflow remain unselected until their evidence gates are met.
 
-## Eligibility — blocking confirmation
+## Eligibility and team representation — blocking
 
-The official eligible-country list does not include Vietnam. A Vietnam-based creator may participate as a **Non-Eligible Team Member** only if the team has a real, consenting, authorized Representative who is an Eligible Individual under the rules. The Representative must submit the entry. Prize money and finale travel are awarded only to eligible team members.
+The official eligible-country list does not include Vietnam. A Vietnam-based participant may contribute as a Non-Eligible Team Member only if a real, consenting, authorized team Representative is an Eligible Individual under the rules. The Representative must submit the entry. Prizes are awarded only to eligible team members.
 
-- Eligible Representative: **[CONFIRM real person, country of residence, consent, and authorization]**
-- Team name and membership: **[CONFIRM]**
-- Written organizer guidance on project classification: **[REQUEST / RECORD RESPONSE]**
+- Authorized eligible Representative: **[real consenting person; confirm residence and eligibility]**
+- Team name/members: **[confirm]**
+- Written organizer confirmation of project classification: **[request and record response]**
 
-Do not invent or borrow a representative or misstate residency.
+Never borrow a person's identity, misstate residence or submit as an ineligible representative.
 
-## Required final assets
+## Final submission checklist
 
-- [x] Public GitHub repository and source tree.
-- [x] CI-built Android debug APK artifact.
-- [x] English project README, architecture, and verification report.
-- [ ] Downloadable APK attached to Devpost or hosted at a stable public URL.
-- [ ] Official emulator or headset installation/launch acceptance.
-- [ ] Real runtime screenshots.
-- [ ] Public YouTube demo video under 3 minutes, showing actual running project footage.
-- [ ] Final testing instructions and known limitations.
-- [ ] Exact AI tool/model disclosure.
+- [x] Public GitHub repository.
+- [x] Root MIT license.
+- [x] Native PICO Spatial SDK source and build instructions.
+- [x] Phase 3 CI simulation tests and Android build passed.
+- [x] Debug APK artifact produced and checksum recorded.
+- [x] Post-merge main run #71 passed both jobs; artifact uploaded (retention update pending).
+- [ ] APK attached to Devpost or hosted at stable public URL, unchanged through winner announcement.
+- [ ] Official PICO emulator or Space Pro install/launch/playthrough.
+- [ ] Real screenshots from actual PICO runtime.
+- [ ] Public YouTube demo under 3 minutes showing actual app running on PICO Platform or official emulator.
+- [ ] Exact AI tool/model disclosures supported by records.
+- [ ] Organizer's written category/provenance clarification.
 - [ ] Eligible Representative and team authorization confirmed.
-- [ ] Written organizer clarification on browser-game provenance/category eligibility.
-- [ ] Devpost entry completed and submitted by the authorized Representative.
+- [ ] Authorized Representative completes and submits Devpost form.
 
-## Organizer contact
-
-hello@picospaceprogram.com
-
-## Official references
-
-- Hackathon: https://pico-space-program.devpost.com/
-- Official rules: https://pico-space-program.devpost.com/rules
-- Schedule: https://pico-space-program.devpost.com/details/dates
-- PICO CLI: https://developer.picoxr.com/document/pico-cli/quickstart-common/
-- PICO Spatial SDK: https://developer.picoxr.com/document/spatial-sdk/overview/?v=6.3.x
+Organizer: hello@picospaceprogram.com
