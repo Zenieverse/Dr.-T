@@ -70,7 +70,7 @@ Its run #70 also passed simulation and Android build/APK jobs.
 - Expiry: 2027-01-24
 - Build type: debug APK, not a signed production/store release.
 
-Post-merge main-branch CI run #71 was still running at the time of this draft refresh; update only after final verification.
+Post-merge main-branch CI run #71 passed both simulation and Android build/APK jobs: https://github.com/Zenieverse/Dr.-T/actions/runs/51742050988. Its artifact ID is 17831513652; because the 90-day retention change is not yet merged, this particular artifact currently expires 2027-01-24.
 
 ## Runtime status — not yet verified
 
@@ -122,7 +122,7 @@ Never borrow a person's identity, misstate residence or submit as an ineligible 
 - [x] Native PICO Spatial SDK source and build instructions.
 - [x] Phase 3 CI simulation tests and Android build passed.
 - [x] Debug APK artifact produced and checksum recorded.
-- [ ] Post-merge main run #71 final result recorded.
+- [x] Post-merge main run #71 passed both jobs; artifact uploaded (retention update pending).
 - [ ] APK attached to Devpost or hosted at stable public URL, unchanged through winner announcement.
 - [ ] Official PICO emulator or Space Pro install/launch/playthrough.
 - [ ] Real screenshots from actual PICO runtime.
