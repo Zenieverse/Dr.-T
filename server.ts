@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/node';
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -26,6 +27,28 @@ try {
   }
 } catch {
   // ignore
+}
+
+// Initialize before loading server.impl.ts or the bundled Google GenAI client.
+// AI input/output and inferred user information are intentionally excluded.
+const sentryDsn = (process.env.SENTRY_DSN || '').trim();
+if (sentryDsn) {
+  const configuredRate = Number(process.env.SENTRY_TRACES_SAMPLE_RATE);
+  const tracesSampleRate = Number.isFinite(configuredRate)
+    ? Math.max(0, Math.min(1, configuredRate))
+    : (process.env.NODE_ENV === 'production' ? 0.1 : 1.0);
+
+  Sentry.init({
+    dsn: sentryDsn,
+    environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'development',
+    tracesSampleRate,
+    sendDefaultPii: false,
+    dataCollection: {
+      userInfo: false,
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+    },
+  });
 }
 
 if (fs.existsSync(bundlePath) && process.env.npm_lifecycle_event !== 'dev') {
