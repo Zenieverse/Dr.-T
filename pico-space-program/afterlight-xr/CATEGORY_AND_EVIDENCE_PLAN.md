@@ -3,7 +3,7 @@
 **Status date:** 2026-12-25  
 **Repository:** Zenieverse/Dr.-T (public)  
 **Main implementation:** PR #120 merged; documentation correction PR #121 merged.  
-**Build evidence:** GitHub Actions run #68 passed simulation and Android build/APK jobs; PR run #70 passed the same jobs. Main-branch post-merge run #71 was still in progress at last check.  
+**Build evidence:** GitHub Actions run #68 passed simulation and Android build/APK jobs; PR run #70 passed the same jobs. Main-branch post-merge run #71 passed simulation and Android build/APK jobs.  
 **Runtime:** no official PICO emulator or physical PICO Space Pro run verified.
 
 ## Current project classification
@@ -40,6 +40,7 @@ Do not assume a browser-game source automatically qualifies as an existing mobil
 - Run #68: https://github.com/Zenieverse/Dr.-T/actions/runs/51741048510 — simulation tests, Android unit tests, assembleDebug and APK upload passed.
 - PR #121 merged: https://github.com/Zenieverse/Dr.-T/pull/121
 - PR #121 run #70: https://github.com/Zenieverse/Dr.-T/actions/runs/51741615606 — simulation and Android build/APK jobs passed.
+- Main run #71: https://github.com/Zenieverse/Dr.-T/actions/runs/51742050988 — both jobs passed; artifact ID 17831513652 (currently 30-day retention, expiry 2027-01-24; 90-day workflow update pending).
 - Debug APK SHA-256: 1548c4420842f1fbc168a3fb3c871b4bcf336efb5f2777024fa6bbafcf566189.
 - Root MIT license exists.
 - No runtime emulator/headset evidence yet.
@@ -50,7 +51,7 @@ Do not assume a browser-game source automatically qualifies as an existing mobil
 - [x] Root MIT license.
 - [x] Kotlin/PICO Spatial SDK source, generated valley asset, build and test instructions.
 - [x] CI debug APK artifact.
-- [ ] Verify post-merge main CI run #71.
+- [x] Post-merge main CI run #71 passed both jobs.
 - [ ] Stable public APK URL or Devpost attachment; preserve exact APK unchanged until winner announcement.
 - [ ] Official PICO emulator or Space Pro install/launch.
 - [ ] Gameplay acceptance test: gather, crew assignment, construction, crisis, day advancement, ending and restart.
