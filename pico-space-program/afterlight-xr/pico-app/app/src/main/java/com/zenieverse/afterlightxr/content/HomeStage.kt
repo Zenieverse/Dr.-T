@@ -9,9 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.core.ecs.Entity
-import com.pico.spatial.core.ecs.TransformComponent
-import com.pico.spatial.core.math.EulerAngles
-import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.zenieverse.afterlightxr.simulation.Building
 import com.zenieverse.afterlightxr.simulation.GameAction
@@ -47,9 +44,8 @@ fun HomeStage() {
     SpatialView(
         modifier = Modifier.size(2200.dp, 1400.dp),
         initial = { content, attachments ->
-            // Keep a dedicated scene root: the loaded GLB is its child, allowing the
-            // controller to resolve and update named model nodes without reparenting
-            // an entity to itself. The fallback preserves all seven playable panels.
+            // The empty root remains owned by the controller even if the GLB cannot
+            // load. This keeps attachment transforms active for the seven-panel fallback.
             val valleyRoot = Entity()
             sceneController.attachRoot(valleyRoot)
 
@@ -62,10 +58,10 @@ fun HomeStage() {
             if (valleyModel != null) {
                 sceneController.attachLoadedValleyModel(valleyModel)
                 content.addEntity(valleyRoot)
-            } else {
-                // Keep the empty root out of the scene when the model is unavailable.
-                sceneController.dispose()
             }
+            // On failure, do not add the empty valley root and do not dispose the
+            // controller: registerAnchor() must still position every Compose panel.
+            // DisposableEffect performs final cleanup when the Stage leaves composition.
 
             attachments.entity(ATTACHMENT_HORIZON)?.let { entity ->
                 sceneController.registerAnchor(entity, ValleySpatialLayout.HORIZON_BACKDROP_POSITION)
