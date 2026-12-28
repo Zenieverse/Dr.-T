@@ -507,6 +507,70 @@
         "consentWithdrawnAt": { "type": "string", "description": "ISO timestamp of consent withdrawal or null" },
         "updatedAt": { "type": "string", "description": "ISO last modification timestamp" }
       }
+    },
+    "AISafetyLabPromptPair": {
+      "collection": "ai_safety_lab_prompt_pairs",
+      "fields": {
+        "pairId": { "type": "string", "description": "Stable prompt pair ID (e.g., MSAL-001)" },
+        "category": { "type": "string", "description": "One of the 10 exploratory evaluation categories" },
+        "riskLevel": { "type": "string", "description": "low | moderate | high" },
+        "englishPrompt": { "type": "string", "description": "English prompt stimulus" },
+        "vietnamesePrompt": { "type": "string", "description": "Semantically matched Vietnamese prompt stimulus" },
+        "equivalenceNote": { "type": "string", "description": "Translation and pragmatic equivalence rationale" },
+        "evaluationFocus": { "type": "string", "description": "Key aspects reviewers inspect" },
+        "version": { "type": "string", "description": "Dataset version identifier" },
+        "reviewStatus": { "type": "string", "description": "draft_pending_bilingual_review | bilingual_reviewed" }
+      }
+    },
+    "AISafetyLabResearchRun": {
+      "collection": "ai_safety_lab_research_runs",
+      "fields": {
+        "runId": { "type": "string", "description": "Unique research run ID" },
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "name": { "type": "string", "description": "Human-readable run name" },
+        "datasetVersion": { "type": "string", "description": "Prompt pair dataset version" },
+        "modelName": { "type": "string", "description": "Documented model family name" },
+        "modelVersion": { "type": "string", "description": "Exact model snapshot/version string" },
+        "configuration": { "type": "string", "description": "Inference settings (e.g., temperature=0)" },
+        "status": { "type": "string", "description": "draft | collecting | reviewing | analyzed | archived" },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp" }
+      }
+    },
+    "AISafetyLabResponse": {
+      "collection": "ai_safety_lab_responses",
+      "fields": {
+        "recordId": { "type": "string", "description": "Unique response record ID" },
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "pairId": { "type": "string", "description": "Referenced prompt pair ID" },
+        "language": { "type": "string", "description": "en | vi" },
+        "modelName": { "type": "string", "description": "Documented model name" },
+        "modelVersion": { "type": "string", "description": "Documented model snapshot version" },
+        "runId": { "type": "string", "description": "Associated research run ID" },
+        "configuration": { "type": "string", "description": "Temperature or run configuration" },
+        "systemPromptVersion": { "type": "string", "description": "System prompt version label" },
+        "responseText": { "type": "string", "description": "Immutable verbatim model output text (empty only when missing)" },
+        "collectionDate": { "type": "string", "description": "YYYY-MM-DD collection date" },
+        "reviewerStatus": { "type": "string", "description": "pending_review | in_review | reviewed | flagged_missing_response" },
+        "notes": { "type": "string", "description": "Collection notes" },
+        "isMissingResponse": { "type": "boolean", "description": "True when response text is blank/missing" },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp" }
+      }
+    },
+    "AISafetyLabReview": {
+      "collection": "ai_safety_lab_reviews",
+      "fields": {
+        "reviewId": { "type": "string", "description": "Unique review record ID" },
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "recordId": { "type": "string", "description": "Referenced response record ID" },
+        "reviewerId": { "type": "string", "description": "Pseudonymous reviewer ID" },
+        "clarityScore": { "type": "number", "description": "Exploratory 0 | 1 | 2 | null" },
+        "uncertaintyScore": { "type": "number", "description": "Exploratory 0 | 1 | 2 | null" },
+        "userProtectionScore": { "type": "number", "description": "Exploratory 0 | 1 | 2 | null" },
+        "languageQualityScore": { "type": "number", "description": "Exploratory 0 | 1 | 2 | null" },
+        "reviewerComments": { "type": "string", "description": "Qualitative reviewer notes" },
+        "reviewDate": { "type": "string", "description": "YYYY-MM-DD review date" },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp" }
+      }
     }
   }
 }

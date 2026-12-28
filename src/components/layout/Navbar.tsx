@@ -47,7 +47,8 @@ import {
   TrendingUp,
   Menu,
   X,
-  Sprout
+  Sprout,
+  Scale
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -161,6 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'clawops', label: '🦞 ClawOps', icon: <Bot className="w-4 h-4 text-cyan-500" />, badge: 'OpenClaw' },
     { id: 'afterlight', label: '🌅 Afterlight', icon: <Sun className="w-4 h-4 text-amber-500" />, badge: 'Horizon 2026' },
     { id: 'morphotwin', label: 'MorphoTwin OS', icon: <Layers className="w-4 h-4 text-cyan-600" />, badge: '4D Bioprint' },
+    { id: 'aisafetylab', label: 'AI Safety Lab', icon: <Scale className="w-4 h-4 text-teal-700" />, badge: 'EN · VI' },
     { id: 'gcp', label: 'Google Cloud & Firestore', icon: <Cloud className="w-4 h-4 text-sky-500" />, badge: 'GCP' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-slate-400" /> },
   ];
@@ -533,6 +535,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   return 'bg-gradient-to-r from-amber-600 to-emerald-700 text-white shadow-md shadow-amber-500/25 ring-1 ring-amber-300/50';
                 case 'morphotwin':
                   return 'bg-slate-900 text-white shadow-md shadow-slate-900/25 ring-1 ring-cyan-400/50';
+                case 'aisafetylab':
+                  return 'bg-slate-900 text-white shadow-md shadow-slate-900/25 ring-1 ring-teal-400/50';
                 case 'settings':
                   return 'bg-gradient-to-r from-slate-600 to-slate-700 text-white shadow-md shadow-slate-500/20';
                 default:

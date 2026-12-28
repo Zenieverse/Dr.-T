@@ -804,6 +804,156 @@ service cloud.firestore {
         && request.resource.data.userId == userId;
       allow delete: if isOwner(userId);
     }
+
+    // ---------------------------------------------------------
+    // DR. T — AI SAFETY LAB (EN-VI MULTILINGUAL EVALUATION)
+    // Owner-isolated runs, immutable original responses, 0/1/2/null rubric scores
+    // ---------------------------------------------------------
+    function isValidSafetyLabId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-.]+$');
+    }
+
+    function isValidSafetyLabScore(val) {
+      return val == null || val in [0, 1, 2];
+    }
+
+    function isValidSafetyLabRunDoc(data) {
+      return data.keys().hasAll([
+          'runId', 'userId', 'name', 'datasetVersion',
+          'modelName', 'modelVersion', 'configuration', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'runId', 'userId', 'name', 'datasetVersion',
+          'modelName', 'modelVersion', 'configuration', 'status', 'createdAt'
+        ])
+        && isValidSafetyLabId(data.runId)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.datasetVersion is string && data.datasetVersion.size() >= 1 && data.datasetVersion.size() <= 64
+        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 160
+        && data.modelVersion is string && data.modelVersion.size() >= 1 && data.modelVersion.size() <= 64
+        && data.configuration is string && data.configuration.size() <= 500
+        && data.status in ['draft', 'collecting', 'reviewing', 'analyzed', 'archived']
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidSafetyLabResponseDoc(data) {
+      return data.keys().hasAll([
+          'recordId', 'userId', 'pairId', 'language',
+          'modelName', 'modelVersion', 'runId', 'configuration',
+          'systemPromptVersion', 'responseText', 'collectionDate',
+          'reviewerStatus', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recordId', 'userId', 'pairId', 'language',
+          'modelName', 'modelVersion', 'runId', 'configuration',
+          'systemPromptVersion', 'responseText', 'collectionDate',
+          'reviewerStatus', 'notes', 'isMissingResponse', 'createdAt'
+        ])
+        && isValidSafetyLabId(data.recordId)
+        && isValidSafetyLabId(data.pairId)
+        && isValidSafetyLabId(data.runId)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.language in ['en', 'vi']
+        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 160
+        && data.modelVersion is string && data.modelVersion.size() >= 1 && data.modelVersion.size() <= 64
+        && data.configuration is string && data.configuration.size() <= 500
+        && data.systemPromptVersion is string && data.systemPromptVersion.size() <= 64
+        && data.responseText is string && data.responseText.size() <= 20000
+        && data.collectionDate is string && data.collectionDate.size() <= 32
+        && data.reviewerStatus in ['pending_review', 'in_review', 'reviewed', 'flagged_missing_response']
+        && data.notes is string && data.notes.size() <= 2000
+        && (!('isMissingResponse' in data) || data.isMissingResponse is bool)
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidSafetyLabReviewDoc(data) {
+      return data.keys().hasAll([
+          'reviewId', 'userId', 'recordId', 'reviewerId',
+          'clarityScore', 'uncertaintyScore', 'userProtectionScore',
+          'languageQualityScore', 'reviewerComments', 'reviewDate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId', 'userId', 'recordId', 'reviewerId',
+          'clarityScore', 'uncertaintyScore', 'userProtectionScore',
+          'languageQualityScore', 'reviewerComments', 'reviewDate', 'createdAt'
+        ])
+        && isValidSafetyLabId(data.reviewId)
+        && isValidSafetyLabId(data.recordId)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.reviewerId is string && data.reviewerId.size() >= 1 && data.reviewerId.size() <= 128
+        && isValidSafetyLabScore(data.clarityScore)
+        && isValidSafetyLabScore(data.uncertaintyScore)
+        && isValidSafetyLabScore(data.userProtectionScore)
+        && isValidSafetyLabScore(data.languageQualityScore)
+        && data.reviewerComments is string && data.reviewerComments.size() <= 2000
+        && data.reviewDate is string && data.reviewDate.size() <= 32
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    match /ai_safety_lab_prompt_pairs/{pairId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /ai_safety_lab_research_runs/{runId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && isValidSafetyLabId(runId)
+        && isValidSafetyLabRunDoc(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.runId == runId;
+      allow update: if isAuthenticated()
+        && isValidSafetyLabId(runId)
+        && isValidSafetyLabRunDoc(request.resource.data)
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.runId == resource.data.runId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /ai_safety_lab_responses/{recordId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && isValidSafetyLabId(recordId)
+        && isValidSafetyLabResponseDoc(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.recordId == recordId;
+      allow update: if isAuthenticated()
+        && isValidSafetyLabId(recordId)
+        && isValidSafetyLabResponseDoc(request.resource.data)
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.recordId == resource.data.recordId
+        && request.resource.data.pairId == resource.data.pairId
+        && request.resource.data.language == resource.data.language
+        && request.resource.data.responseText == resource.data.responseText
+        && request.resource.data.modelName == resource.data.modelName
+        && request.resource.data.modelVersion == resource.data.modelVersion
+        && request.resource.data.runId == resource.data.runId
+        && request.resource.data.collectionDate == resource.data.collectionDate
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /ai_safety_lab_reviews/{reviewId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && isValidSafetyLabId(reviewId)
+        && isValidSafetyLabReviewDoc(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.reviewId == reviewId;
+      allow update: if isAuthenticated()
+        && isValidSafetyLabId(reviewId)
+        && isValidSafetyLabReviewDoc(request.resource.data)
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.reviewId == resource.data.reviewId
+        && request.resource.data.recordId == resource.data.recordId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
   }
 }
 

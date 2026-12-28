@@ -28,8 +28,16 @@ try {
   // ignore
 }
 
-if (fs.existsSync(bundlePath) && process.env.npm_lifecycle_event !== 'dev') {
-  require(bundlePath);
+const rootBundlePath = path.join(process.cwd(), 'server.cjs');
+
+if (process.env.npm_lifecycle_event !== 'dev') {
+  if (fs.existsSync(bundlePath)) {
+    require(bundlePath);
+  } else if (fs.existsSync(rootBundlePath)) {
+    require(rootBundlePath);
+  } else {
+    await import('./server.impl.ts');
+  }
 } else {
   await import('./server.impl.ts');
 }

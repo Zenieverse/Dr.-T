@@ -88,6 +88,7 @@ import { ClawOpsModule } from './components/clawops/ClawOpsModule';
 import { VitalGardenApp } from './components/vitalgarden/VitalGardenApp';
 import { AfterlightGame } from './afterlight/ui/AfterlightGame';
 import { MorphoTwinApp } from './components/morphotwin/MorphoTwinApp';
+import { AISafetyLabPage } from './modules/aisafetylab/AISafetyLabPage';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -111,6 +112,7 @@ export function App() {
           if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(queryTab)) return 'vitalgarden';
           if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(queryTab)) return 'afterlight';
           if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(queryTab)) return 'morphotwin';
+          if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(queryTab)) return 'aisafetylab';
           return queryTab as NavTab;
         }
 
@@ -132,6 +134,7 @@ export function App() {
           if (['clawops', 'openclaw', 'claw-ops'].includes(raw)) return 'clawops';
           if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) return 'vitalgarden';
           if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) return 'morphotwin';
+          if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) return 'aisafetylab';
           return raw as NavTab;
         }
       }
@@ -221,6 +224,8 @@ export function App() {
         targetTab = 'afterlight';
       } else if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) {
         targetTab = 'morphotwin';
+      } else if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) {
+        targetTab = 'aisafetylab';
       }
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
@@ -758,6 +763,10 @@ export function App() {
 
         {activeTab === 'morphotwin' && (
           <MorphoTwinApp />
+        )}
+
+        {activeTab === 'aisafetylab' && (
+          <AISafetyLabPage />
         )}
 
         {activeTab === 'gcp' && (

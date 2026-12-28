@@ -55,7 +55,8 @@ import {
   Glasses,
   Sunrise,
   TrendingUp,
-  Sprout
+  Sprout,
+  Scale
 } from 'lucide-react';
 
 interface CommandPaletteProps {
@@ -127,6 +128,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           icon: <FlaskConical className="w-4 h-4 text-cyan-600" />,
           action: () => {
             setActiveTab('morphotwin');
+            onClose();
+          }
+        }
+      ]
+    },
+    {
+      category: 'AI Safety Lab (Multilingual EN–VI Evaluation)',
+      items: [
+        {
+          label: 'AI Safety Lab — Prompt Pairs, Manual Response Log, 0–2 Review & Comparison',
+          icon: <Scale className="w-4 h-4 text-teal-700" />,
+          action: () => {
+            setActiveTab('aisafetylab');
             onClose();
           }
         }

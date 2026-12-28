@@ -6963,15 +6963,21 @@ async function setupApp() {
 
   const distPath = path.join(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
-  const isDev =
-    (process.env.npm_lifecycle_event === 'dev' || process.argv.includes('--port')) &&
-    process.env.NODE_ENV !== 'production';
-  const isProduction = !isDev && (
+  const isDevSandbox = Boolean(process.env.K_SERVICE?.startsWith('ais-dev-'));
+  const isExplicitProd =
     process.env.NODE_ENV === 'production' ||
-    Boolean(process.env.K_SERVICE) ||
-    PORT !== 3000 ||
-    hasDist
-  );
+    (Boolean(process.env.K_SERVICE) && !isDevSandbox);
+  const isDev =
+    !isExplicitProd &&
+    (process.env.npm_lifecycle_event === 'dev' ||
+      process.argv.includes('--port') ||
+      process.env.NODE_ENV === 'development' ||
+      isDevSandbox ||
+      !hasDist);
+  const isProduction =
+    !isDev &&
+    hasDist &&
+    (isExplicitProd || PORT !== 3000 || hasDist);
 
   const httpServer = http.createServer(app);
 

@@ -1,0 +1,29 @@
+name: Evaluation Protocol / Rubric Improvement
+description: Propose updates to scoring anchors, metadata fields, or reproducibility procedures.
+title: "[Protocol]: "
+labels: ["protocol", "research-design"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Scoring rubric (clarity / uncertainty / user protection / language quality)
+        - Collection protocol / counterbalancing
+        - Model version & metadata tracking
+        - Statistical / disagreement reporting
+        - Ethics & privacy protections
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed Change & Rationale
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoff
+    attributes:
+      label: Potential Trade-offs or Breaking Schema Changes
+    validations:
+      required: false

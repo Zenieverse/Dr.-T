@@ -50,6 +50,7 @@ export type NavTab =
   | 'clawops'
   | 'afterlight'
   | 'morphotwin'
+  | 'aisafetylab'
   | 'gcp'
   | 'settings';
 

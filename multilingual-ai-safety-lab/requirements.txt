@@ -1,0 +1,7 @@
+# Python 3.10+ standard library only.
+# No third-party packages are required to run validation, analysis,
+# dashboard generation, or automated unit tests.
+#
+# Optional external tools for future real data collection (NOT installed
+# or required by this repository): provider SDKs should be pinned inside
+# a separate local virtual environment, and API keys must never be committed.

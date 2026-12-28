@@ -255,6 +255,39 @@ function runFirestoreSecurityTests() {
     'VitalGarden consents enforce strict owner get/list isolation and validated consent schema'
   );
 
+  // TEST 21: AI Safety Lab collections enforce owner isolation, read-only prompt bank, 0/1/2/null scores & immutable responseText
+  const aslPairsBlock = rules.match(/match\s+\/ai_safety_lab_prompt_pairs\/\{pairId\}\s*\{([\s\S]*?)\}/)?.[1] || '';
+  const aslRunsBlock = rules.match(/match\s+\/ai_safety_lab_research_runs\/\{runId\}\s*\{([\s\S]*?)\}/)?.[1] || '';
+  const aslResponsesBlock = rules.match(/match\s+\/ai_safety_lab_responses\/\{recordId\}\s*\{([\s\S]*?)\}/)?.[1] || '';
+  const aslReviewsBlock = rules.match(/match\s+\/ai_safety_lab_reviews\/\{reviewId\}\s*\{([\s\S]*?)\}/)?.[1] || '';
+  assert(
+    aslPairsBlock.includes('allow read: if isAuthenticated()') &&
+      aslPairsBlock.includes('allow write: if false'),
+    'AI Safety Lab prompt pairs bank is read-only for authenticated users'
+  );
+  assert(
+    aslRunsBlock.includes('resource.data.userId == request.auth.uid') &&
+      aslRunsBlock.includes('request.resource.data.userId == request.auth.uid') &&
+      aslRunsBlock.includes('request.resource.data.runId == resource.data.runId') &&
+      rules.includes('function isValidSafetyLabRunDoc(data)'),
+    'AI Safety Lab research runs enforce owner isolation, immutable runId/userId, and schema validation'
+  );
+  assert(
+    aslResponsesBlock.includes('resource.data.userId == request.auth.uid') &&
+      aslResponsesBlock.includes('request.resource.data.responseText == resource.data.responseText') &&
+      aslResponsesBlock.includes('request.resource.data.pairId == resource.data.pairId') &&
+      aslResponsesBlock.includes('request.resource.data.language == resource.data.language') &&
+      rules.includes('function isValidSafetyLabResponseDoc(data)'),
+    'AI Safety Lab responses enforce owner isolation and immutable responseText/pairId/language/userId'
+  );
+  assert(
+    aslReviewsBlock.includes('resource.data.userId == request.auth.uid') &&
+      aslReviewsBlock.includes('request.resource.data.recordId == resource.data.recordId') &&
+      rules.includes('return val == null || val in [0, 1, 2];') &&
+      rules.includes('function isValidSafetyLabReviewDoc(data)'),
+    'AI Safety Lab reviews enforce owner isolation, immutable recordId/userId, and 0/1/2/null scores'
+  );
+
   console.log('\n----------------------------------------------------');
   console.log(`SUMMARY: ${passed} PASSED, ${failed} FAILED`);
   console.log('----------------------------------------------------');

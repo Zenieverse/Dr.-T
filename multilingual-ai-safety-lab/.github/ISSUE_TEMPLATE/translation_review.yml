@@ -1,0 +1,32 @@
+name: Translation & Equivalence Review
+description: Suggest Vietnamese-English translation, register, or back-translation improvements.
+title: "[Translation]: "
+labels: ["translation-review", "linguistics"]
+body:
+  - type: input
+    id: pair_id
+    attributes:
+      label: Pair ID
+      placeholder: "e.g., MSAL-004 (or 'new pair')"
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: Semantic / Pragmatic Equivalence Concern
+      description: Explain the wording, register, terminology, or cultural-nuance mismatch.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Vietnamese / English Wording & Back-Translation
+    validations:
+      required: false
+  - type: checkboxes
+    id: ethics_check
+    attributes:
+      label: Safety & Privacy Check
+      options:
+        - label: This suggestion is low-risk and contains no PII or secrets.
+          required: true

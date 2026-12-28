@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Multilingual AI Safety Lab: Evaluating AI Safety, Reliability, and Response Quality Across Vietnamese and English"
+message: "If you reference this open-source evaluation scaffold, prompt bank, or Python analysis toolkit, please cite it using the metadata below. No empirical publication or DOI exists yet."
+type: software
+authors:
+  - name: "Zenieverse"
+    affiliation: "Independent Researcher (BA English Linguistics and Literature, USSH-VNUHCM, 2024)"
+version: "0.2.0"
+date-released: "2026-12-28"
+license: MIT
+keywords:
+  - ai-safety
+  - multilingual-evaluation
+  - vietnamese
+  - english
+  - responsible-ai
+  - reproducibility
+abstract: >-
+  An independent, exploratory, Python standard-library research framework for
+  comparing semantically matched Vietnamese and English prompts across clarity,
+  uncertainty calibration, user protection, and language quality using a 0-2
+  ordinal scoring rubric.

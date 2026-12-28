@@ -1,0 +1,25 @@
+name: Bug Report
+description: Report an issue with validation, analysis, dashboard generation, or tests.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps / Command to Reproduce
+      placeholder: "python3 src/analyze.py --prompts ... --responses ..."
+    validations:
+      required: true
+  - type: input
+    id: python_version
+    attributes:
+      label: Python Version
+      placeholder: "e.g., Python 3.11.2"
+    validations:
+      required: true
