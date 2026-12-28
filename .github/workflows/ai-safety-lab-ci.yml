@@ -40,3 +40,26 @@ jobs:
 
       - name: Generate report on template data
         run: python3 -m src.report --output /tmp/msal-ci/evaluation_report.md
+
+  drt-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Dr. T dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run AI Safety Lab module tests
+        run: npm run test:aisafetylab
+
+      - name: Run Firestore rules regression tests
+        run: npx tsx scripts/test-firestore-security-rules.ts
+
+      - name: Run TypeScript checks
+        run: npm run lint
