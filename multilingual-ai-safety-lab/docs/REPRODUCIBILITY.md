@@ -46,7 +46,7 @@ python3 -m src.report --prompts data/prompt_pairs.csv --responses data/responses
 This project is designed to remain editable and inspectable from an iPad without requiring local compilation tools:
 - **Edit CSVs & Markdown** directly in GitHub web / GitHub Mobile / Google AI Studio.
 - **Sync via GitHub Sync** in Google AI Studio when available — always confirm the resulting commit SHA on GitHub before assuming changes are published.
-- **Run automated checks via GitHub Actions** (`.github/workflows/ci.yml`) whenever pushing or opening a pull request on GitHub, giving verified Python 3.11 validation and unit-test results straight in the browser.
+- **Run automated checks via GitHub Actions** (`.github/workflows/ai-safety-lab-ci.yml` at the Dr. T repository root; the workflow runs the Python project from its subdirectory) whenever pushing or opening a pull request on GitHub, giving verified Python 3.11 validation and unit-test results straight in the browser.
 - **Inspect generated reports** directly in Markdown on GitHub, or open `dashboard/index.html` locally when viewing snapshots.
 
 ## 5. Secrets Hygiene
