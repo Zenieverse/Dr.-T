@@ -109,6 +109,7 @@ import { registerCareCueRoutes } from './even-g2-carecue/server';
 import { registerZenTownRoutes } from './reddit-games/zen-town-rise-and-shine/server/expressRouter';
 import { registerCmcRoutes } from './src/server/cmc/cmcRouter';
 import { registerClawOpsRoutes } from './src/server/clawops/clawOpsRouter';
+import { registerMorphoTwinRoutes } from './src/server/morphotwin/morphoTwinRouter';
 import { initializeCmcAlertRepository } from './src/server/cmc/cmcAlertStore';
 import { GeminiCircuitBreaker } from './src/server/geminiCircuitBreaker';
 import {
@@ -6744,6 +6745,11 @@ registerZenTownRoutes(app, getGemini);
 // DR. T — CMC MARKET INTELLIGENCE AGENT (#BuildwithCMC Hackathon 2026)
 // ============================================================================
 registerCmcRoutes(app, getGemini);
+
+// ============================================================================
+// MORPHOTWIN OS — BIOFABRICATION COPILOT API ROUTES
+// ============================================================================
+registerMorphoTwinRoutes(app, getGemini);
 
 function resolveVerifiedCareCueDemoPatch() {
   const candidates = [

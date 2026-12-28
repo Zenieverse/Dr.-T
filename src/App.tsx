@@ -87,6 +87,7 @@ import { CmcIntelligenceWorkspace } from './components/cmc/CmcIntelligenceWorksp
 import { ClawOpsModule } from './components/clawops/ClawOpsModule';
 import { VitalGardenApp } from './components/vitalgarden/VitalGardenApp';
 import { AfterlightGame } from './afterlight/ui/AfterlightGame';
+import { MorphoTwinApp } from './components/morphotwin/MorphoTwinApp';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -109,6 +110,7 @@ export function App() {
           if (['clawops', 'openclaw', 'claw-ops'].includes(queryTab)) return 'clawops';
           if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(queryTab)) return 'vitalgarden';
           if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(queryTab)) return 'afterlight';
+          if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(queryTab)) return 'morphotwin';
           return queryTab as NavTab;
         }
 
@@ -129,6 +131,7 @@ export function App() {
           if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) return 'cmc-intelligence';
           if (['clawops', 'openclaw', 'claw-ops'].includes(raw)) return 'clawops';
           if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) return 'vitalgarden';
+          if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) return 'morphotwin';
           return raw as NavTab;
         }
       }
@@ -216,6 +219,8 @@ export function App() {
         targetTab = 'vitalgarden';
       } else if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(raw)) {
         targetTab = 'afterlight';
+      } else if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) {
+        targetTab = 'morphotwin';
       }
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
@@ -749,6 +754,10 @@ export function App() {
 
         {activeTab === 'afterlight' && (
           <AfterlightGame />
+        )}
+
+        {activeTab === 'morphotwin' && (
+          <MorphoTwinApp />
         )}
 
         {activeTab === 'gcp' && (

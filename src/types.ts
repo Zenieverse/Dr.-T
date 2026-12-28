@@ -49,6 +49,7 @@ export type NavTab =
   | 'cmc-intelligence'
   | 'clawops'
   | 'afterlight'
+  | 'morphotwin'
   | 'gcp'
   | 'settings';
 

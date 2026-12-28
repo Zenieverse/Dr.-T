@@ -120,6 +120,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ]
     },
     {
+      category: 'MorphoTwin OS (3D/4D Bioprinting Venture Workspace)',
+      items: [
+        {
+          label: 'MorphoTwin OS — Compatibility Gate, Rheology, Perfusion, QC & Audio Hub',
+          icon: <FlaskConical className="w-4 h-4 text-cyan-600" />,
+          action: () => {
+            setActiveTab('morphotwin');
+            onClose();
+          }
+        }
+      ]
+    },
+    {
       category: '🌱 Presage VitalGarden (SmartSpectra Challenge — Round Two)',
       items: [
         {
