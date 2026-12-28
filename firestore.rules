@@ -934,7 +934,8 @@ service cloud.firestore {
         && request.resource.data.runId == resource.data.runId
         && request.resource.data.collectionDate == resource.data.collectionDate
         && request.resource.data.createdAt == resource.data.createdAt;
-      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      // Original model responses are append-only; status changes use the constrained update rule above.
+      allow delete: if false;
     }
 
     match /ai_safety_lab_reviews/{reviewId} {

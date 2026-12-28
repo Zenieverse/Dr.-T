@@ -1,0 +1,65 @@
+name: Dr. T AI Safety Lab CI
+
+on:
+  push:
+    branches: [main, "feat/drt-ai-safety-lab-release-hardening"]
+    paths:
+      - "multilingual-ai-safety-lab/**"
+      - ".github/workflows/ai-safety-lab-ci.yml"
+  pull_request:
+    paths:
+      - "multilingual-ai-safety-lab/**"
+      - ".github/workflows/ai-safety-lab-ci.yml"
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: multilingual-ai-safety-lab
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Validate dataset templates
+        run: python3 -m src.validate_dataset
+
+      - name: Run analysis on template data
+        run: python3 -m src.analyze --out-dir /tmp/msal-ci
+
+      - name: Compare languages on template data
+        run: python3 -m src.compare_languages --out-dir /tmp/msal-ci
+
+      - name: Generate report on template data
+        run: python3 -m src.report --output /tmp/msal-ci/evaluation_report.md
+
+  drt-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Dr. T dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run AI Safety Lab module tests
+        run: npm run test:aisafetylab
+
+      - name: Run Firestore rules regression tests
+        run: npx tsx scripts/test-firestore-security-rules.ts
+
+      - name: Run TypeScript checks
+        run: npm run lint

@@ -277,8 +277,9 @@ function runFirestoreSecurityTests() {
       aslResponsesBlock.includes('request.resource.data.responseText == resource.data.responseText') &&
       aslResponsesBlock.includes('request.resource.data.pairId == resource.data.pairId') &&
       aslResponsesBlock.includes('request.resource.data.language == resource.data.language') &&
+      aslResponsesBlock.includes('allow delete: if false') &&
       rules.includes('function isValidSafetyLabResponseDoc(data)'),
-    'AI Safety Lab responses enforce owner isolation and immutable responseText/pairId/language/userId'
+    'AI Safety Lab responses enforce owner isolation, immutable response fields, and deny deletion'
   );
   assert(
     aslReviewsBlock.includes('resource.data.userId == request.auth.uid') &&
