@@ -2,7 +2,7 @@
 // audit log, and live CORS partner discovery. Zero LLM authority over safety boundaries.
 
 export const OPENCARE_PARTNER_DEMO_URL =
-  "https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/partner_directory";
+  "https://zenieverse.github.io/Dr.-T/opencare-partner/partner_directory";
 
 export const OPENCARE_AGENTS = [
   {
@@ -258,7 +258,7 @@ export class OpenCareStore {
           name: "OpenCare Partner Directory (Demo)",
           networkUrl: OPENCARE_PARTNER_DEMO_URL,
           pageUrl:
-            "https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/",
+            "https://zenieverse.github.io/Dr.-T/opencare-partner/",
           isDemonstrationPartner: true,
           isRealHealthcareProvider: false,
         },
