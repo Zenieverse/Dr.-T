@@ -1,6 +1,6 @@
 # Devpost Submission Draft — Cognizant Open Agentic Web Challenge 2027
 
-> **Submission deadline recorded in the project draft:** January 11, 2027, 16:00 UTC. Confirm this against the live challenge page before submitting.
+> **Official submission deadline verified:** January 11, 2027, 16:00 UTC (8:00 a.m. Pacific Time). Confirmed on the [official Devpost challenge page](https://cognizant-agenticweb.devpost.com/).
 > **Current state:** Both public static sites pass the official Chrome Stage 1 acceptance. The remaining owner-dependent gates are iPad review, optional live-provider BYOK validation, Cloud Run API/MCP identity and revision verification, and the narrated demo video.
 
 ---
@@ -14,7 +14,7 @@ One open web. Many trusted agents. Better coordinated care.
 ## Links
 - **Standalone Agentic Site:** https://zenieverse.github.io/Dr.-T/opencare/
 - **Synthetic Partner Directory:** https://zenieverse.github.io/Dr.-T/opencare-partner/
-- **GitHub Repository:** https://github.com/Zenieverse/Dr.-T
+- **GitHub Repository:** https://github.com/Zenieverse/Dr.-T\n- **Official Challenge / Submission Portal:** https://cognizant-agenticweb.devpost.com/
 - **Official Chrome Stage 1 acceptance — PASS:** https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258
 - **Stage 1 evidence artifact:** https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258/artifacts/18114230680
 - **GitHub Pages deployment:** https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848
@@ -60,6 +60,6 @@ Patients seeking non-emergency, multilingual care often jump across siloed websi
 2. If required by judging, run a controlled BYOK/provider test with a temporary owner-controlled key; never commit or share the key.
 3. Verify the separate Cloud Run Express API/MCP service identity and serving revision using authenticated Google Cloud access. GitHub Pages hosts the static sites, not this API.
 4. Record and link a narrated demo under 2 minutes using [the demo script](./DEMO_SCRIPT.md).
-5. Confirm the official deadline and submit this entry on Devpost.
+5. Add the recorded demo video URL and submit this entry through the [official Devpost portal](https://cognizant-agenticweb.devpost.com/) before January 11, 2027 at 16:00 UTC.
 
 See [test report](./TEST_REPORT.md), [deployment guide](./DEPLOYMENT.md), [master builder prompt](./MASTER_PROMPT.md), and [release issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
