@@ -104,3 +104,25 @@ The static public-host alternative is now deployed successfully.
 - This verifies the deployment artifact and public discovery resources from GitHub Actions. It does **not** replace the official Chrome Stage 1 checker or a manual iPad rendering/interaction check.
 - The Stage 1 workflow defaults now point to these GitHub Pages URLs (commit [`140aa68`](https://github.com/Zenieverse/Dr.-T/commit/140aa68aa1a4875b2d12c54c5d44f0707b66a82c)). Run it from Actions → OpenCare Live Stage 1 Acceptance → Run workflow. No provider API key is needed for the no-key conformance run.
 - GitHub Pages hosts only the static standalone agentic site and partner directory. It does not host Dr. T's Express API/MCP facade. Do not claim Cloud Run deployment or authenticated API availability based on this Pages deployment.
+
+
+## 8. Official Chrome Stage 1 — GitHub Pages PASS (2026-12-29)
+
+The official live acceptance workflow has now passed against both published static sites.
+
+- [Run #6 — SUCCESS](https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258), commit `e678e2eca91da4ebc30f45b5bf7cfc47960308b2`.
+- Chrome `159.0.8154.112` installed; official Cognizant checker ran on both targets.
+- Standalone: https://zenieverse.github.io/Dr.-T/opencare/ — manifest, links, network JSON and browser page workflow passed.
+- Partner demo: https://zenieverse.github.io/Dr.-T/opencare-partner/ — manifest, links, partner network JSON and browser page workflow passed.
+- Public discovery files returned HTTP 200 with no redirects. Both `page.ran` values were `true`.
+- The optional real-provider check was skipped because `CONFORMANCE_OTARI_API_KEY` was not set. This is a successful no-key Stage 1 acceptance run, not evidence of a live provider API response.
+- Evidence artifact: [opencare-live-stage1-evidence](https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258/artifacts/18114230680), retained 30 days.
+
+### Remaining independent gates
+
+1. Manually verify visual rendering and key interactions on the target iPad/browser.
+2. If a live model/provider acceptance is required, run a controlled BYOK/provider test with a dedicated low-limit key; do not commit it or put it in public workflow inputs.
+3. Separately verify Cloud Run project ID, service identity, and serving revision using authenticated Google Cloud access. GitHub Pages serves only the static sites, not the Express API/MCP facade.
+4. Record the narrated demo under two minutes and submit the Devpost entry before its deadline.
+
+The Stage 1 result closes the public static-site conformance gate; it does not close the Cloud Run API, iPad, real-provider, video, or submission gates.
