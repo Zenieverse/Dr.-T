@@ -70,3 +70,16 @@ A successful GitHub build verifies the repository code and build pipeline; it do
 - The independent Chrome Stage 1 checker has **not yet been run against these Pages URLs**. The prior Stage 1 failures were against the AI Studio preview URLs and must not be carried forward as Pages results. No full browser conformance pass is claimed yet.
 - The Stage 1 workflow defaults were updated in commit [`140aa68`](https://github.com/Zenieverse/Dr.-T/commit/140aa68aa1a4875b2d12c54c5d44f0707b66a82c) to target the published Pages URLs. The connected GitHub tool does not expose workflow_dispatch, so the workflow must be manually started from the Actions UI if a push-triggered run is not created.
 - No real-provider request was made; no API key was supplied. Cloud Run deployment identity/revision and BYOK round-trip remain separate, unverified gates.
+
+
+## Official Chrome Stage 1 — GitHub Pages PASS (2026-12-29)
+
+- [Run #6 — OpenCare Live Stage 1 Acceptance](https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258) completed **SUCCESS** on main at commit `e678e2eca91da4ebc30f45b5bf7cfc47960308b2`.
+- The workflow installed Chrome `159.0.8154.112`, retrieved the official Cognizant checker, ran the full live checks against both published GitHub Pages sites, and uploaded the evidence artifact.
+- **Standalone:** https://zenieverse.github.io/Dr.-T/opencare/ — Stage 1 checks passed; public `agent-manifest.json`, `links.json`, and `opencare.network.json` returned HTTP 200 with no redirects; browser page check ran and completed.
+- **Partner demo:** https://zenieverse.github.io/Dr.-T/opencare-partner/ — Stage 1 checks passed; public `agent-manifest.json`, `links.json`, and `partner_directory.network.json` returned HTTP 200 with no redirects; browser page check ran and completed.
+- Both browser checks exercised the scripted agent/tool workflow and verified that the visitor key was routed only to the model router, not sent to another provider. The partner directory remains synthetic demo data.
+- The optional real-provider request was **not run**: `CONFORMANCE_OTARI_API_KEY` was not configured (`no-key-set`). The checker reports P2 as informational/skipped; this run does not establish a successful live provider credential/model round-trip.
+- Evidence artifact: [opencare-live-stage1-evidence](https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258/artifacts/18114230680), SHA-256 `5280e51260e2d41271379ac5f8d0d61f0510e3ac5dea45b608e218bbf8f2f03f`, retained until 2027-01-28.
+- This supersedes the prior Stage 1 failures against the AI Studio preview host. Those failures remain historically accurate for that host but do not describe the GitHub Pages deployment.
+- Still outstanding: manual iPad rendering/interaction acceptance; live provider BYOK test with a controlled key if required; authenticated Cloud Run project/service/revision verification for the separate Express API/MCP facade; narrated demo video; and Devpost submission.
