@@ -8,6 +8,8 @@ on:
       - 'public/opencare-partner/**'
       - 'src/**'
       - 'scripts/test-opencare.ts'
+      - 'scripts/prepare-opencare-pages.mjs'
+      - 'scripts/prepare-opencare-pages.mjs'
       - 'server.impl.ts'
       - 'package.json'
       - 'bun.lock'
@@ -52,6 +54,15 @@ jobs:
 
       - name: Standalone agent and partner tests
         run: bun test public/opencare/tests public/opencare-partner/tests
+
+      - name: Prepare and validate GitHub Pages static artifact
+        run: |
+          node scripts/prepare-opencare-pages.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/opencare-pages" "https://zenieverse.github.io/Dr.-T"
+          test -f "$RUNNER_TEMP/opencare-pages/.nojekyll"
+          test -f "$RUNNER_TEMP/opencare-pages/opencare/.well-known/nsdeploy.json"
+          test -f "$RUNNER_TEMP/opencare-pages/opencare-partner/.well-known/nsdeploy.json"
+          node -e "const fs=require('node:fs'); for (const s of ['opencare','opencare-partner']) { const m=JSON.parse(fs.readFileSync('$RUNNER_TEMP/opencare-pages/'+s+'/agent-manifest.json')); if (!m.brand || !Array.isArray(m.networks)) process.exit(1); }"
+          grep -q 'https://zenieverse.github.io/Dr.-T/opencare-partner/partner_directory' "$RUNNER_TEMP/opencare-pages/opencare/opencare.network.json"
 
       - name: TypeScript type check
         run: bun run lint
