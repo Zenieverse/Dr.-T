@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Globe, Loader2, Search, ShieldCheck } from 'lucide-react';
-import { OPENCARE_PARTNER_STANDALONE_PATH, OPENCARE_PUBLIC_ORIGIN } from '../data/opencareData';
+import { OPENCARE_PARTNER_STANDALONE_PATH, OPENCARE_PAGES_ORIGIN, OPENCARE_PAGES_PARTNER_URL, OPENCARE_PUBLIC_ORIGIN } from '../data/opencareData';
 import { discoverOpenWebPartner } from '../services/opencareClient';
 import { DiscoveredPartnerSummary } from '../types/opencare';
 
@@ -108,13 +108,12 @@ export const OpenWebDiscovery: React.FC<OpenWebDiscoveryProps> = ({
           <button
             type="button"
             onClick={() => {
-              const prodPartner = `${OPENCARE_PUBLIC_ORIGIN}/opencare-partner/`;
-              setUrlInput(prodPartner);
-              runDiscovery(prodPartner);
+              setUrlInput(OPENCARE_PAGES_PARTNER_URL);
+              runDiscovery(OPENCARE_PAGES_PARTNER_URL);
             }}
             className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
           >
-            Probe Published HTTPS Partner
+            Probe GitHub Pages Partner (Demo)
           </button>
         </div>
 
