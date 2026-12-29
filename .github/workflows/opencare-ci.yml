@@ -51,7 +51,7 @@ jobs:
         run: bun run test:opencare
 
       - name: Standalone agent and partner tests
-        run: bunx --bun tsx --version && bun run --bun node --test public/opencare/tests/*.test.mjs public/opencare-partner/tests/*.test.mjs
+        run: bun test public/opencare/tests public/opencare-partner/tests
 
       - name: TypeScript type check
         run: bun run lint
