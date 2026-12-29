@@ -67,5 +67,5 @@ The current project draft records a deadline of January 11, 2027 at 16:00 UTC; c
 
 - [Devpost submission draft](./DEVPOST_SUBMISSION.md)
 - [Test and conformance report](./TEST_REPORT.md)
-- [Master builder prompt](./MASTER_PROMPT.md)\n- [Google AI Studio final acceptance prompt](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md)
+- [Master builder prompt](./MASTER_PROMPT.md)\n- [Google AI Studio final acceptance prompt](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md)\n- [Devpost video and screenshot checklist](./DEVPOST_CAPTURE_CHECKLIST.md)
 - [Release issue #131](https://github.com/Zenieverse/Dr.-T/issues/131)
