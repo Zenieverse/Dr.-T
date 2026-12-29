@@ -38,3 +38,12 @@
 - Recording the <2 minute narrated demo video and submitting on Devpost
 
 A successful GitHub build verifies the repository code and build pipeline; it does not by itself prove that the latest code is deployed or that the live sites pass browser-based conformance.
+
+
+## Live Chrome Stage 1 — Latest Result
+
+- [Run #3 — OpenCare Live Stage 1 Acceptance](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271) ran the official Cognizant checker with Chrome against both candidate URLs.
+- Both failed at `S1 site.url`: the manifest request was redirected to `/__cookie_check.html`; the final response was HTML (`text/html`) rather than the expected JSON manifest.
+- The checker stopped at this first required failure; browser page checks were not reached. No real-provider request was made because no BYOK/provider key was supplied.
+- This result does not prove the app itself is defective or that the underlying Cloud Run service is down. It demonstrates that the tested anonymous public URL did not expose the required manifest directly.
+- The workflow's evidence artifact contains preflight headers/body/summary and checker output. See [run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271), [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131), and [Master Builder Prompt](./MASTER_PROMPT.md).
