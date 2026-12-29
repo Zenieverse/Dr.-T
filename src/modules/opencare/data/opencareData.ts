@@ -4,12 +4,14 @@ import {
   PartnerDemoListing,
 } from '../types/opencare';
 
-export const OPENCARE_PUBLIC_ORIGIN =
-  'https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app';
+export const OPENCARE_PAGES_ORIGIN = 'https://zenieverse.github.io/Dr.-T';
+export const OPENCARE_PAGES_STANDALONE_URL = `${OPENCARE_PAGES_ORIGIN}/opencare/`;
+export const OPENCARE_PAGES_PARTNER_URL = `${OPENCARE_PAGES_ORIGIN}/opencare-partner/`;
 
+export const OPENCARE_PUBLIC_ORIGIN = OPENCARE_PAGES_ORIGIN;
 export const OPENCARE_STANDALONE_PATH = '/opencare/';
 export const OPENCARE_PARTNER_STANDALONE_PATH = '/opencare-partner/';
-export const OPENCARE_PARTNER_NETWORK_URL = `${OPENCARE_PUBLIC_ORIGIN}/opencare-partner/partner_directory`;
+export const OPENCARE_PARTNER_NETWORK_URL = `${OPENCARE_PAGES_PARTNER_URL}partner_directory`;
 
 export const OPENCARE_AGENTS_DATA: OpenCareAgentSpec[] = [
   {
@@ -119,7 +121,7 @@ export const OPENCARE_DECLARED_ACTIONS = [
   { name: 'create_care_navigation_plan', effect: 'write', bridgeShared: false, summary: 'Create a non-emergency care-navigation checklist with PII rejection.' },
   { name: 'get_safety_guidance', effect: 'read', bridgeShared: false, summary: 'Run deterministic Safety Sentinel rules for emergency/urgent warning cues.' },
   { name: 'get_consent_state', effect: 'read', bridgeShared: false, summary: 'Inspect current version and recorded visitor consent decisions.' },
-  { name: 'record_consent_decision', effect: 'write', bridgeShared: false, summary: 'Persist approved/declined/revoked partner decision after explicit confirmation.' },
+  { name: 'record_consent_decision', effect: 'irreversible', bridgeShared: false, summary: 'Persist approved/declined/revoked partner decision after explicit confirmation.' },
   { name: 'get_audit_history', effect: 'read', bridgeShared: false, summary: 'Return chronological audit log entries stored in visitor browser storage.' },
   { name: 'discover_partner_agents', effect: 'read', bridgeShared: false, summary: 'Fetch and validate an external partner agent-manifest.json and network file over CORS.' },
 ] as const;
