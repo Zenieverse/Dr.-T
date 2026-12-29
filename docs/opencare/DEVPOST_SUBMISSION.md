@@ -14,7 +14,7 @@ One open web. Many trusted agents. Better coordinated care.
 ## Links
 - **Standalone Agentic Site:** https://zenieverse.github.io/Dr.-T/opencare/
 - **Synthetic Partner Directory:** https://zenieverse.github.io/Dr.-T/opencare-partner/
-- **GitHub Repository:** https://github.com/Zenieverse/Dr.-T\n- **Official Challenge / Submission Portal:** https://cognizant-agenticweb.devpost.com/
+- **GitHub Repository:** https://github.com/Zenieverse/Dr.-T\n- **AI Studio final acceptance prompt:** [AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md)\n- **Official Challenge / Submission Portal:** https://cognizant-agenticweb.devpost.com/
 - **Official Chrome Stage 1 acceptance — PASS:** https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258
 - **Stage 1 evidence artifact:** https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258/artifacts/18114230680
 - **GitHub Pages deployment:** https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848
