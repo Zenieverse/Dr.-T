@@ -1,0 +1,60 @@
+name: OpenCare Network CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/opencare/**'
+      - 'public/opencare-partner/**'
+      - 'src/**'
+      - 'scripts/test-opencare.ts'
+      - 'server.impl.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/opencare-ci.yml'
+  push:
+    branches: [main, 'feat/opencare-open-agentic-web']
+    paths:
+      - 'public/opencare/**'
+      - 'public/opencare-partner/**'
+      - 'src/**'
+      - 'scripts/test-opencare.ts'
+      - 'server.impl.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/opencare-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencare-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify OpenCare and Dr. T integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: OpenCare domain and integration tests
+        run: bun run test:opencare
+
+      - name: Standalone agent and partner tests
+        run: bun test public/opencare/tests public/opencare-partner/tests
+
+      - name: TypeScript type check
+        run: bun run lint
+
+      - name: Production application build
+        run: bun run build:dev
