@@ -80,7 +80,9 @@ jobs:
             local preflight_dir="opencare-live-evidence/preflight-${label}"
             mkdir -p "$preflight_dir"
             local preflight_code=0
-            curl -sS -L --max-time 30 -D "$preflight_dir/manifest.headers" -o "$preflight_dir/manifest.body" -w 'http_code=%{http_code}\neffective_url=%{url_effective}\ncontent_type=%{content_type}\n' "$url/agent-manifest.json" > "$preflight_dir/manifest.summary" || preflight_code=$?
+            local base_url="${url%/}"
+            curl -sS -L --max-time 30 -D "$preflight_dir/manifest.headers" -o "$preflight_dir/manifest.body" -w 'http_code=%{http_code}\neffective_url=%{url_effective}\ncontent_type=%{content_type}\n' "${base_url}/agent-manifest.json" > "$preflight_dir/manifest.summary" || preflight_code=$?
+            echo "curl_exit_code=$preflight_code" >> "$preflight_dir/manifest.summary"
             cat "$preflight_dir/manifest.summary" || true
             sed -n '1,30p' "$preflight_dir/manifest.headers" || true
             echo "=== Official Stage 1: ${label} ==="
