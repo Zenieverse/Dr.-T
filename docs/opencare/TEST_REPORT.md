@@ -54,7 +54,7 @@ Earlier Stage 1 runs #3 and #4 against the AI Studio preview URLs failed because
 - [Historical run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271)
 - [Historical run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042)
 
-## Release helper\n\nThe iPad/AI Studio owner-side acceptance checklist is in [AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md). The official Devpost deadline is confirmed as January 11, 2027 at 16:00 UTC: https://cognizant-agenticweb.devpost.com/.\n\n## Remaining verification gates
+## Official Devpost media requirements\n\nThe official challenge requires a browser demo video under two minutes with the entrant's own (not AI-generated) explanation, a publicly visible YouTube upload, and one or more website screenshots. It prohibits third-party trademarks and unlicensed copyrighted material in the video. The submission deadline is January 11, 2027 at 16:00 UTC. See the [official challenge page](https://cognizant-agenticweb.devpost.com/) and [capture checklist](./DEVPOST_CAPTURE_CHECKLIST.md).\n\n## Release helper\n\nThe iPad/AI Studio owner-side acceptance checklist is in [AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md). The official Devpost deadline is confirmed as January 11, 2027 at 16:00 UTC: https://cognizant-agenticweb.devpost.com/.\n\n## Remaining verification gates
 
 - [ ] Manual iPad rendering, navigation, and interaction acceptance.
 - [ ] Optional controlled live-provider BYOK round-trip, only if judging requires it; keep the key private and temporary.
