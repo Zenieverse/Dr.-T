@@ -1,0 +1,114 @@
+name: OpenCare Live Stage 1 Acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      opencare_url:
+        description: "Published OpenCare site URL (folder URL, ending in /)"
+        required: true
+        type: string
+        default: "https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare/"
+      partner_url:
+        description: "Published synthetic partner directory URL (folder URL, ending in /)"
+        required: true
+        type: string
+        default: "https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencare-live-stage1
+  cancel-in-progress: false
+
+jobs:
+  live-stage1:
+    name: Official Chrome Stage 1 checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out Dr. T
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Google Chrome stable
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl gnupg
+          curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor | sudo tee /usr/share/keyrings/google-chrome.gpg >/dev/null
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+          google-chrome-stable --version
+
+      - name: Get official Cognizant conformance checker
+        run: |
+          git clone --depth 1 https://github.com/cognizant-ai-labs/agentic-web.git "$RUNNER_TEMP/agentic-web"
+          test -f "$RUNNER_TEMP/agentic-web/conformance/check_site.mjs"
+
+      - name: Run full live checks on both sites
+        id: acceptance
+        env:
+          OPENCARE_URL: ${{ inputs.opencare_url }}
+          PARTNER_URL: ${{ inputs.partner_url }}
+          CHROME: /usr/bin/google-chrome-stable
+        shell: bash
+        run: |
+          set -u
+          mkdir -p opencare-live-evidence
+
+          check_site() {
+            local label="$1"
+            local url="$2"
+            local report="opencare-live-evidence/${label}.json"
+            local log="opencare-live-evidence/${label}.stderr.log"
+
+            if [[ ! "$url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]]*)?$ ]]; then
+              echo "::error::${label} URL must be a valid HTTPS URL without whitespace."
+              return 2
+            fi
+
+            echo "=== Official Stage 1: ${label} ==="
+            local status=0
+            node "$RUNNER_TEMP/agentic-web/conformance/check_site.mjs" "$url" --json >"$report" 2>"$log" || status=$?
+            if [[ -s "$report" ]]; then
+              cat "$report"
+            fi
+            if [[ -s "$log" ]]; then
+              cat "$log" >&2
+            fi
+            echo "${label}_exit_code=$status" >> "$GITHUB_OUTPUT"
+            return "$status"
+          }
+
+          open_status=0
+          partner_status=0
+          check_site opencare "$OPENCARE_URL" || open_status=$?
+          check_site partner "$PARTNER_URL" || partner_status=$?
+
+          {
+            echo "### OpenCare live Stage 1 acceptance"
+            echo ""
+            echo "- OpenCare site exit code: $open_status"
+            echo "- Synthetic partner site exit code: $partner_status"
+            echo "- The official checker ran with Chrome. No real API key was supplied; its documented no-key mode skips only the real provider request."
+            echo "- Reports and stderr logs are attached as the workflow artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$open_status" -ne 0 || "$partner_status" -ne 0 ]]; then
+            echo "::error::One or both official Stage 1 checks did not pass."
+            exit 1
+          fi
+
+      - name: Upload live conformance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencare-live-stage1-evidence
+          path: opencare-live-evidence/
+          if-no-files-found: warn
+          retention-days: 30
