@@ -9,7 +9,6 @@ on:
       - 'src/**'
       - 'scripts/test-opencare.ts'
       - 'scripts/prepare-opencare-pages.mjs'
-      - 'scripts/prepare-opencare-pages.mjs'
       - 'server.impl.ts'
       - 'package.json'
       - 'bun.lock'
@@ -21,10 +20,12 @@ on:
       - 'public/opencare-partner/**'
       - 'src/**'
       - 'scripts/test-opencare.ts'
+      - 'scripts/prepare-opencare-pages.mjs'
       - 'server.impl.ts'
       - 'package.json'
       - 'bun.lock'
       - '.github/workflows/opencare-ci.yml'
+      - '.github/workflows/opencare-pages-deploy.yml'
   workflow_dispatch:
 
 permissions:
