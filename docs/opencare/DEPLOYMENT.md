@@ -91,3 +91,16 @@ As of 2026-12-29, repository CI is merged and passing, but external public accep
 ### Run #4 confirmation (2026-12-29)
 
 [Run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042) confirmed the previous result after the manifest preflight URL normalization fix. Chrome and the official checker installed successfully. Both sites pass HTTPS (`S2`) but fail `S1 site.url`: the manifest endpoints receive HTTP 302 redirects to `/__cookie_check.html` and end at HTTP 200 `text/html`, not JSON. Response headers identify `server: Google Frontend` and an AI Studio auth-flow cookie. This is strong evidence of a Google Frontend/auth-layer redirect, while the exact hosting boundary remains unverified. The official checker did not run browser/page checks (`page.ran=false`) because Layer 1 failed. Evidence artifact: [run #4 artifact](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042/artifacts/18112316261). Issue #131 records the release gate. Do not bypass this redirect in app middleware; a supported public hosting path is still required.
+
+
+## 7. GitHub Pages deployment — completed (2026-12-29)
+
+The static public-host alternative is now deployed successfully.
+
+- Deployment run: [OpenCare Pages run #2 — SUCCESS](https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848).
+- Published OpenCare site: https://zenieverse.github.io/Dr.-T/opencare/
+- Published synthetic partner site: https://zenieverse.github.io/Dr.-T/opencare-partner/
+- The workflow's final verification fetched and parsed each site's `agent-manifest.json` and fetched each site's `.well-known/nsdeploy.json`; all checks passed.
+- This verifies the deployment artifact and public discovery resources from GitHub Actions. It does **not** replace the official Chrome Stage 1 checker or a manual iPad rendering/interaction check.
+- The Stage 1 workflow defaults now point to these GitHub Pages URLs (commit [`140aa68`](https://github.com/Zenieverse/Dr.-T/commit/140aa68aa1a4875b2d12c54c5d44f0707b66a82c)). Run it from Actions → OpenCare Live Stage 1 Acceptance → Run workflow. No provider API key is needed for the no-key conformance run.
+- GitHub Pages hosts only the static standalone agentic site and partner directory. It does not host Dr. T's Express API/MCP facade. Do not claim Cloud Run deployment or authenticated API availability based on this Pages deployment.
