@@ -1,7 +1,7 @@
 # Dr. T OpenCare Network — Narrated Demo Script (< 2 Minutes)
 
 **Target length:** 1 minute 50 seconds  
-**Tone:** Calm, clear, factual, zero hype. Disclose clearly that the partner directory uses synthetic demonstration data.
+**Tone:** Calm, clear, factual, zero hype. Disclose clearly that the partner directory uses synthetic demonstration data. The entrant must narrate in their own voice; AI-generated narration is not allowed by the challenge rules. Upload the finished video as **Public** on YouTube. Do not use music, third-party logos/marks, provider-branded settings screens, account emails, API keys, or other credentials. Keep the footage focused on the browser project itself.
 
 ---
 
@@ -26,5 +26,5 @@
 *Narration:* "For non-emergency navigation, the Care Navigator builds a local checklist, then pauses at a field-by-field consent preview containing zero personal data. Approving queries the synthetic directory for Vietnamese telehealth options and writes a revocable record into the local audit log."
 
 **[1:42 – 1:50] Local BYOK & Closing**  
-*Screen:* Briefly flash **Model Settings** (showing Otari US default & browser-only notice) and **Impact Dashboard** (real session counters).  
-*Narration:* "Any API key stays strictly inside the visitor's browser, and every metric comes from real local session records. Thank you for reviewing Dr. T OpenCare Network."
+*Screen:* Show **Impact Dashboard** (local session counters). Do not open provider-branded model settings or display provider names, logos, account details, or keys.  
+*Narration:* "The model configuration is designed for browser-side key handling. Metrics shown here come from local session records. Thank you for reviewing Dr. T OpenCare Network."
