@@ -1,0 +1,63 @@
+name: Deploy OpenCare static sites to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/opencare/**'
+      - 'public/opencare-partner/**'
+      - 'scripts/prepare-opencare-pages.mjs'
+      - '.github/workflows/opencare-pages-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: opencare-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out Dr. T
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare OpenCare static publication
+        env:
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          node scripts/prepare-opencare-pages.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/opencare-pages" "$PAGES_BASE_URL"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/opencare-pages
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Verify published discovery resources
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for site in opencare opencare-partner; do
+            url="${PAGE_URL%/}/${site}/agent-manifest.json"
+            echo "Checking $url"
+            curl --fail --silent --show-error --location "$url" -o /tmp/manifest.json
+            node -e "const m=require('/tmp/manifest.json'); if (!m.brand || !Array.isArray(m.networks)) process.exit(1)"
+            curl --fail --silent --show-error --location "${PAGE_URL%/}/${site}/.well-known/nsdeploy.json" -o /dev/null
+          done
