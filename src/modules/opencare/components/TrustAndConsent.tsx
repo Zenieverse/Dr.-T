@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { History, Lock, ShieldCheck, XCircle } from 'lucide-react';
-import { OPENCARE_PUBLIC_ORIGIN } from '../data/opencareData';
+import { OPENCARE_PAGES_ORIGIN } from '../data/opencareData';
 import { recordLocalConsentDecision } from '../services/opencareClient';
 import { OpenCareRuntimeState } from '../types/opencare';
 
@@ -20,7 +20,7 @@ export const TrustAndConsent: React.FC<TrustAndConsentProps> = ({
   onClearPending,
 }) => {
   const [partnerOrigin, setPartnerOrigin] = useState<string>(
-    pendingOrigin || `${OPENCARE_PUBLIC_ORIGIN}`
+    pendingOrigin || OPENCARE_PAGES_ORIGIN
   );
   const [purpose, setPurpose] = useState<string>(
     pendingBrand
