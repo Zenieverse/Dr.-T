@@ -47,14 +47,14 @@ The original local integration report recorded:
 
 These local results are recorded from the implementation verification; the linked GitHub workflows are the independently inspectable CI/deployment evidence.
 
-## Historical preview-host failures — superseded for static public sites
+## Documentation CI after release-dossier updates — PASS\n\nAll six documentation-triggered workflows for commits covering the script/subtitles, deployment guide, test report, and Devpost draft completed successfully:\n\n- [ClawOps #88](https://github.com/Zenieverse/Dr.-T/actions/runs/52448079542) and [ChatQuest #291](https://github.com/Zenieverse/Dr.-T/actions/runs/52448079456).\n- [ClawOps #89](https://github.com/Zenieverse/Dr.-T/actions/runs/52448084866) and [ChatQuest #292](https://github.com/Zenieverse/Dr.-T/actions/runs/52448084858).\n- [ClawOps #90](https://github.com/Zenieverse/Dr.-T/actions/runs/52448155491) and [ChatQuest #293](https://github.com/Zenieverse/Dr.-T/actions/runs/52448155535).\n\n## Historical preview-host failures — superseded for static public sites
 
 Earlier Stage 1 runs #3 and #4 against the AI Studio preview URLs failed because anonymous manifest requests were redirected to `/__cookie_check.html` and returned HTML rather than JSON. These failures apply to the preview host. They are not the result for the later GitHub Pages deployment, which passed run #6. Do not attempt to bypass the cookie check in application middleware.
 
 - [Historical run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271)
 - [Historical run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042)
 
-## Remaining verification gates
+## Release helper\n\nThe iPad/AI Studio owner-side acceptance checklist is in [AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md). The official Devpost deadline is confirmed as January 11, 2027 at 16:00 UTC: https://cognizant-agenticweb.devpost.com/.\n\n## Remaining verification gates
 
 - [ ] Manual iPad rendering, navigation, and interaction acceptance.
 - [ ] Optional controlled live-provider BYOK round-trip, only if judging requires it; keep the key private and temporary.
