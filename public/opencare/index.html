@@ -13,7 +13,7 @@
       header h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
       .tagline { margin: 6px 0 0; color: #0f766e; font-weight: 600; font-size: 14px; }
       .header-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 13px; }
-      .header-links a { min-height: 36px; display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 10px; text-decoration: none; font-weight: 600; border: 1px solid #cbd5e1; color: #0f172a; background: #f8fafc; }
+      .header-links a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border-radius: 10px; text-decoration: none; font-weight: 600; border: 1px solid #cbd5e1; color: #0f172a; background: #f8fafc; overflow-wrap: anywhere; }
       .header-links a.primary { background: #0f172a; color: #ffffff; border-color: #0f172a; }
       .notice { margin-top: 14px; padding: 10px 14px; border-radius: 12px; background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; font-size: 13px; }
       .agent-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 16px; }
@@ -30,9 +30,9 @@
       #agent-app { --ns-primary: #0f766e; --ns-accent: #0f766e; }
       .assistant-note { font-size: 13px; color: #475569; }
       #assistant-status { font-size: 13px; font-weight: 600; color: #0f766e; }
-      .assistant-review dt { font-weight: 700; color: #334155; }
-      .assistant-review button { margin: 12px 8px 0 0; padding: 8px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-weight: 600; cursor: pointer; }
-      .assistant-review button:first-of-type { background: #0f766e; color: #fff; border-color: #0f766e; }
+      /* Keep responsive layout from assistant.css; theme only button colors here. */
+      .assistant-review button { margin-top: 12px; padding: 8px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-weight: 600; cursor: pointer; }
+      .assistant-review button:first-of-type:not(.assistant-decline) { background: #0f766e; color: #fff; border-color: #0f766e; }
     </style>
   </head>
   <body>

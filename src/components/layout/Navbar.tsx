@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavTab, LanguageCode, PlatformNotification } from '../../types';
 import { DR_T_AVATAR } from '../../assets/drTAvatar';
 import { 
@@ -94,6 +94,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const activeTabButtonRef = useRef<HTMLButtonElement | null>(null);
   const unreadCount = notifications.filter(n => !n.read).length;
 
   useEffect(() => {
@@ -107,6 +108,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (activeTabButtonRef.current && typeof activeTabButtonRef.current.scrollIntoView === 'function') {
+      activeTabButtonRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'nearest',
+      });
+    }
+  }, [activeTab]);
+
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode; badge?: string }> = [
     { 
       id: 'drt', 
@@ -117,6 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       ) 
     },
+    { id: 'opencare', label: 'OpenCare Network', icon: <Network className="w-4 h-4 text-teal-700" />, badge: 'Open Web' },
     { id: 'pianist', label: '🎹 Pianist', icon: <Piano className="w-4 h-4 text-teal-400" />, badge: 'Adaptive' },
     { id: 'living-sound-garden', label: '🌸 Living Sound Garden', icon: <Flower2 className="w-4 h-4 text-amber-400" />, badge: 'Quest VR' },
     { id: 'touchgrass', label: '🌿 Touch Grass', icon: <Trees className="w-4 h-4 text-emerald-400" />, badge: 'Outdoor' },
@@ -163,7 +175,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'afterlight', label: '🌅 Afterlight', icon: <Sun className="w-4 h-4 text-amber-500" />, badge: 'Horizon 2026' },
     { id: 'morphotwin', label: 'MorphoTwin OS', icon: <Layers className="w-4 h-4 text-cyan-600" />, badge: '4D Bioprint' },
     { id: 'aisafetylab', label: 'AI Safety Lab', icon: <Scale className="w-4 h-4 text-teal-700" />, badge: 'EN · VI' },
-    { id: 'opencare', label: 'OpenCare Network', icon: <Network className="w-4 h-4 text-teal-700" />, badge: 'Open Web' },
     { id: 'gcp', label: 'Google Cloud & Firestore', icon: <Cloud className="w-4 h-4 text-sky-500" />, badge: 'GCP' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-slate-400" /> },
   ];
@@ -383,6 +394,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
+                  setActiveTab('opencare');
+                }}
+                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                  activeTab === 'opencare'
+                    ? 'bg-teal-700 text-white border-teal-700'
+                    : 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200'
+                }`}
+              >
+                <Network className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">OpenCare Network</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
                   openCommandPalette();
                 }}
                 className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
@@ -550,6 +577,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             return (
               <button
                 key={item.id}
+                ref={isActive ? activeTabButtonRef : undefined}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}

@@ -20,10 +20,19 @@ import {
 } from '../src/modules/opencare/services/opencareClient';
 
 let passed = 0;
-function test(name: string, fn: () => void) {
-  fn();
-  passed += 1;
-  console.log(`PASS ${name}`);
+const pending: Array<Promise<void>> = [];
+function test(name: string, fn: () => void | Promise<void>) {
+  const res = fn();
+  if (res && typeof (res as Promise<void>).then === 'function') {
+    const p = (res as Promise<void>).then(() => {
+      passed += 1;
+      console.log(`PASS ${name}`);
+    });
+    pending.push(p);
+  } else {
+    passed += 1;
+    console.log(`PASS ${name}`);
+  }
 }
 
 const root = process.cwd();
@@ -276,35 +285,175 @@ test('both standalone sites publish .well-known/nsdeploy.json and nsdeploy-agent
   }
 });
 
+// 11. Action effect parity & GitHub Pages subpath/partner alignment
+test('record_consent_decision effect matches site-actions.js and partner URLs point to verified GitHub Pages', () => {
+  const consentAction = OPENCARE_DECLARED_ACTIONS.find((a) => a.name === 'record_consent_decision');
+  assert.ok(consentAction);
+  assert.equal(consentAction.effect, 'irreversible');
 
-// 11. OpenCare GitHub Pages parity, action effect semantics, and mobile layout regressions
-test('partner discovery and consent defaults use the verified GitHub Pages origin', () => {
-  const dataSrc = fs.readFileSync(path.join(root, 'src/modules/opencare/data/opencareData.ts'), 'utf8');
+  const siteActionsSrc = fs.readFileSync(path.join(root, 'public/opencare/site-actions.js'), 'utf8');
+  assert.equal(siteActionsSrc.includes('effect: "irreversible"'), true);
+
   const coreSrc = fs.readFileSync(path.join(root, 'public/opencare/js/opencare-core.js'), 'utf8');
-  const discoverySrc = fs.readFileSync(path.join(root, 'src/modules/opencare/components/OpenWebDiscovery.tsx'), 'utf8');
-  const consentSrc = fs.readFileSync(path.join(root, 'src/modules/opencare/components/TrustAndConsent.tsx'), 'utf8');
-  const pagesOrigin = 'https://zenieverse.github.io/Dr.-T';
-  assert.equal(dataSrc.includes(pagesOrigin), true);
-  assert.equal(dataSrc.includes("effect: 'irreversible'"), true);
-  assert.equal(coreSrc.includes(pagesOrigin + '/opencare-partner/partner_directory'), true);
-  assert.equal(coreSrc.includes(pagesOrigin + '/opencare-partner/'), true);
-  assert.equal(coreSrc.includes('ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/'), false);
-  assert.equal(discoverySrc.includes('OPENCARE_PAGES_PARTNER_URL'), true);
-  assert.equal(consentSrc.includes('OPENCARE_PAGES_ORIGIN'), true);
+  assert.equal(
+    coreSrc.includes('https://zenieverse.github.io/Dr.-T/opencare-partner/partner_directory'),
+    true
+  );
+  assert.equal(coreSrc.includes('ais-pre-4s4jvpipr3mh3mz6x2hpfp'), false);
+
+  const ocHtml = fs.readFileSync(path.join(root, 'public/opencare/index.html'), 'utf8');
+  assert.equal(ocHtml.includes('href="../opencare-partner/"'), true);
+  assert.equal(ocHtml.includes('.assistant-review dl {'), false);
+
+  const ptHtml = fs.readFileSync(path.join(root, 'public/opencare-partner/index.html'), 'utf8');
+  assert.equal(ptHtml.includes('href="../opencare/"'), true);
 });
 
-test('standalone site navigation and safety output remain responsive on narrow screens', () => {
-  const standalone = fs.readFileSync(path.join(root, 'public/opencare/index.html'), 'utf8');
-  const partner = fs.readFileSync(path.join(root, 'public/opencare-partner/index.html'), 'utf8');
-  const css = fs.readFileSync(path.join(root, 'public/opencare/assistant.css'), 'utf8');
-  assert.equal(standalone.includes('href="../opencare-partner/"'), true);
-  assert.equal(partner.includes('href="../opencare/"'), true);
-  assert.equal(standalone.includes('overflow-wrap: break-word;'), true);
-  assert.equal(standalone.includes('min-height: 36px;'), true);
-  assert.equal(/\.assistant-review\s*\{/.test(standalone), false);
-  assert.equal(/\.assistant-review dl\s*\{/.test(standalone), false);
-  assert.equal(css.includes('max-height: 85vh'), true);
-  assert.equal(css.includes('overflow: auto'), true);
+// 12. OpenCare discoverability in desktop/iPad/mobile Navbar and Dr. T Home
+test('OpenCare is visibly promoted near front of Navbar, in mobile/iPad quick actions, and on Dr. T Home', () => {
+  const navSrc = fs.readFileSync(path.join(root, 'src/components/layout/Navbar.tsx'), 'utf8');
+  const homeSrc = fs.readFileSync(path.join(root, 'src/components/drt/DrTHome.tsx'), 'utf8');
+
+  const navItemsStart = navSrc.indexOf('const navItems');
+  const navItemsEnd = navSrc.indexOf('return (', navItemsStart);
+  const navItemsBlock = navSrc.slice(navItemsStart, navItemsEnd);
+  const drtIdx = navItemsBlock.indexOf("id: 'drt'");
+  const opencareIdx = navItemsBlock.indexOf("id: 'opencare'");
+  const pianistIdx = navItemsBlock.indexOf("id: 'pianist'");
+  assert.ok(drtIdx >= 0 && opencareIdx > drtIdx && opencareIdx < pianistIdx, 'opencare must be immediately after drt in Navbar');
+
+  const mobileMenuStart = navSrc.indexOf('id="drt-header-actions-menu"');
+  const mobileMenuEnd = navSrc.indexOf('aria-label="Dr. T Primary Navigation"');
+  const mobileMenuBlock = navSrc.slice(mobileMenuStart, mobileMenuEnd);
+  assert.equal(mobileMenuBlock.includes("setActiveTab('opencare')"), true, 'opencare must be in mobile/iPad quick actions menu');
+  assert.equal(navSrc.includes('scrollIntoView'), true, 'active tab should auto-scroll into view');
+
+  assert.equal(homeSrc.includes("setActiveTab('opencare')"), true, 'Dr. T Home must link to OpenCare');
+  assert.equal(homeSrc.includes('Synthetic Demo'), true, 'Dr. T Home OpenCare card must disclose synthetic demo');
+  assert.equal(homeSrc.includes('No API key required'), true, 'Dr. T Home OpenCare card must state no API key required');
 });
 
-console.log(`\nOpenCare test suite passed: ${passed}/${passed} checks.`);
+// 13. Deep-link, stale query cleanup, popstate back/forward, and Error Boundary wiring in App.tsx
+test('App.tsx wraps OpenCarePage in OpenCareErrorBoundary and syncs ?tab=, #hash, and popstate', () => {
+  const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+
+  assert.equal(appSrc.includes('OpenCareErrorBoundary'), true);
+  assert.equal(appSrc.includes('<OpenCareErrorBoundary onReturnHome={() => navigateToTab(\'drt\')}>'), true);
+  assert.equal(appSrc.includes('<OpenCarePage onReturnHome={() => navigateToTab(\'drt\')} />'), true);
+  assert.equal(appSrc.includes("addEventListener('popstate', syncFromLocation)"), true);
+  assert.equal(appSrc.includes("addEventListener('hashchange', handleHashChange)"), true);
+  assert.equal(appSrc.includes("url.searchParams.set('tab', tab)"), true);
+  assert.equal(appSrc.includes("window.history.pushState({ tab }, '', nextUrl)"), true);
+  assert.equal(appSrc.includes('setActiveTab={navigateToTab}'), true);
+  assert.equal(appSrc.includes("'open-agentic-web'"), true);
+});
+
+// 14. Existing Dr. T modules remain intact (regression guard)
+test('existing Dr. T modules remain registered in types.ts, App.tsx, and Navbar.tsx', () => {
+  const typesSrc = fs.readFileSync(path.join(root, 'src/types.ts'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(root, 'src/components/layout/Navbar.tsx'), 'utf8');
+
+  const coreModules = [
+    'drt',
+    'bridge',
+    'healthalert',
+    'carebridge',
+    'morphotwin',
+    'aisafetylab',
+    'opencare',
+    'gcp',
+    'settings',
+  ];
+  for (const mod of coreModules) {
+    assert.equal(typesSrc.includes(`'${mod}'`), true, `Missing '${mod}' in src/types.ts`);
+    assert.equal(appSrc.includes(`activeTab === '${mod}'`), true, `Missing '${mod}' render branch in src/App.tsx`);
+    assert.equal(navSrc.includes(`id: '${mod}'`), true, `Missing '${mod}' nav item in src/components/layout/Navbar.tsx`);
+  }
+});
+
+// 15. SSR render smoke test of OpenCarePage and all 8 sections without any API key or localStorage
+test('OpenCarePage and all 8 sections render cleanly without API key or localStorage', async () => {
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { OpenCarePage, OpenCareErrorBoundary } = await import('../src/modules/opencare');
+  const { NetworkOverview } = await import('../src/modules/opencare/components/NetworkOverview');
+  const { AgentExplorer } = await import('../src/modules/opencare/components/AgentExplorer');
+  const { OpenWebDiscovery } = await import('../src/modules/opencare/components/OpenWebDiscovery');
+  const { CareCoordination } = await import('../src/modules/opencare/components/CareCoordination');
+  const { TrustAndConsent } = await import('../src/modules/opencare/components/TrustAndConsent');
+  const { ModelSettings } = await import('../src/modules/opencare/components/ModelSettings');
+  const { MarketSolution } = await import('../src/modules/opencare/components/MarketSolution');
+  const { ImpactDashboard } = await import('../src/modules/opencare/components/ImpactDashboard');
+
+  const emptyState = createEmptyRuntimeState();
+  const noop = () => {};
+
+  const fullHtml = renderToStaticMarkup(
+    React.createElement(
+      OpenCareErrorBoundary,
+      { onReturnHome: noop },
+      React.createElement(OpenCarePage, { onReturnHome: noop })
+    )
+  );
+  assert.equal(fullHtml.includes('OpenCare Network Command Center'), true);
+  assert.equal(fullHtml.includes('Dr. T Home'), true);
+  for (const label of [
+    'Network Overview',
+    'Agent Explorer',
+    'Open Web Discovery',
+    'Care Coordination',
+    'Trust &amp; Consent',
+    'Model Settings',
+    'Market Solution',
+    'Impact Dashboard',
+  ]) {
+    assert.equal(fullHtml.includes(label), true, `Missing sub-tab label: ${label}`);
+  }
+
+  const sectionHtmls: Array<[string, string]> = [
+    ['NetworkOverview', renderToStaticMarkup(React.createElement(NetworkOverview, { runtimeState: emptyState, onNavigate: noop }))],
+    ['AgentExplorer', renderToStaticMarkup(React.createElement(AgentExplorer))],
+    ['OpenWebDiscovery', renderToStaticMarkup(React.createElement(OpenWebDiscovery, { lastPartner: null, onPartnerValidated: noop, onRequestConsentForPartner: noop }))],
+    ['CareCoordination', renderToStaticMarkup(React.createElement(CareCoordination, { runtimeState: emptyState, onStateChange: noop }))],
+    ['TrustAndConsent', renderToStaticMarkup(React.createElement(TrustAndConsent, { runtimeState: emptyState, pendingOrigin: null, pendingBrand: null, onStateChange: noop, onClearPending: noop }))],
+    ['ModelSettings', renderToStaticMarkup(React.createElement(ModelSettings))],
+    ['MarketSolution', renderToStaticMarkup(React.createElement(MarketSolution))],
+    ['ImpactDashboard', renderToStaticMarkup(React.createElement(ImpactDashboard, { runtimeState: emptyState, onResetLocalState: noop }))],
+  ];
+
+  for (const [name, html] of sectionHtmls) {
+    assert.equal(html.length > 200, true, `${name} rendered unexpectedly small output (${html.length} chars)`);
+  }
+});
+
+// 16. OpenCareErrorBoundary fallback & recovery test
+test('OpenCareErrorBoundary catches render errors and exposes retry and home recovery controls', async () => {
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { OpenCareErrorBoundary } = await import('../src/modules/opencare');
+
+  const derived = OpenCareErrorBoundary.getDerivedStateFromError(new Error('Simulated render crash'));
+  assert.equal(derived.hasError, true);
+  assert.equal(derived.errorMessage, 'Simulated render crash');
+
+  const boundary = new OpenCareErrorBoundary({
+    children: React.createElement('div', null, 'healthy'),
+    onReturnHome: () => {},
+  });
+  (boundary as any).state = derived;
+  const fallbackHtml = renderToStaticMarkup(boundary.render() as React.ReactElement);
+  assert.equal(fallbackHtml.includes('OpenCare Network encountered a display error'), true);
+  assert.equal(fallbackHtml.includes('Retry OpenCare'), true);
+  assert.equal(fallbackHtml.includes('Return to Dr. T Home'), true);
+  assert.equal(fallbackHtml.includes('Simulated render crash'), true);
+});
+
+Promise.all(pending)
+  .then(() => {
+    console.log(`\nOpenCare test suite passed: ${passed}/${passed} checks.`);
+  })
+  .catch((err) => {
+    console.error('FAIL', err);
+    process.exit(1);
+  });

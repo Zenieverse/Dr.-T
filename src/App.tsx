@@ -89,56 +89,47 @@ import { VitalGardenApp } from './components/vitalgarden/VitalGardenApp';
 import { AfterlightGame } from './afterlight/ui/AfterlightGame';
 import { MorphoTwinApp } from './components/morphotwin/MorphoTwinApp';
 import { AISafetyLabPage } from './modules/aisafetylab/AISafetyLabPage';
-import { OpenCarePage } from './modules/opencare/OpenCarePage';
+import { OpenCarePage, OpenCareErrorBoundary } from './modules/opencare';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
   // Support direct deep link and refresh from URL parameter (?tab=...) or hash (#...)
+  const normalizeNavTab = (rawInput: string): NavTab => {
+    let raw = rawInput.replace(/^#\/?/, '').replace(/\/$/, '').toLowerCase().trim();
+    if (raw.includes('?')) raw = raw.split('?')[0];
+    if (raw.includes('&')) raw = raw.split('&')[0];
+    if (raw === 'presage' || raw === 'presagesense' || raw === 'smartspectra') return 'presagesense';
+    if (raw.startsWith('healthalert')) return 'healthalert';
+    if (['buildarena', 'build-arena', 'buildarenas02', 'missioncontrol'].includes(raw)) return 'buildarena';
+    if (['solarfilament', 'solar-filament', 'solarfilamentlab', 'solar', 'filament'].includes(raw)) return 'solarfilament';
+    if (['population-health', 'populationhealth', 'population_health', 'community-health', 'chsi'].includes(raw)) return 'population-health';
+    if (['living-sound-garden', 'sound-garden', 'soundgarden', 'livingsoundgarden'].includes(raw)) return 'living-sound-garden';
+    if (['hatbridge', 'hat-bridge', 'hatbridge-mission-control'].includes(raw)) return 'hatbridge';
+    if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(raw)) return 'carebridge';
+    if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(raw)) return 'carecue-g2';
+    if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) return 'zen-town';
+    if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) return 'cmc-intelligence';
+    if (['clawops', 'openclaw', 'claw-ops'].includes(raw)) return 'clawops';
+    if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) return 'vitalgarden';
+    if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(raw)) return 'afterlight';
+    if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) return 'morphotwin';
+    if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) return 'aisafetylab';
+    if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(raw)) return 'opencare';
+    return raw as NavTab;
+  };
+
   const getInitialTab = (): NavTab => {
     try {
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
-        const queryTab = params.get('tab')?.trim().toLowerCase();
+        const queryTab = params.get('tab')?.trim();
         if (queryTab) {
-          if (['buildarena', 'build-arena', 'buildarenas02', 'missioncontrol'].includes(queryTab)) return 'buildarena';
-          if (['solarfilament', 'solar-filament', 'solarfilamentlab', 'solar', 'filament'].includes(queryTab)) return 'solarfilament';
-          if (['population-health', 'populationhealth', 'population_health', 'community-health', 'chsi'].includes(queryTab)) return 'population-health';
-          if (['living-sound-garden', 'sound-garden', 'soundgarden', 'livingsoundgarden'].includes(queryTab)) return 'living-sound-garden';
-          if (['hatbridge', 'hat-bridge', 'hatbridge-mission-control'].includes(queryTab)) return 'hatbridge';
-          if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(queryTab)) return 'carebridge';
-          if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(queryTab)) return 'carecue-g2';
-          if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(queryTab)) return 'zen-town';
-          if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(queryTab)) return 'cmc-intelligence';
-          if (['clawops', 'openclaw', 'claw-ops'].includes(queryTab)) return 'clawops';
-          if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(queryTab)) return 'vitalgarden';
-          if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(queryTab)) return 'afterlight';
-          if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(queryTab)) return 'morphotwin';
-          if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(queryTab)) return 'aisafetylab';
-          if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(queryTab)) return 'opencare';
-          return queryTab as NavTab;
+          return normalizeNavTab(queryTab);
         }
 
-        let raw = window.location.hash.replace(/^#\/?/, '').replace(/\/$/, '').toLowerCase().trim();
-        if (raw.includes('?')) raw = raw.split('?')[0];
-        if (raw.includes('&')) raw = raw.split('&')[0];
-        if (raw) {
-          if (raw === 'presage' || raw === 'presagesense' || raw === 'smartspectra') return 'presagesense';
-          if (raw.startsWith('healthalert')) return 'healthalert';
-          if (['buildarena', 'build-arena', 'buildarenas02', 'missioncontrol'].includes(raw)) return 'buildarena';
-          if (['solarfilament', 'solar-filament', 'solarfilamentlab', 'solar', 'filament'].includes(raw)) return 'solarfilament';
-          if (['population-health', 'populationhealth', 'population_health', 'community-health', 'chsi'].includes(raw)) return 'population-health';
-          if (['living-sound-garden', 'sound-garden', 'soundgarden', 'livingsoundgarden'].includes(raw)) return 'living-sound-garden';
-          if (['hatbridge', 'hat-bridge', 'hatbridge-mission-control'].includes(raw)) return 'hatbridge';
-          if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(raw)) return 'carebridge';
-          if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(raw)) return 'carecue-g2';
-          if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) return 'zen-town';
-          if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) return 'cmc-intelligence';
-          if (['clawops', 'openclaw', 'claw-ops'].includes(raw)) return 'clawops';
-          if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) return 'vitalgarden';
-          if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) return 'morphotwin';
-          if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) return 'aisafetylab';
-          if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(raw)) return 'opencare';
-          return raw as NavTab;
+        const hash = window.location.hash.trim();
+        if (hash && hash !== '#') {
+          return normalizeNavTab(hash);
         }
       }
     } catch {
@@ -147,7 +138,36 @@ export function App() {
     return 'drt';
   };
 
+  const buildTabUrl = (tab: NavTab): string => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tab);
+    const currentHash = url.hash.replace(/^#/, '');
+    if (currentHash.startsWith('healthalert') && tab === 'healthalert') {
+      // preserve healthalert sub-hashes such as #healthalert-presage
+    } else {
+      url.hash = tab;
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  };
+
   const [activeTab, setActiveTab] = useState<NavTab>(getInitialTab);
+  const activeTabRef = React.useRef<NavTab>(activeTab);
+  activeTabRef.current = activeTab;
+
+  const navigateToTab = React.useCallback((tab: NavTab) => {
+    if (typeof window !== 'undefined') {
+      const nextUrl = buildTabUrl(tab);
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        if (activeTabRef.current !== tab) {
+          window.history.pushState({ tab }, '', nextUrl);
+        } else {
+          window.history.replaceState({ tab }, '', nextUrl);
+        }
+      }
+    }
+    setActiveTab(tab);
+  }, []);
   if (typeof window !== 'undefined' && window.location.pathname === '/chatquest-overlay') return <ChatQuestOverlay />;
   if (
     typeof window !== 'undefined' &&
@@ -181,63 +201,41 @@ export function App() {
   const [isFeaturedVideoOpen, setIsFeaturedVideoOpen] = useState<boolean>(false);
   const [videoDisplayMode, setVideoDisplayMode] = useState<VideoDisplayMode>('floating');
 
-  // Deep-link URL hash synchronization for refresh and back-navigation
+  // Deep-link URL query + hash synchronization for refresh and browser back/forward
   React.useEffect(() => {
     if (typeof window !== 'undefined' && activeTab) {
-      const currentHash = window.location.hash.replace('#', '');
-      if (currentHash.startsWith('healthalert') && activeTab === 'healthalert') {
-        // preserve healthalert sub-hashes such as #healthalert-presage
-      } else if (currentHash !== activeTab) {
-        window.history.replaceState(null, '', `#${activeTab}`);
+      const nextUrl = buildTabUrl(activeTab);
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        window.history.replaceState({ tab: activeTab }, '', nextUrl);
       }
     }
   }, [activeTab]);
 
   React.useEffect(() => {
-    const handleHashChange = () => {
-      let raw = window.location.hash.replace(/^#\/?/, '').replace(/\/$/, '').toLowerCase().trim();
-      if (raw.includes('?')) raw = raw.split('?')[0];
-      if (raw.includes('&')) raw = raw.split('&')[0];
-      let targetTab = raw as NavTab;
-      if (raw === 'presage' || raw === 'presagesense' || raw === 'smartspectra') {
-        targetTab = 'presagesense';
-      } else if (raw.startsWith('healthalert')) {
-        targetTab = 'healthalert';
-      } else if (['buildarena', 'build-arena', 'buildarenas02', 'missioncontrol'].includes(raw)) {
-        targetTab = 'buildarena';
-      } else if (['solarfilament', 'solar-filament', 'solarfilamentlab', 'solar', 'filament'].includes(raw)) {
-        targetTab = 'solarfilament';
-      } else if (['population-health', 'populationhealth', 'population_health', 'community-health', 'chsi'].includes(raw)) {
-        targetTab = 'population-health';
-      } else if (['living-sound-garden', 'sound-garden', 'soundgarden', 'livingsoundgarden'].includes(raw)) {
-        targetTab = 'living-sound-garden';
-      } else if (['hatbridge', 'hat-bridge', 'hatbridge-mission-control'].includes(raw)) {
-        targetTab = 'hatbridge';
-      } else if (['carebridge', 'care-bridge', 'carebridge-navigator'].includes(raw)) {
-        targetTab = 'carebridge';
-      } else if (['carecue-g2', 'carecue', 'eveng2', 'even-g2', 'g2'].includes(raw)) {
-        targetTab = 'carecue-g2';
-      } else if (['zen-town', 'zentown', 'zen-town-rise-and-shine'].includes(raw)) {
-        targetTab = 'zen-town';
-      } else if (['cmc-intelligence', 'cmc', 'cmc-market-intelligence'].includes(raw)) {
-        targetTab = 'cmc-intelligence';
-      } else if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) {
-        targetTab = 'vitalgarden';
-      } else if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(raw)) {
-        targetTab = 'afterlight';
-      } else if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) {
-        targetTab = 'morphotwin';
-      } else if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) {
-        targetTab = 'aisafetylab';
-      } else if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(raw)) {
-        targetTab = 'opencare';
-      }
+    const syncFromLocation = () => {
+      const targetTab = getInitialTab();
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
       }
     };
+    const handleHashChange = () => {
+      const hash = window.location.hash.trim();
+      if (hash && hash !== '#') {
+        const targetTab = normalizeNavTab(hash);
+        if (targetTab && targetTab !== activeTab) {
+          setActiveTab(targetTab);
+        }
+      } else {
+        syncFromLocation();
+      }
+    };
     window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', syncFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('popstate', syncFromLocation);
+    };
   }, [activeTab]);
 
   // Global YouTube video launcher event listener
@@ -259,7 +257,7 @@ export function App() {
     const unsubAuth = subscribeAuthState((u) => setAuthUser(u));
     const handleNavTab = (e: any) => {
       if (e.detail?.tab) {
-        setActiveTab(e.detail.tab as NavTab);
+        navigateToTab(normalizeNavTab(String(e.detail.tab)));
       }
     };
     const handleOpenGuestAccess = () => setIsGuestAccessModalOpen(true);
@@ -499,7 +497,7 @@ export function App() {
       {/* Top Application Navbar */}
       <Navbar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateToTab}
         currentLanguage={currentLanguage}
         setCurrentLanguage={setCurrentLanguage}
         notifications={notifications}
@@ -775,7 +773,9 @@ export function App() {
         )}
 
         {activeTab === 'opencare' && (
-          <OpenCarePage />
+          <OpenCareErrorBoundary onReturnHome={() => navigateToTab('drt')}>
+            <OpenCarePage onReturnHome={() => navigateToTab('drt')} />
+          </OpenCareErrorBoundary>
         )}
 
         {activeTab === 'gcp' && (
@@ -799,7 +799,7 @@ export function App() {
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateToTab}
         openVoiceMode={() => setIsVoiceModeOpen(true)}
       />
 

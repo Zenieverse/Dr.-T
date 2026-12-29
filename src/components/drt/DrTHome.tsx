@@ -32,7 +32,9 @@ import {
   Cpu,
   BadgeCheck,
   Stethoscope,
-  Lock
+  Lock,
+  Network,
+  ExternalLink
 } from 'lucide-react';
 
 interface DrTHomeProps {
@@ -165,6 +167,14 @@ export const DrTHome: React.FC<DrTHomeProps> = ({
               </button>
 
               <button
+                onClick={() => setActiveTab('opencare')}
+                className="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-teal-300/60 text-white text-xs font-black shadow-md flex items-center space-x-2 transition"
+              >
+                <Network className="w-4 h-4 text-teal-300" />
+                <span>OpenCare Network</span>
+              </button>
+
+              <button
                 onClick={openVoiceMode}
                 className="px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-xs font-bold flex items-center space-x-2 transition backdrop-blur-xs"
               >
@@ -259,6 +269,49 @@ export const DrTHome: React.FC<DrTHomeProps> = ({
 
           <div className="text-[10px] text-slate-500 italic max-w-xs text-right hidden md:block">
             Dr. T is educational decision support and not a substitute for professional medical diagnosis.
+          </div>
+        </div>
+      </div>
+
+      {/* 2.25 OpenCare Network (Open Agentic Web) Direct Entry Card */}
+      <div className="rounded-2xl bg-white border border-teal-200/90 p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 max-w-2xl">
+            <div className="shrink-0 p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-700">
+              <Network className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-base font-bold font-sans text-slate-900">
+                  Dr. T OpenCare Network
+                </h2>
+                <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-mono font-bold uppercase">
+                  Open Web · Synthetic Demo
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Explore the 7-agent care-navigation network, open-web partner discovery, consent previews,
+                and deterministic emergency boundaries. No API key required to open.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('opencare')}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+            >
+              <span>Open OpenCare Network</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <a
+              href="/opencare/"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
+            >
+              <span>Standalone /opencare/</span>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+            </a>
           </div>
         </div>
       </div>

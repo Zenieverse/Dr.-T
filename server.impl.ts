@@ -138,7 +138,17 @@ function resolveListenPort(): number {
     const cliPort = Number(process.argv[idx + 1]);
     if (Number.isFinite(cliPort) && cliPort > 0) return cliPort;
   }
-  return Number(process.env.PORT) || 3000;
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+  if (
+    Number.isFinite(envPort) &&
+    envPort > 0 &&
+    !(Number.isFinite(nginxPort) && nginxPort > 0 && envPort === nginxPort)
+  ) {
+    return envPort;
+  }
+  return defaultAppPort;
 }
 
 const app = express();

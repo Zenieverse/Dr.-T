@@ -4,11 +4,12 @@ import {
   PartnerDemoListing,
 } from '../types/opencare';
 
-export const OPENCARE_PAGES_ORIGIN = 'https://zenieverse.github.io/Dr.-T';
-export const OPENCARE_PAGES_STANDALONE_URL = `${OPENCARE_PAGES_ORIGIN}/opencare/`;
-export const OPENCARE_PAGES_PARTNER_URL = `${OPENCARE_PAGES_ORIGIN}/opencare-partner/`;
+export const OPENCARE_PUBLIC_ORIGIN =
+  'https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app';
+export const OPENCARE_PAGES_ORIGIN = 'https://zenieverse.github.io';
+export const OPENCARE_PAGES_STANDALONE_URL = `${OPENCARE_PAGES_ORIGIN}/Dr.-T/opencare/`;
+export const OPENCARE_PAGES_PARTNER_URL = `${OPENCARE_PAGES_ORIGIN}/Dr.-T/opencare-partner/`;
 
-export const OPENCARE_PUBLIC_ORIGIN = OPENCARE_PAGES_ORIGIN;
 export const OPENCARE_STANDALONE_PATH = '/opencare/';
 export const OPENCARE_PARTNER_STANDALONE_PATH = '/opencare-partner/';
 export const OPENCARE_PARTNER_NETWORK_URL = `${OPENCARE_PAGES_PARTNER_URL}partner_directory`;
