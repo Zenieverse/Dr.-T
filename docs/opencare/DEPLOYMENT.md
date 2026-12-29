@@ -22,9 +22,11 @@ bun run build
 
 The dedicated GitHub Actions workflow also runs the locked dependency install, OpenCare integration tests, standalone tests, TypeScript check, and `build:dev` on relevant pull requests and pushes to `main`.
 
-## 2. Production Hosting (Cloud Run / Express)
+## 2. Configured Preview Endpoint (Not Yet Accepted as Public Hosting)
 
-- Public HTTPS origin: `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app`
+The following is the configured AI Studio preview endpoint, not a confirmed public judging deployment. GitHub's official Stage 1 run found that this preview redirects anonymous requests for static agent files to `/__cookie_check.html`; do not describe it as publicly accessible until that behavior is removed and verified.
+
+- Preview HTTPS origin: `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app`
 - Standalone agentic site URL: `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare/`
 - Demo partner directory URL: `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/`
 - Native Dr. T tab URL: `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=opencare`
@@ -59,6 +61,14 @@ A manual Chrome-enabled workflow is available at [OpenCare Live Stage 1 Acceptan
 3. Keep the default staging URLs, or replace them with the current published HTTPS URLs if the hosting preview has changed.
 4. Start the workflow and inspect both site results. The official Cognizant checker runs against each site in Chrome; JSON reports and stderr logs are retained as a 30-day workflow artifact.
 5. The workflow does not receive an API key. Per the official checker documentation, this skips the optional real-provider request while still running the published-file and scripted browser checks. A no-key PASS must not be described as proof of a live provider credential/model request.
+
+### Latest live result (2026-12-29)
+
+- [GitHub Actions run #2](https://github.com/Zenieverse/Dr.-T/actions/runs/52438254769) successfully installed Chrome, cloned the official checker, and executed both site checks.
+- Both sites returned `FAIL (S1 site.url)`: their `agent-manifest.json` requests received HTTP 302 redirects to the preview host's `/__cookie_check.html`, followed by HTML rather than JSON.
+- The checker correctly stopped before the browser page checks. This is a hosting/accessibility failure, not evidence of a passing live deployment and not a checker CLI failure.
+- The evidence artifact is attached to the run. Follow-up and release gate: [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
+- Next: publish both sites on a public HTTPS host or configure the hosting layer to serve the static agent files without the preview cookie gate; then rerun Stage 1 and require PASS before recording the live demo or claiming public interoperability.
 
 Do not add a personal API key to workflow inputs or commit it. If a real-provider request is required, use a dedicated low-limit conformance key through a GitHub Actions secret named for the provider (for example, `CONFORMANCE_OTARI_API_KEY`) only after reviewing the official checker guidance.
 
