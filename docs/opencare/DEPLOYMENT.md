@@ -50,7 +50,19 @@ These are repository implementation expectations; verify the deployed service be
 4. Record the narrated demo using [DEMO_SCRIPT.md](./DEMO_SCRIPT.md), keeping it under two minutes and clearly identifying the partner directory as synthetic demo data.
 5. Complete and submit [DEVPOST_SUBMISSION.md](./DEVPOST_SUBMISSION.md) only after the live conformance checks pass.
 
-## 4. GitHub Release Gate
+## 4. Repeatable Live Acceptance (GitHub Actions)
+
+A manual Chrome-enabled workflow is available at [OpenCare Live Stage 1 Acceptance](../../.github/workflows/opencare-live-stage1.yml).
+
+1. Open the repository's **Actions** tab.
+2. Select **OpenCare Live Stage 1 Acceptance** and choose **Run workflow**.
+3. Keep the default staging URLs, or replace them with the current published HTTPS URLs if the hosting preview has changed.
+4. Start the workflow and inspect both site results. The official Cognizant checker runs against each site in Chrome; JSON reports and stderr logs are retained as a 30-day workflow artifact.
+5. The workflow does not receive an API key. Per the official checker documentation, this skips the optional real-provider request while still running the published-file and scripted browser checks. A no-key PASS must not be described as proof of a live provider credential/model request.
+
+Do not add a personal API key to workflow inputs or commit it. If a real-provider request is required, use a dedicated low-limit conformance key through a GitHub Actions secret named for the provider (for example, `CONFORMANCE_OTARI_API_KEY`) only after reviewing the official checker guidance.
+
+## 5. GitHub Release Gate
 
 - OpenCare CI workflow: [`.github/workflows/opencare-ci.yml`](../../.github/workflows/opencare-ci.yml)
 - Merged PR: [#130 — OpenCare Network: dedicated CI and release verification](https://github.com/Zenieverse/Dr.-T/pull/130)
