@@ -64,11 +64,12 @@ A manual Chrome-enabled workflow is available at [OpenCare Live Stage 1 Acceptan
 
 ### Latest live result (2026-12-29)
 
-- [GitHub Actions run #2](https://github.com/Zenieverse/Dr.-T/actions/runs/52438254769) successfully installed Chrome, cloned the official checker, and executed both site checks.
-- Both sites returned `FAIL (S1 site.url)`: their `agent-manifest.json` requests received HTTP 302 redirects to the preview host's `/__cookie_check.html`, followed by HTML rather than JSON.
-- The checker correctly stopped before the browser page checks. This is a hosting/accessibility failure, not evidence of a passing live deployment and not a checker CLI failure.
-- The evidence artifact is attached to the run. Follow-up and release gate: [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
-- Next: publish both sites on a public HTTPS host or configure the hosting layer to serve the static agent files without the preview cookie gate; then rerun Stage 1 and require PASS before recording the live demo or claiming public interoperability.
+- [Run #2](https://github.com/Zenieverse/Dr.-T/actions/runs/52438254769) first identified the failure. [Run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271) repeated it with a public-manifest preflight and uploaded headers, response body, JSON reports, and stderr logs.
+- Both candidate sites returned `FAIL (S1 site.url)`: anonymous `agent-manifest.json` requests received HTTP 302 redirects to `/__cookie_check.html`, followed by HTTP 200 HTML rather than JSON.
+- The official checker correctly stopped before browser page checks. The evidence points to an upstream AI Studio / Google Frontend access layer, but the exact hosting boundary and Cloud Run service identity still require authenticated Google Cloud verification.
+- This is a hosting/accessibility failure, not evidence of a passing live deployment and not a checker CLI failure. Do not attempt to bypass the cookie check in application middleware.
+- Follow-up and release gate: [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131). The [Master Builder Prompt](./MASTER_PROMPT.md) gives the investigation sequence.
+- Next: establish the actual public hosting service and identity, publish both sites through a supported public path, then rerun the unchanged Stage 1 checker and require PASS before recording the live demo or claiming public interoperability.
 
 Do not add a personal API key to workflow inputs or commit it. If a real-provider request is required, use a dedicated low-limit conformance key through a GitHub Actions secret named for the provider (for example, `CONFORMANCE_OTARI_API_KEY`) only after reviewing the official checker guidance.
 
@@ -80,3 +81,8 @@ Do not add a personal API key to workflow inputs or commit it. If a real-provide
 - Post-merge OpenCare CI: [run #9 — success](https://github.com/Zenieverse/Dr.-T/actions/runs/52435880893)
 
 The code and CI workflow are merged to `main`. The remaining gates are deployment confirmation, live HTTPS/Chrome conformance, demo recording, and Devpost submission.
+
+
+## 6. Current Release Gate Snapshot
+
+As of 2026-12-29, repository CI is merged and passing, but external public acceptance is **BLOCKED** by the manifest cookie-check redirect. No Cloud Run deployment or serving revision has been verified from the connected GitHub environment. The candidate `ais-pre-...run.app` address must not be represented as an accepted public endpoint. See [Master Builder Prompt](./MASTER_PROMPT.md) and [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
