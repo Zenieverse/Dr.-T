@@ -40,8 +40,8 @@ Approving queries the synthetic directory for Vietnamese telehealth options and 
 
 11
 00:01:42,000 --> 00:01:46,000
-Any API key stays strictly inside the visitor's browser,
+The model configuration is designed for browser-side key handling.
 
 12
 00:01:46,000 --> 00:01:50,000
-and every metric comes from real local session records. Thank you for reviewing Dr. T OpenCare Network.
+Metrics shown here come from local session records. Thank you for reviewing Dr. T OpenCare Network.
