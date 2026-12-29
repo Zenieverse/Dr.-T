@@ -10,6 +10,7 @@ on:
       - 'scripts/test-opencare.ts'
       - 'server.impl.ts'
       - 'package.json'
+      - 'bun.lock'
       - '.github/workflows/opencare-ci.yml'
   push:
     branches: [main, 'feat/opencare-open-agentic-web']
@@ -20,6 +21,7 @@ on:
       - 'scripts/test-opencare.ts'
       - 'server.impl.ts'
       - 'package.json'
+      - 'bun.lock'
       - '.github/workflows/opencare-ci.yml'
   workflow_dispatch:
 
@@ -39,22 +41,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
 
-      - name: Install dependencies
-        run: npm install --no-package-lock
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
 
       - name: OpenCare domain and integration tests
-        run: npm run test:opencare
+        run: bun run test:opencare
 
       - name: Standalone agent and partner tests
-        run: node --test public/opencare/tests/*.test.mjs public/opencare-partner/tests/*.test.mjs
+        run: bunx --bun tsx --version && bun run --bun node --test public/opencare/tests/*.test.mjs public/opencare-partner/tests/*.test.mjs
 
       - name: TypeScript type check
-        run: npm run lint
+        run: bun run lint
 
       - name: Production application build
-        run: npm run build:dev
+        run: bun run build:dev
