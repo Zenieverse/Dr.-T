@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:15,000
+Finding accessible, multilingual care often means clicking through disconnected clinic websites with no shared privacy boundary.
+
+2
+00:00:15,000 --> 00:00:27,000
+Dr. T OpenCare Network turns Dr. T into an Open Agentic Web node using the official nsdeploy protocol: one open web, many trusted agents, better coordinated care.
+
+3
+00:00:27,000 --> 00:00:42,000
+Our network publishes seven specialized agents and nine typed website actions through standard discovery files. The standalone bundle uses the official reference runtime and exposes only two non-personal read actions on its cross-origin bridge.
+
+4
+00:00:42,000 --> 00:00:55,000
+Open Web Discovery fetches and validates an independently hosted demonstration partner manifest live over CORS. The partner directory is synthetic demonstration data, not a real healthcare provider.
+
+5
+00:00:55,000 --> 00:01:08,000
+Safety boundaries never rely on autonomous language-model judgment. When emergency cues appear, the deterministic Safety Sentinel stops delegation and directs the visitor to local emergency services.
+
+6
+00:01:08,000 --> 00:01:20,000
+Personal identifiers such as emails or phone numbers are refused before storage or partner lookup.
+
+7
+00:01:20,000 --> 00:01:33,000
+For non-emergency navigation, the Care Navigator builds a local checklist, then pauses at a field-by-field consent preview containing no personal data.
+
+8
+00:01:33,000 --> 00:01:42,000
+Approving queries the synthetic directory for Vietnamese telehealth options and writes a revocable record into the local audit log.
+
+9
+00:01:42,000 --> 00:01:50,000
+API keys are intended to stay in the visitor's browser. Metrics come from local session records. Thank you for reviewing Dr. T OpenCare Network.
