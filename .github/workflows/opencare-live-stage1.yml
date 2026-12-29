@@ -11,12 +11,12 @@ on:
         description: "Published OpenCare site URL (folder URL, ending in /)"
         required: true
         type: string
-        default: "https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare/"
+        default: "https://zenieverse.github.io/Dr.-T/opencare/"
       partner_url:
         description: "Published synthetic partner directory URL (folder URL, ending in /)"
         required: true
         type: string
-        default: "https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/"
+        default: "https://zenieverse.github.io/Dr.-T/opencare-partner/"
 
 permissions:
   contents: read
@@ -57,8 +57,8 @@ jobs:
       - name: Run full live checks on both sites
         id: acceptance
         env:
-          OPENCARE_URL: ${{ inputs.opencare_url || 'https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare/' }}
-          PARTNER_URL: ${{ inputs.partner_url || 'https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/' }}
+          OPENCARE_URL: ${{ inputs.opencare_url || 'https://zenieverse.github.io/Dr.-T/opencare/' }}
+          PARTNER_URL: ${{ inputs.partner_url || 'https://zenieverse.github.io/Dr.-T/opencare-partner/' }}
           CHROME: /usr/bin/google-chrome-stable
         shell: bash
         run: |
