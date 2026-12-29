@@ -1,6 +1,10 @@
 name: OpenCare Live Stage 1 Acceptance
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/opencare-live-stage1.yml'
   workflow_dispatch:
     inputs:
       opencare_url:
