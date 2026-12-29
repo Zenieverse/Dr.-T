@@ -147,6 +147,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ]
     },
     {
+      category: 'Dr. T OpenCare Network (Open Agentic Web)',
+      items: [
+        {
+          label: 'OpenCare Network — 7 Agents, Open Web Discovery, Care Coordination, Consent & BYOK',
+          icon: <Network className="w-4 h-4 text-teal-700" />,
+          action: () => {
+            setActiveTab('opencare');
+            onClose();
+          }
+        }
+      ]
+    },
+    {
       category: '🌱 Presage VitalGarden (SmartSpectra Challenge — Round Two)',
       items: [
         {

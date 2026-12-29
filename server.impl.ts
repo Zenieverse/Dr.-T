@@ -157,6 +157,99 @@ app.use(cors());
 app.use(express.json({ limit: '20mb' }));
 registerClawOpsRoutes(app);
 
+// Open Agentic Web (Dr. T OpenCare Network + Demonstration Partner Directory) static hosting.
+// Serves exact public discovery files with CORS, enforces sandbox-worker CSP, allows dotfiles
+// for /.well-known/nsdeploy*.json, and allows iframe embedding on /bridge/* only.
+const OPENCARE_WORKER_CSP =
+  "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
+const OPENCARE_SITES = [
+  {
+    mount: '/opencare',
+    publicFiles: new Set([
+      '/agent-manifest.json',
+      '/opencare.network.json',
+      '/links.json',
+      '/agent-mcp.json',
+      '/.well-known/nsdeploy.json',
+      '/.well-known/nsdeploy-agent.json',
+    ]),
+  },
+  {
+    mount: '/opencare-partner',
+    publicFiles: new Set([
+      '/agent-manifest.json',
+      '/partner_directory.network.json',
+      '/links.json',
+      '/agent-mcp.json',
+      '/.well-known/nsdeploy.json',
+      '/.well-known/nsdeploy-agent.json',
+    ]),
+  },
+];
+
+for (const site of OPENCARE_SITES) {
+  app.use(site.mount, (req, res, next) => {
+    const cleanPath = (req.path || '/').split('?')[0];
+    if (req.originalUrl === site.mount || req.originalUrl.startsWith(`${site.mount}?`)) {
+      const qs = req.originalUrl.slice(site.mount.length);
+      return res.redirect(302, `${site.mount}/${qs}`);
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.removeHeader('X-Frame-Options');
+
+    if (site.publicFiles.has(cleanPath)) {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+      if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+      }
+    } else {
+      res.removeHeader('Access-Control-Allow-Origin');
+      res.removeHeader('Access-Control-Allow-Credentials');
+    }
+
+    if (cleanPath === '/runtime/sandbox-worker.js') {
+      res.setHeader('Content-Security-Policy', OPENCARE_WORKER_CSP);
+    }
+
+    if (cleanPath.startsWith('/bridge/')) {
+      res.removeHeader('X-Frame-Options');
+      res.removeHeader('Content-Security-Policy');
+    }
+
+    const candidates = [
+      path.join(process.cwd(), 'dist', site.mount.slice(1)),
+      path.join(process.cwd(), 'public', site.mount.slice(1)),
+    ];
+    const staticRoot = candidates.find((dir) => fs.existsSync(path.join(dir, 'agent-manifest.json')));
+    if (!staticRoot) {
+      return next();
+    }
+
+    express.static(staticRoot, {
+      dotfiles: 'allow',
+      index: ['index.html'],
+      fallthrough: false,
+      setHeaders: (resp, filePath) => {
+        resp.setHeader('Cache-Control', 'no-store');
+        if (filePath.endsWith('.mjs') || filePath.endsWith('.js')) {
+          resp.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        }
+        if (filePath.endsWith('.json')) {
+          resp.setHeader('Content-Type', 'application/json; charset=utf-8');
+        }
+      },
+    })(req, res, (err: any) => {
+      if (err && (err.status === 404 || err.statusCode === 404)) {
+        res.status(404).json({ error: 'OpenCare asset not found' });
+        return;
+      }
+      next(err);
+    });
+  });
+}
+
 // Lazy Gemini client helper
 let aiClient: GoogleGenAI | null = null;
 function getGemini(): GoogleGenAI | null {

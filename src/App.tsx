@@ -89,6 +89,7 @@ import { VitalGardenApp } from './components/vitalgarden/VitalGardenApp';
 import { AfterlightGame } from './afterlight/ui/AfterlightGame';
 import { MorphoTwinApp } from './components/morphotwin/MorphoTwinApp';
 import { AISafetyLabPage } from './modules/aisafetylab/AISafetyLabPage';
+import { OpenCarePage } from './modules/opencare/OpenCarePage';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -113,6 +114,7 @@ export function App() {
           if (['afterlight', 'afterlight-horizon', 'horizon-afterlight'].includes(queryTab)) return 'afterlight';
           if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(queryTab)) return 'morphotwin';
           if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(queryTab)) return 'aisafetylab';
+          if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(queryTab)) return 'opencare';
           return queryTab as NavTab;
         }
 
@@ -135,6 +137,7 @@ export function App() {
           if (['vitalgarden', 'vital-garden', 'presage-vitalgarden'].includes(raw)) return 'vitalgarden';
           if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) return 'morphotwin';
           if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) return 'aisafetylab';
+          if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(raw)) return 'opencare';
           return raw as NavTab;
         }
       }
@@ -226,6 +229,8 @@ export function App() {
         targetTab = 'morphotwin';
       } else if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) {
         targetTab = 'aisafetylab';
+      } else if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(raw)) {
+        targetTab = 'opencare';
       }
       if (targetTab && targetTab !== activeTab) {
         setActiveTab(targetTab);
@@ -767,6 +772,10 @@ export function App() {
 
         {activeTab === 'aisafetylab' && (
           <AISafetyLabPage />
+        )}
+
+        {activeTab === 'opencare' && (
+          <OpenCarePage />
         )}
 
         {activeTab === 'gcp' && (

@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "partner_directory",
+      "front_man": "directory_orchestrator",
+      "aliases": [
+        "partner_directory",
+        "directory_orchestrator"
+      ],
+      "url": "partner_directory"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

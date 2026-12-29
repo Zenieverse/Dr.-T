@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "opencare",
+  "front_man": "opencare_orchestrator",
+  "available": false,
+  "reason": "This is a static agentic site bundle; Dr. T's app host serves separate REST/MCP endpoints under /api/."
+}

@@ -1,0 +1,88 @@
+{
+  "brand": "Dr. T OpenCare Network",
+  "networks": [
+    {
+      "name": "opencare",
+      "front_man": "opencare_orchestrator",
+      "hocon": "./opencare.network.json",
+      "description": "Coordinate non-emergency care navigation, review safety boundaries, manage explicit consent, and connect to partner agentic directories.",
+      "tags": [
+        "agentified-website",
+        "healthcare-navigation",
+        "open-agentic-web",
+        "interoperability"
+      ],
+      "sample_queries": [
+        "What agents and capabilities does Dr. T OpenCare Network provide?",
+        "Structure a non-emergency follow-up navigation plan for switching to a telehealth primary care clinic.",
+        "What safety guidance applies if someone reports chest pain or trouble breathing?",
+        "Check the partner demonstration directory for step-free clinics with Vietnamese language support."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only explicitly approved partner sites in allowed_peers after visitor consent."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "opencare",
+    "front_man": "opencare_orchestrator",
+    "available": false,
+    "reason": "This is a static agentic site bundle; Dr. T's app host serves separate REST/MCP endpoints under /api/."
+  },
+  "theme": {
+    "primary": "#0f766e"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "opencare",
+        "front_man": "opencare_orchestrator",
+        "aliases": [
+          "opencare",
+          "opencare_orchestrator"
+        ],
+        "url": "opencare"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_opencare_capabilities",
+      "get_available_agents",
+      "get_care_workflow_state",
+      "create_care_navigation_plan",
+      "get_safety_guidance",
+      "get_consent_state",
+      "record_consent_decision",
+      "get_audit_history",
+      "discover_partner_agents"
+    ]
+  }
+}

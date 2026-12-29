@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "opencare",
+      "front_man": "opencare_orchestrator",
+      "aliases": [
+        "opencare",
+        "opencare_orchestrator"
+      ],
+      "url": "opencare"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

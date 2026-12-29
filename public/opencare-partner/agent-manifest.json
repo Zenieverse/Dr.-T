@@ -1,0 +1,79 @@
+{
+  "brand": "OpenCare Partner Directory (Demo)",
+  "networks": [
+    {
+      "name": "partner_directory",
+      "front_man": "directory_orchestrator",
+      "hocon": "./partner_directory.network.json",
+      "description": "Search synthetic demonstration community clinics, hours, and accessibility options (not a real healthcare provider).",
+      "tags": [
+        "agentified-website",
+        "healthcare-navigation",
+        "demonstration-partner"
+      ],
+      "sample_queries": [
+        "Which demonstration clinics offer step-free access and evening hours?",
+        "Search the demo directory for primary care navigation services with telehealth.",
+        "Show the operating hours and supported languages for the sample clinics.",
+        "Can you book a real medical appointment or give a diagnosis?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Demonstration partner directory serves public non-PII read actions only; it calls no external peers."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "partner_directory",
+    "front_man": "directory_orchestrator",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0f766e"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "partner_directory",
+        "front_man": "directory_orchestrator",
+        "aliases": [
+          "partner_directory",
+          "directory_orchestrator"
+        ],
+        "url": "partner_directory"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_directory_capabilities",
+      "search_demo_services",
+      "get_service_hours"
+    ]
+  }
+}

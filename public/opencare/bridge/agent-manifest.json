@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "opencare"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

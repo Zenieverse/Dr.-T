@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OpenCare Partner Directory (Demonstration)</title>
+    <meta name="description" content="Independent Open Agentic Web demonstration partner directory containing synthetic non-PII community care-navigation listings. Not a real healthcare provider.">
+    <link rel="stylesheet" href="assistant.css">
+    <script type="module" src="site.js"></script>
+    <style>
+      body { margin: 0 auto; max-width: 1120px; padding: 24px 16px 64px; font: 15px/1.55 system-ui, -apple-system, sans-serif; color: #0f172a; background: #f8fafc; }
+      header { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 20px 24px; }
+      .demo-banner { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; font-size: 13px; }
+      .listings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+      .listing-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; }
+      .listing-card h3 { margin: 0 0 6px; font-size: 14px; }
+      .listing-card p { margin: 4px 0; font-size: 12.5px; color: #475569; }
+      #agent-app { --ns-primary: #0f766e; --ns-accent: #0f766e; }
+      .assistant-note { font-size: 13px; color: #475569; }
+      #assistant-status { font-size: 13px; font-weight: 600; color: #0f766e; }
+      .nav-back { display: inline-block; margin-top: 10px; font-size: 13px; color: #0f766e; font-weight: 600; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>OpenCare Partner Directory (Demonstration Partner)</h1>
+      <p>Independent Open Agentic Web partner directory exposing public read-only service listings via the official <code>nsdeploy</code> browser runtime and action bridge.</p>
+      <div class="demo-banner">
+        <strong>Demonstration Partner Notice:</strong> All entries below are synthetic fixtures for interoperability testing. This site is <strong>not</strong> a real healthcare provider and does not book appointments, provide diagnoses, or handle emergencies.
+      </div>
+      <a class="nav-back" href="/opencare/">← Open Dr. T OpenCare Network</a>
+    </header>
+
+    <main>
+      <section aria-labelledby="listings-heading">
+        <h2 id="listings-heading" style="margin-top:24px;font-size:18px;">Synthetic Demonstration Service Listings</h2>
+        <div id="demo-listings" class="listings-grid"></div>
+      </section>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask OpenCare Partner Directory (Demo)</h2>
+        <p>Filter the synthetic demonstration directory by service type, language, step-free access, telehealth, or evening hours.</p>
+        <p class="assistant-note">Your messages and this page's demonstration listings go only to the LLM provider you choose in the settings below. Never enter personal health information.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still browse the demonstration listings above.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
