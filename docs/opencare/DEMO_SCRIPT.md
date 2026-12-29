@@ -14,7 +14,7 @@
 *Narration:* "Our network publishes seven specialized agents and nine typed website actions via standard `agent-manifest.json` and `.well-known/nsdeploy.json` files. The standalone bundle uses the unchanged official reference runtime and exposes only two non-personal read actions on its cross-origin bridge."
 
 **[0:35 – 0:55] Live Open Web Discovery**  
-*Screen:* Return to `/?tab=opencare`, click **Open Web Discovery**, click **Probe /opencare-partner/ (Demo Partner)** to validate the manifest live over CORS.  
+*Screen:* Return to `/?tab=opencare`, click **Open Web Discovery**, click **Probe GitHub Pages Partner (Demo)** to validate the manifest live over CORS.  
 *Narration:* "In Open Web Discovery, Dr. T fetches and validates an independently hosted demonstration partner manifest live over CORS—showing its front agent, declared actions, and bridge status. We label it clearly: it is a synthetic demonstration directory, not a real healthcare provider."
 
 **[0:55 – 1:20] Safety Sentinel & PII Refusal**  
@@ -22,7 +22,7 @@
 *Narration:* "Safety boundaries never rely on autonomous LLM judgment. When emergency cues like chest pain appear, our deterministic Safety Sentinel stops delegation and directs the visitor to local emergency services. Personal identifiers like emails or phone numbers are refused before storage or partner lookup."
 
 **[1:20 – 1:42] Consent Gate & Demo Partner Match**  
-*Screen:* Click **Sample: Telehealth VI**, run **Safety Screen & Create Plan**, review the minimal non-PII JSON payload preview, and click **Approve & Query Demo Partner**. Then click **Trust & Consent** to show the audit trail and revoke button.  
+*Screen:* Click **Sample: Telehealth VI**, run **Safety Screen & Create Plan**, review the minimal non-PII JSON payload preview, and click **Approve & Query Demo Partner**. Then click **Trust & Consent** to show the audit trail and revocation control.  
 *Narration:* "For non-emergency navigation, the Care Navigator builds a local checklist, then pauses at a field-by-field consent preview containing zero personal data. Approving queries the synthetic directory for Vietnamese telehealth options and writes a revocable record into the local audit log."
 
 **[1:42 – 1:50] Local BYOK & Closing**  
