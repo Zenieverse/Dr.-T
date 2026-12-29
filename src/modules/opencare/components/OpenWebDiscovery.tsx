@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Globe, Loader2, Search, ShieldCheck } from 'lucide-react';
-import { OPENCARE_PARTNER_STANDALONE_PATH, OPENCARE_PAGES_ORIGIN, OPENCARE_PAGES_PARTNER_URL, OPENCARE_PUBLIC_ORIGIN } from '../data/opencareData';
+import { OPENCARE_PARTNER_STANDALONE_PATH, OPENCARE_PAGES_PARTNER_URL, OPENCARE_PUBLIC_ORIGIN } from '../data/opencareData';
 import { discoverOpenWebPartner } from '../services/opencareClient';
 import { DiscoveredPartnerSummary } from '../types/opencare';
 
