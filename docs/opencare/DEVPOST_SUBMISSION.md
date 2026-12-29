@@ -55,3 +55,15 @@ Patients seeking non-emergency, multilingual care often jump across siloed websi
 ## Release honesty note
 
 Use the published GitHub Pages URLs above for the standalone and synthetic partner sites; the deployment and manifest checks are verified. Do not claim full Open Agentic Web conformance until both official Chrome Stage 1 checks pass. The Dr. T command-center preview, Cloud Run API/MCP serving revision, BYOK round-trip, and demo video remain unverified/pending. See [the Master Builder Prompt](./MASTER_PROMPT.md), [deployment guide](./DEPLOYMENT.md), and [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
+
+
+## Latest Verification Update — 2026-12-29
+
+- **Official Chrome Stage 1:** [run #6 — SUCCESS](https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258) passed against BOTH GitHub Pages URLs. Public manifests and discovery JSON returned HTTP 200 without redirects; both browser page checks ran and completed.
+- **Standalone:** https://zenieverse.github.io/Dr.-T/opencare/
+- **Synthetic partner directory:** https://zenieverse.github.io/Dr.-T/opencare-partner/
+- **Evidence artifact:** [opencare-live-stage1-evidence](https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258/artifacts/18114230680).
+- **No-key qualification:** the optional live-provider request was skipped because `CONFORMANCE_OTARI_API_KEY` was not configured. Do not claim that this run verified a live model-provider response.
+- **Still required before submission:** manually verify rendering/interactions on iPad; complete a controlled live BYOK/provider test if required by judging; verify the separate Cloud Run Express API/MCP service identity and serving revision; record the under-two-minute narrated demo; then submit this entry on Devpost.
+
+The published static standalone and synthetic partner sites have passed the official no-key Chrome Stage 1 acceptance. GitHub Pages does not host the Dr. T Express API/MCP facade. The command-center preview, Cloud Run API deployment/revision, live provider request, manual iPad review, and demo video remain unverified/pending. See [the Master Builder Prompt](./MASTER_PROMPT.md), [deployment guide](./DEPLOYMENT.md), and [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
