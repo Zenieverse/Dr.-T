@@ -57,3 +57,16 @@ A successful GitHub build verifies the repository code and build pipeline; it do
 - Browser/page checks did not run because Layer 1 failed (`page.ran=false`). No real-provider request was made; no BYOK key was supplied. This is not a full Stage 1 pass.
 - Evidence artifact: [opencare-live-stage1-evidence](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042/artifacts/18112316261), retained through 2027-01-28.
 - Follow-up recorded in [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131). Do not bypass the cookie check in application middleware; publish through a supported public hosting path and rerun both checks.
+
+
+## GitHub Pages public deployment — 2026-12-29
+
+- [Pages deployment run #2](https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848) completed **SUCCESS** on `main`.
+- All deployment steps passed: Pages configuration, static artifact preparation, artifact upload, Pages deployment, and post-deploy discovery-resource verification.
+- The post-deploy job fetched and parsed both public `agent-manifest.json` files and fetched both `.well-known/nsdeploy.json` files successfully:
+  - [OpenCare](https://zenieverse.github.io/Dr.-T/opencare/)
+  - [Synthetic partner directory](https://zenieverse.github.io/Dr.-T/opencare-partner/)
+- The published artifact was 1,038,914 bytes (artifact ID `18110434746`).
+- The independent Chrome Stage 1 checker has **not yet been run against these Pages URLs**. The prior Stage 1 failures were against the AI Studio preview URLs and must not be carried forward as Pages results. No full browser conformance pass is claimed yet.
+- The Stage 1 workflow defaults were updated in commit [`140aa68`](https://github.com/Zenieverse/Dr.-T/commit/140aa68aa1a4875b2d12c54c5d44f0707b66a82c) to target the published Pages URLs. The connected GitHub tool does not expose workflow_dispatch, so the workflow must be manually started from the Actions UI if a push-triggered run is not created.
+- No real-provider request was made; no API key was supplied. Cloud Run deployment identity/revision and BYOK round-trip remain separate, unverified gates.
