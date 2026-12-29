@@ -2,10 +2,10 @@
 
 ## Environment Notes
 
-- Verification executed inside the AI Studio build container (`linux`, Node.js, TypeScript 5.7.3).
+- Initial implementation verification was executed inside the AI Studio build container (`linux`, Node.js, TypeScript 5.7.3).
 - Official spec repo inspected: `cognizant-ai-labs/agentic-web` at commit `4caf5d049adbaf48714f068f333d973e6ef3db79`.
-- **Headless Chrome binary not installed** (`NO_CHROME_BINARY`), so full browser page execution checks must be re-run on a Chrome-enabled machine against the deployed HTTPS URLs.
-- **No `.git` directory** in `/app/applet`, so creating/pushing branch `feat/opencare-open-agentic-web` must be done from a git-enabled workspace.
+- **Headless Chrome binary was not installed** in that original build environment (`NO_CHROME_BINARY`); full browser page execution checks still need to be run against the deployed HTTPS URLs on a Chrome-enabled environment.
+- The original AI Studio build container had no `.git` directory. The repository workflow was subsequently completed through GitHub and merged to `main`.
 
 ## Recorded Local Results
 
@@ -21,11 +21,20 @@
 | `scripts/test-firestore-security-rules.ts` | PASS (40/40) | `firestore.rules` untouched |
 | `scripts/test-ai-safety-lab.ts` | PASS (61/61) | Existing AI Safety Lab untouched |
 | TypeScript (`tsc --noEmit`) | PASS (EXIT 0) | Clean type-check across entire repository |
-| `lint_applet` & `compile_applet` | Executed in final build turn | See final summary output |
+| `lint_applet` & `compile_applet` | Executed in final build turn | See original AI Studio build summary |
+
+## GitHub CI — Verified After Merge
+
+- PR [#130](https://github.com/Zenieverse/Dr.-T/pull/130) merged to `main` on 2026-12-29.
+- Merge commit: [`15e5b4a`](https://github.com/Zenieverse/Dr.-T/commit/15e5b4aee43a79bf458274cfff000e3f58ffea26).
+- Post-merge workflow: [OpenCare Network CI run #9](https://github.com/Zenieverse/Dr.-T/actions/runs/52435880893) — **SUCCESS**.
+- Successful stages: checkout, Bun setup, frozen-lockfile dependency installation, `bun run test:opencare`, standalone Bun tests for both agent sites, `bun run lint`, and `bun run build:dev`.
 
 ## Not Yet Run Externally
 
-- Full Chrome Stage 1 page check against deployed HTTPS URLs
-- Public HTTPS CORS verification post-deploy
+- Full Chrome Stage 1 page check against both deployed HTTPS URLs
+- Public HTTPS CORS and discovery-file verification after deployment
 - Live BYOK round-trip test with a judge/owner-supplied API key
 - Recording the <2 minute narrated demo video and submitting on Devpost
+
+A successful GitHub build verifies the repository code and build pipeline; it does not by itself prove that the latest code is deployed or that the live sites pass browser-based conformance.
