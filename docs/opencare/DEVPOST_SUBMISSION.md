@@ -1,7 +1,7 @@
 # Devpost Submission Draft — Cognizant Open Agentic Web Challenge 2027
 
 > **Submission deadline:** January 11, 2027, 16:00 UTC  
-> **Submission gate:** The current candidate host is not yet accepted as public hosting. Complete the live HTTPS/Chrome Stage 1 conformance checks on a genuinely public deployment and replace the demo-video placeholder before submitting.
+> **Submission gate:** The standalone and synthetic partner sites are now published on GitHub Pages and their discovery manifests pass post-deploy checks. Complete the official Chrome Stage 1 checks on those Pages URLs, verify the app/command-center hosting boundary and BYOK, and replace the demo-video placeholder before submitting.
 
 ---
 
@@ -12,9 +12,10 @@
 One open web. Many trusted agents. Better coordinated care.
 
 ## Links
-- **Candidate Dr. T Command Center (NOT YET VERIFIED PUBLIC):** `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=opencare`
-- **Candidate Standalone Agentic Site (NOT YET VERIFIED PUBLIC):** `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare/`
-- **Candidate Synthetic Partner Directory (NOT YET VERIFIED PUBLIC):** `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/`
+- **Dr. T Command Center (AI Studio preview; hosting/authentication not independently verified):** `https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=opencare`
+- **Published Standalone Agentic Site (GitHub Pages):** https://zenieverse.github.io/Dr.-T/opencare/
+- **Published Synthetic Partner Directory (GitHub Pages; synthetic demo data only):** https://zenieverse.github.io/Dr.-T/opencare-partner/
+- **GitHub Pages deployment evidence:** [run #2 — success](https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848)
 - **GitHub Repository:** [Zenieverse/Dr.-T](https://github.com/Zenieverse/Dr.-T) — implementation and OpenCare CI are merged to `main`.
 - **Merged CI evidence:** [OpenCare Network CI run #9 — success](https://github.com/Zenieverse/Dr.-T/actions/runs/52435880893)
 - **Demo Video (< 2 min YouTube):** `[OWNER TO RECORD USING docs/opencare/DEMO_SCRIPT.md]`
@@ -46,10 +47,11 @@ Patients seeking non-emergency, multilingual care often jump across siloed websi
 - Official `check_partner.mjs`: PASS (`EXIT 0`) (recorded local result).
 - Official `conformance/check_site.mjs --files-only`: PASS on all published-file rules (`S1`, `M1`–`M5`, `L1`, `N1`–`N12`, `F1`, `R1`) for both sites (recorded local result; not the full Chrome check).
 - GitHub OpenCare CI: PASS after merge to `main` — locked install, OpenCare integration tests, standalone agent/partner tests, TypeScript check, and production build.
-- **Live acceptance update (2026-12-29):** GitHub Actions [run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271) executed the official Chrome Stage 1 checker against both candidate sites. Both failed at `S1 site.url`: anonymous manifest requests were redirected to `/__cookie_check.html`, returning HTML instead of JSON. The browser-page checks therefore did not run. This is not a public-host PASS.
-- **Still required:** establish the true hosting boundary and correct public deployment; verify the serving revision; pass full Chrome Stage 1 on both sites; verify CORS/discovery responses; test BYOK; record the <2 minute narrated demo; then submit this entry on Devpost.
+- **Earlier live acceptance result (2026-12-29):** [run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271) and [run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042) tested the AI Studio preview URLs and failed at `S1 site.url` because anonymous manifests were redirected to `/__cookie_check.html`. Those failures apply to the preview host, not the later GitHub Pages deployment.
+- **GitHub Pages deployment (2026-12-29):** [run #2](https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848) succeeded. Its post-deploy step fetched and parsed both public `agent-manifest.json` files and fetched both `.well-known/nsdeploy.json` files successfully.
+- **Still required:** run the official Chrome Stage 1 checker against the two GitHub Pages URLs and require PASS; verify the Dr. T command-center/API hosting boundary; test browser-only BYOK; record the <2 minute narrated demo; then submit this entry on Devpost.
 
 
 ## Release honesty note
 
-Do not paste the candidate URLs into Devpost as verified live demos until the public manifest endpoints return JSON directly and both official Chrome Stage 1 checks pass. The GitHub repository and CI are available now; public interoperability acceptance is still pending. See [the Master Builder Prompt](./MASTER_PROMPT.md), [deployment guide](./DEPLOYMENT.md), and [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
+Use the published GitHub Pages URLs above for the standalone and synthetic partner sites; the deployment and manifest checks are verified. Do not claim full Open Agentic Web conformance until both official Chrome Stage 1 checks pass. The Dr. T command-center preview, Cloud Run API/MCP serving revision, BYOK round-trip, and demo video remain unverified/pending. See [the Master Builder Prompt](./MASTER_PROMPT.md), [deployment guide](./DEPLOYMENT.md), and [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
