@@ -1,6 +1,6 @@
 # Dr. T OpenCare Network — Deployment & Release Guide
 
-**Status as of 2026-12-29:** Public static sites are deployed on GitHub Pages and both passed the official Chrome Stage 1 acceptance workflow. The separate Express API/MCP Cloud Run identity and serving revision have not been independently verified. The narrated demo and Devpost submission remain owner actions.
+**Status as of 2026-12-29:** Public static sites are deployed on GitHub Pages and both passed the official Chrome Stage 1 acceptance workflow. The separate Express API/MCP Cloud Run identity and serving revision have not been independently verified. The narrated demo recording and final Devpost submission remain owner actions. The official deadline has been checked on the [Devpost challenge page](https://cognizant-agenticweb.devpost.com/): January 11, 2027 at 16:00 UTC.
 
 ## Public judging URLs
 
@@ -67,5 +67,5 @@ The current project draft records a deadline of January 11, 2027 at 16:00 UTC; c
 
 - [Devpost submission draft](./DEVPOST_SUBMISSION.md)
 - [Test and conformance report](./TEST_REPORT.md)
-- [Master builder prompt](./MASTER_PROMPT.md)
+- [Master builder prompt](./MASTER_PROMPT.md)\n- [Google AI Studio final acceptance prompt](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md)
 - [Release issue #131](https://github.com/Zenieverse/Dr.-T/issues/131)
