@@ -276,4 +276,35 @@ test('both standalone sites publish .well-known/nsdeploy.json and nsdeploy-agent
   }
 });
 
+
+// 11. OpenCare GitHub Pages parity, action effect semantics, and mobile layout regressions
+test('partner discovery and consent defaults use the verified GitHub Pages origin', () => {
+  const dataSrc = fs.readFileSync(path.join(root, 'src/modules/opencare/data/opencareData.ts'), 'utf8');
+  const coreSrc = fs.readFileSync(path.join(root, 'public/opencare/js/opencare-core.js'), 'utf8');
+  const discoverySrc = fs.readFileSync(path.join(root, 'src/modules/opencare/components/OpenWebDiscovery.tsx'), 'utf8');
+  const consentSrc = fs.readFileSync(path.join(root, 'src/modules/opencare/components/TrustAndConsent.tsx'), 'utf8');
+  const pagesOrigin = 'https://zenieverse.github.io/Dr.-T';
+  assert.equal(dataSrc.includes(pagesOrigin), true);
+  assert.equal(dataSrc.includes("effect: 'irreversible'"), true);
+  assert.equal(coreSrc.includes(pagesOrigin + '/opencare-partner/partner_directory'), true);
+  assert.equal(coreSrc.includes(pagesOrigin + '/opencare-partner/'), true);
+  assert.equal(coreSrc.includes('ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/opencare-partner/'), false);
+  assert.equal(discoverySrc.includes('OPENCARE_PAGES_PARTNER_URL'), true);
+  assert.equal(consentSrc.includes('OPENCARE_PAGES_ORIGIN'), true);
+});
+
+test('standalone site navigation and safety output remain responsive on narrow screens', () => {
+  const standalone = fs.readFileSync(path.join(root, 'public/opencare/index.html'), 'utf8');
+  const partner = fs.readFileSync(path.join(root, 'public/opencare-partner/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'public/opencare/assistant.css'), 'utf8');
+  assert.equal(standalone.includes('href="../opencare-partner/"'), true);
+  assert.equal(partner.includes('href="../opencare/"'), true);
+  assert.equal(standalone.includes('overflow-wrap: break-word;'), true);
+  assert.equal(standalone.includes('min-height: 36px;'), true);
+  assert.equal(/\.assistant-review\s*\{/.test(standalone), false);
+  assert.equal(/\.assistant-review dl\s*\{/.test(standalone), false);
+  assert.equal(css.includes('max-height: 85vh'), true);
+  assert.equal(css.includes('overflow: auto'), true);
+});
+
 console.log(`\nOpenCare test suite passed: ${passed}/${passed} checks.`);
