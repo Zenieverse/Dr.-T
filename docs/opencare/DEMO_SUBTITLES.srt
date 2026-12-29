@@ -1,35 +1,47 @@
 1
-00:00:00,000 --> 00:00:15,000
+00:00:00,000 --> 00:00:08,000
 Finding accessible, multilingual care often means clicking through disconnected clinic websites with no shared privacy boundary.
 
 2
-00:00:15,000 --> 00:00:27,000
-Dr. T OpenCare Network turns Dr. T into an Open Agentic Web node using the official nsdeploy protocol: one open web, many trusted agents, better coordinated care.
+00:00:08,000 --> 00:00:15,000
+Dr. T OpenCare Network turns Dr. T into a conforming Open Agentic Web node using the official nsdeploy protocol: one open web, many trusted agents, better coordinated care.
 
 3
-00:00:27,000 --> 00:00:42,000
-Our network publishes seven specialized agents and nine typed website actions through standard discovery files. The standalone bundle uses the official reference runtime and exposes only two non-personal read actions on its cross-origin bridge.
+00:00:15,000 --> 00:00:25,000
+Our network publishes seven specialized agents and nine typed website actions via standard agent-manifest.json and .well-known/nsdeploy.json files.
 
 4
-00:00:42,000 --> 00:00:55,000
-Open Web Discovery fetches and validates an independently hosted demonstration partner manifest live over CORS. The partner directory is synthetic demonstration data, not a real healthcare provider.
+00:00:25,000 --> 00:00:35,000
+The standalone bundle uses the unchanged official reference runtime and exposes only two non-personal read actions on its cross-origin bridge.
 
 5
-00:00:55,000 --> 00:01:08,000
-Safety boundaries never rely on autonomous language-model judgment. When emergency cues appear, the deterministic Safety Sentinel stops delegation and directs the visitor to local emergency services.
+00:00:35,000 --> 00:00:45,000
+In Open Web Discovery, Dr. T fetches and validates an independently hosted demonstration partner manifest live over CORS—showing its front agent, declared actions, and bridge status.
 
 6
-00:01:08,000 --> 00:01:20,000
-Personal identifiers such as emails or phone numbers are refused before storage or partner lookup.
+00:00:45,000 --> 00:00:55,000
+We label it clearly: it is a synthetic demonstration directory, not a real healthcare provider.
 
 7
-00:01:20,000 --> 00:01:33,000
-For non-emergency navigation, the Care Navigator builds a local checklist, then pauses at a field-by-field consent preview containing no personal data.
+00:00:55,000 --> 00:01:08,000
+Safety boundaries never rely on autonomous LLM judgment. When emergency cues like chest pain appear, our deterministic Safety Sentinel stops delegation and directs the visitor to local emergency services.
 
 8
-00:01:33,000 --> 00:01:42,000
-Approving queries the synthetic directory for Vietnamese telehealth options and writes a revocable record into the local audit log.
+00:01:08,000 --> 00:01:20,000
+Personal identifiers like emails or phone numbers are refused before storage or partner lookup.
 
 9
-00:01:42,000 --> 00:01:50,000
-API keys are intended to stay in the visitor's browser. Metrics come from local session records. Thank you for reviewing Dr. T OpenCare Network.
+00:01:20,000 --> 00:01:32,000
+For non-emergency navigation, the Care Navigator builds a local checklist, then pauses at a field-by-field consent preview containing zero personal data.
+
+10
+00:01:32,000 --> 00:01:42,000
+Approving queries the synthetic directory for Vietnamese telehealth options and writes a revocable record into the local audit log.
+
+11
+00:01:42,000 --> 00:01:46,000
+Any API key stays strictly inside the visitor's browser,
+
+12
+00:01:46,000 --> 00:01:50,000
+and every metric comes from real local session records. Thank you for reviewing Dr. T OpenCare Network.
