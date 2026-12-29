@@ -47,3 +47,13 @@ A successful GitHub build verifies the repository code and build pipeline; it do
 - The checker stopped at this first required failure; browser page checks were not reached. No real-provider request was made because no BYOK/provider key was supplied.
 - This result does not prove the app itself is defective or that the underlying Cloud Run service is down. It demonstrates that the tested anonymous public URL did not expose the required manifest directly.
 - The workflow's evidence artifact contains preflight headers/body/summary and checker output. See [run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271), [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131), and [Master Builder Prompt](./MASTER_PROMPT.md).
+
+
+## Live Chrome Stage 1 — Run #4 (2026-12-29)
+
+- [Run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042) completed with **FAIL** for both standalone OpenCare and the Partner demo.
+- GitHub checkout, Node.js 22 setup, Google Chrome stable installation, and official Cognizant checker retrieval all passed. The corrected manifest URL preflight also ran against the intended paths.
+- Both official checks passed HTTPS (`S2`) but failed `S1 site.url`: anonymous requests to the exact `agent-manifest.json` URLs returned HTTP 302 to `/__cookie_check.html`, then HTTP 200 `text/html` rather than JSON. The response headers identify `server: Google Frontend` and an AI Studio auth-flow cookie. This strongly indicates a Google Frontend/auth-layer redirect before the checker receives the manifest; the precise Cloud Run/AI Studio hosting boundary remains unverified.
+- Browser/page checks did not run because Layer 1 failed (`page.ran=false`). No real-provider request was made; no BYOK key was supplied. This is not a full Stage 1 pass.
+- Evidence artifact: [opencare-live-stage1-evidence](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042/artifacts/18112316261), retained through 2027-01-28.
+- Follow-up recorded in [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131). Do not bypass the cookie check in application middleware; publish through a supported public hosting path and rerun both checks.
