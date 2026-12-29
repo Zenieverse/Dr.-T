@@ -1,8 +1,8 @@
 # Dr. T OpenCare Network — Test & Conformance Report
 
 **Last verified:** 2026-12-29  
-**Overall public static-site status:** PASS — both GitHub Pages sites passed the official Chrome Stage 1 acceptance workflow.  
-**Not claimed:** live-provider credential/model round-trip, Cloud Run API/MCP deployment identity or serving revision, iPad manual acceptance, or completed demo recording.
+**Public static-site status:** PASS — both GitHub Pages sites passed official Chrome Stage 1 acceptance; latest code changes also passed OpenCare CI and a fresh Pages deployment.  
+**Not claimed:** live-provider credential/model round-trip, Cloud Run API/MCP deployment identity or serving revision, or completed submission media.
 
 ## Official live Chrome Stage 1 — PASS
 
@@ -21,7 +21,26 @@ Evidence artifact: [Stage 1 report and logs](https://github.com/Zenieverse/Dr.-T
 SHA-256: `5280e51260e2d41271379ac5f8d0d61f0510e3ac5dea45b608e218bbf8f2f03f`  
 Retention: through 2027-01-28.
 
-## GitHub Pages deployment — PASS
+## Latest Pages parity and responsive fixes — MERGED
+
+[PR #133](https://github.com/Zenieverse/Dr.-T/pull/133) merged to `main` as `5fe9a149213a369d3f79fe2cba6c208f90b5c1ec`.
+
+- Replaced stale partner discovery URLs with the verified GitHub Pages directory.
+- Aligned Command Center discovery and consent defaults with GitHub Pages.
+- Fixed standalone/partner cross-navigation.
+- Removed conflicting inline consent-review styles so responsive dialog CSS controls stacking, sizing, and scrolling.
+- Added safety-output text wrapping and 36px header-link targets.
+- Corrected `record_consent_decision` effect metadata to `irreversible`.
+- Added regression checks for URL/effect parity and responsive layout.
+
+## Latest CI and deployment — PASS
+
+- [OpenCare CI #13](https://github.com/Zenieverse/Dr.-T/actions/runs/52449827526): OpenCare integration tests, standalone agent/partner tests, Pages artifact validation, TypeScript check, and production build all passed.
+- [GitHub Pages deployment #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52449827590): deployment and published discovery-resource verification passed.
+- [ChatQuest Live CI #306](https://github.com/Zenieverse/Dr.-T/actions/runs/52449827594): passed; unrelated to OpenCare but triggered by the merge.
+- User manually confirmed that both public sites work on iPad. Detailed orientation/Split View and browser-console results are not independently recorded.
+
+## GitHub Pages deployment
 
 [Deployment workflow run #2](https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848) completed successfully. It configured Pages, prepared the static artifact, uploaded and deployed it, then fetched and parsed both public `agent-manifest.json` files and both `.well-known/nsdeploy.json` resources.
 
@@ -33,34 +52,28 @@ GitHub Pages hosts these static sites only; it does not host the Express API/MCP
 
 ## Repository CI — PASS
 
-- [PR #130](https://github.com/Zenieverse/Dr.-T/pull/130) merged to `main`.
-- Merge commit: [`15e5b4a`](https://github.com/Zenieverse/Dr.-T/commit/15e5b4aee43a79bf458274cfff000e3f58ffea26).
+- [PR #130](https://github.com/Zenieverse/Dr.-T/pull/130) merged the original OpenCare implementation.
 - [OpenCare post-merge CI run #9](https://github.com/Zenieverse/Dr.-T/actions/runs/52435880893) completed successfully.
+- The original local integration report recorded 10/10 standalone/partner Node tests, 16/16 OpenCare integration tests, 40/40 Firestore security-rules tests, 61/61 AI Safety Lab tests, and TypeScript `tsc --noEmit` passing. `firestore.rules` remained unchanged.
+- The later PR #133 CI run provides the latest independently inspectable test/build evidence after the Pages and responsive fixes.
 
-The original local integration report recorded:
-- Standalone and partner network manifest checks: 0 errors, 0 warnings.
-- Standalone agent and partner Node tests: 10/10 passed.
-- OpenCare integration suite: 16/16 passed.
-- Firestore security rules tests: 40/40 passed; `firestore.rules` unchanged.
-- AI Safety Lab tests: 61/61 passed.
-- TypeScript `tsc --noEmit`: passed.
-
-These local results are recorded from the implementation verification; the linked GitHub workflows are the independently inspectable CI/deployment evidence.
-
-## Documentation CI after release-dossier updates — PASS\n\nAll six documentation-triggered workflows for commits covering the script/subtitles, deployment guide, test report, and Devpost draft completed successfully:\n\n- [ClawOps #88](https://github.com/Zenieverse/Dr.-T/actions/runs/52448079542) and [ChatQuest #291](https://github.com/Zenieverse/Dr.-T/actions/runs/52448079456).\n- [ClawOps #89](https://github.com/Zenieverse/Dr.-T/actions/runs/52448084866) and [ChatQuest #292](https://github.com/Zenieverse/Dr.-T/actions/runs/52448084858).\n- [ClawOps #90](https://github.com/Zenieverse/Dr.-T/actions/runs/52448155491) and [ChatQuest #293](https://github.com/Zenieverse/Dr.-T/actions/runs/52448155535).\n\n## Historical preview-host failures — superseded for static public sites
+## Historical preview-host failures — superseded for static public sites
 
 Earlier Stage 1 runs #3 and #4 against the AI Studio preview URLs failed because anonymous manifest requests were redirected to `/__cookie_check.html` and returned HTML rather than JSON. These failures apply to the preview host. They are not the result for the later GitHub Pages deployment, which passed run #6. Do not attempt to bypass the cookie check in application middleware.
 
 - [Historical run #3](https://github.com/Zenieverse/Dr.-T/actions/runs/52439500271)
 - [Historical run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042)
 
-## Official Devpost media requirements\n\nThe official challenge requires a browser demo video under two minutes with the entrant's own (not AI-generated) explanation, a publicly visible YouTube upload, and one or more website screenshots. It prohibits third-party trademarks and unlicensed copyrighted material in the video. The submission deadline is January 11, 2027 at 16:00 UTC. See the [official challenge page](https://cognizant-agenticweb.devpost.com/) and [capture checklist](./DEVPOST_CAPTURE_CHECKLIST.md).\n\n## Release helper\n\nThe iPad/AI Studio owner-side acceptance checklist is in [AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md](./AI_STUDIO_FINAL_ACCEPTANCE_PROMPT.md). The official Devpost deadline is confirmed as January 11, 2027 at 16:00 UTC: https://cognizant-agenticweb.devpost.com/.\n\n## Remaining verification gates
+## Official Devpost media requirements
 
-- [ ] Manual iPad rendering, navigation, and interaction acceptance.
+The official challenge requires a browser demo video under two minutes with the entrant's own (not AI-generated) explanation, a publicly visible YouTube upload, and one or more website screenshots. It prohibits third-party trademarks and unlicensed copyrighted material in the video. The submission deadline is January 11, 2027 at 16:00 UTC. See the [official challenge page](https://cognizant-agenticweb.devpost.com/) and [capture checklist](./DEVPOST_CAPTURE_CHECKLIST.md).
+
+## Remaining verification gates
+
 - [ ] Optional controlled live-provider BYOK round-trip, only if judging requires it; keep the key private and temporary.
 - [ ] Authenticated Google Cloud verification of the correct project ID, separate Express API/MCP service identity, and serving revision. No Cloud Run deployment or revision is claimed.
-- [ ] Narrated demo video under two minutes, using [DEMO_SCRIPT.md](./DEMO_SCRIPT.md) and [DEMO_SUBTITLES.srt](./DEMO_SUBTITLES.srt).
-- [ ] Add the video URL, confirm the live challenge deadline, and submit the Devpost entry.
+- [ ] Human-narrated demo video under two minutes, using [DEMO_SCRIPT.md](./DEMO_SCRIPT.md) and [DEMO_SUBTITLES.srt](./DEMO_SUBTITLES.srt).
+- [ ] Capture genuine website screenshot(s), add the public YouTube URL and screenshots to the Devpost entry, and submit before the official deadline.
 
 ## Safety and scope
 
