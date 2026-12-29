@@ -19,7 +19,7 @@ One open web. Many trusted agents. Better coordinated care.
 - **Stage 1 evidence artifact:** https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258/artifacts/18114230680
 - **GitHub Pages deployment:** https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848
 - **Dr. T Command Center preview (AI Studio; hosting/authentication not independently verified):** https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=opencare
-- **Demo Video (< 2 min):** [OWNER TO RECORD USING docs/opencare/DEMO_SCRIPT.md]
+- **Demo Video (< 2 min):** [OWNER TO RECORD USING THE DEMO SCRIPT](./DEMO_SCRIPT.md) (timed captions: [DEMO_SUBTITLES.srt](./DEMO_SUBTITLES.srt))
 
 ## Inspiration
 Patients seeking non-emergency, multilingual care often jump across siloed websites to check language support, step-free access, telehealth availability, and operating hours. Proprietary chat widgets can lock clinics into single-vendor silos and pool sensitive text centrally. Dr. T OpenCare Network explores a more open approach using the Cognizant Open Agentic Web (`nsdeploy`) standard: discoverable, consent-gated, privacy-minimized agentic nodes that coordinate without pooling personal records.
