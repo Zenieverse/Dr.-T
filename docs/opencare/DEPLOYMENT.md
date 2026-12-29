@@ -86,3 +86,8 @@ The code and CI workflow are merged to `main`. The remaining gates are deploymen
 ## 6. Current Release Gate Snapshot
 
 As of 2026-12-29, repository CI is merged and passing, but external public acceptance is **BLOCKED** by the manifest cookie-check redirect. No Cloud Run deployment or serving revision has been verified from the connected GitHub environment. The candidate `ais-pre-...run.app` address must not be represented as an accepted public endpoint. See [Master Builder Prompt](./MASTER_PROMPT.md) and [issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
+
+
+### Run #4 confirmation (2026-12-29)
+
+[Run #4](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042) confirmed the previous result after the manifest preflight URL normalization fix. Chrome and the official checker installed successfully. Both sites pass HTTPS (`S2`) but fail `S1 site.url`: the manifest endpoints receive HTTP 302 redirects to `/__cookie_check.html` and end at HTTP 200 `text/html`, not JSON. Response headers identify `server: Google Frontend` and an AI Studio auth-flow cookie. This is strong evidence of a Google Frontend/auth-layer redirect, while the exact hosting boundary remains unverified. The official checker did not run browser/page checks (`page.ran=false`) because Layer 1 failed. Evidence artifact: [run #4 artifact](https://github.com/Zenieverse/Dr.-T/actions/runs/52441732042/artifacts/18112316261). Issue #131 records the release gate. Do not bypass this redirect in app middleware; a supported public hosting path is still required.
