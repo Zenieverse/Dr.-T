@@ -19,7 +19,7 @@ One open web. Many trusted agents. Better coordinated care.
 - **Stage 1 evidence artifact:** https://github.com/Zenieverse/Dr.-T/actions/runs/52446357258/artifacts/18114230680
 - **GitHub Pages deployment:** https://github.com/Zenieverse/Dr.-T/actions/runs/52443668848
 - **Dr. T Command Center preview (AI Studio; hosting/authentication not independently verified):** https://ais-pre-4s4jvpipr3mh3mz6x2hpfp-393352619239.asia-southeast1.run.app/?tab=opencare
-- **Demo Video (< 2 min):** [OWNER TO RECORD USING THE DEMO SCRIPT](./DEMO_SCRIPT.md) (timed captions: [DEMO_SUBTITLES.srt](./DEMO_SUBTITLES.srt))
+- **Demo Video (< 2 min):** [OWNER TO RECORD AND UPLOAD AS A PUBLIC YOUTUBE VIDEO](./DEMO_SCRIPT.md) (timed captions: [DEMO_SUBTITLES.srt](./DEMO_SUBTITLES.srt))\n- **Screenshot(s):** [OWNER TO CAPTURE REAL WEBSITE SCREENSHOTS USING THIS CHECKLIST](./DEVPOST_CAPTURE_CHECKLIST.md)
 
 ## Inspiration
 Patients seeking non-emergency, multilingual care often jump across siloed websites to check language support, step-free access, telehealth availability, and operating hours. Proprietary chat widgets can lock clinics into single-vendor silos and pool sensitive text centrally. Dr. T OpenCare Network explores a more open approach using the Cognizant Open Agentic Web (`nsdeploy`) standard: discoverable, consent-gated, privacy-minimized agentic nodes that coordinate without pooling personal records.
@@ -60,6 +60,6 @@ Patients seeking non-emergency, multilingual care often jump across siloed websi
 2. If required by judging, run a controlled BYOK/provider test with a temporary owner-controlled key; never commit or share the key.
 3. Verify the separate Cloud Run Express API/MCP service identity and serving revision using authenticated Google Cloud access. GitHub Pages hosts the static sites, not this API.
 4. Record and link a narrated demo under 2 minutes using [the demo script](./DEMO_SCRIPT.md).
-5. Add the recorded demo video URL and submit this entry through the [official Devpost portal](https://cognizant-agenticweb.devpost.com/) before January 11, 2027 at 16:00 UTC.
+5. Record a sub-two-minute browser demo with your own narration (not AI-generated), upload it as a **Public** YouTube video, and capture one or more real website screenshots. Follow [DEVPOST_CAPTURE_CHECKLIST.md](./DEVPOST_CAPTURE_CHECKLIST.md).\n6. Add the public YouTube URL and screenshot(s) to this entry, then submit through the [official Devpost portal](https://cognizant-agenticweb.devpost.com/) before January 11, 2027 at 16:00 UTC.
 
 See [test report](./TEST_REPORT.md), [deployment guide](./DEPLOYMENT.md), [master builder prompt](./MASTER_PROMPT.md), and [release issue #131](https://github.com/Zenieverse/Dr.-T/issues/131).
