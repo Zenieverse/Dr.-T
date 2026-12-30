@@ -287,4 +287,18 @@ test('SSR smoke test renders CivilizationAcademyModule, ErrorBoundary, and all 1
   assert.equal(EXPERIMENTS.length, 4);
 });
 
+test('Cloud Run deployment remains opt-in behind an explicit billing acknowledgement', () => {
+  const workflow = fs.readFileSync(
+    path.join(root, '.github/workflows/drt-google-cloud-oidc-deploy.yml'),
+    'utf8'
+  );
+  assert.match(workflow, /deploy_cloud_run_dev:[\s\S]*?default: false/);
+  assert.match(workflow, /acknowledge_cloud_run_billing:[\s\S]*?default: false/);
+  assert.match(
+    workflow,
+    /cloud-run-development:[\s\S]*?if: inputs\.confirm_deployment == true && inputs\.deploy_cloud_run_dev == true && inputs\.acknowledge_cloud_run_billing == true/
+  );
+  assert.match(workflow, /Cloud Run deployment may incur charges/);
+});
+
 console.log(`\nCivilization Academy tests completed: ${passed} passed.`);
