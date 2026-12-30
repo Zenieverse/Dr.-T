@@ -90,6 +90,8 @@ import { AfterlightGame } from './afterlight/ui/AfterlightGame';
 import { MorphoTwinApp } from './components/morphotwin/MorphoTwinApp';
 import { AISafetyLabPage } from './modules/aisafetylab/AISafetyLabPage';
 import { OpenCarePage, OpenCareErrorBoundary } from './modules/opencare';
+import { CivilizationAcademyModule } from './components/civilization/CivilizationAcademyModule';
+import { CivilizationErrorBoundary } from './components/civilization/CivilizationErrorBoundary';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -115,6 +117,7 @@ export function App() {
     if (['morphotwin', 'morphotwin-os', 'morpho-twin', 'bioprint'].includes(raw)) return 'morphotwin';
     if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) return 'aisafetylab';
     if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(raw)) return 'opencare';
+    if (['civilization', 'civilization-academy', 'civ-academy', 'the-book'].includes(raw)) return 'civilization';
     return raw as NavTab;
   };
 
@@ -776,6 +779,12 @@ export function App() {
           <OpenCareErrorBoundary onReturnHome={() => navigateToTab('drt')}>
             <OpenCarePage onReturnHome={() => navigateToTab('drt')} />
           </OpenCareErrorBoundary>
+        )}
+
+        {activeTab === 'civilization' && (
+          <CivilizationErrorBoundary onReturnHome={() => navigateToTab('drt')}>
+            <CivilizationAcademyModule onReturnHome={() => navigateToTab('drt')} />
+          </CivilizationErrorBoundary>
         )}
 
         {activeTab === 'gcp' && (

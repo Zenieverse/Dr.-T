@@ -52,6 +52,7 @@ export type NavTab =
   | 'morphotwin'
   | 'aisafetylab'
   | 'opencare'
+  | 'civilization'
   | 'gcp'
   | 'settings';
 

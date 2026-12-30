@@ -36,7 +36,8 @@
     "hedera:harness": "tsx hedera_harness/harness_runner.ts",
     "test:chatquest": "tsx chatquest-live/tests/core.test.ts && tsx chatquest-live/tests/server.integration.test.ts",
     "test:aisafetylab": "tsx scripts/test-ai-safety-lab.ts",
-    "test:opencare": "tsx scripts/test-opencare.ts"
+    "test:opencare": "tsx scripts/test-opencare.ts",
+    "test:civilization": "tsx scripts/test-civilization-academy.ts"
   },
   "dependencies": {
     "@evenrealities/even_hub_sdk": "^0.0.16",

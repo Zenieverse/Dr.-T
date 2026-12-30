@@ -955,6 +955,128 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
+
+    // ---------------------------------------------------------
+    // DR. T — CIVILIZATION ACADEMY (ISOLATED EDUCATIONAL STORE)
+    // Curated reference collections are read-only from clients.
+    // Learner progress and Studio drafts are strictly owner-isolated
+    // and separate from clinical/FHIR/patient records.
+    // ---------------------------------------------------------
+    function isValidCivId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-.]+$');
+    }
+
+    function isValidCivProgressDoc(data) {
+      return data.keys().hasAll([
+          'userId', 'mode', 'completedLessonIds', 'bookmarkedSectionIds',
+          'completedExperimentIds', 'quizScores', 'preferredLanguage', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'mode', 'completedLessonIds', 'bookmarkedSectionIds',
+          'completedExperimentIds', 'quizScores', 'preferredLanguage', 'updatedAt'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.mode == 'authenticated'
+        && data.completedLessonIds is list && data.completedLessonIds.size() <= 100
+        && data.bookmarkedSectionIds is list && data.bookmarkedSectionIds.size() <= 50
+        && data.completedExperimentIds is list && data.completedExperimentIds.size() <= 50
+        && data.quizScores is map
+        && data.preferredLanguage in ['en', 'vi']
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidCivDraftLessonDoc(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'sectionId', 'title', 'topicNotes', 'format', 'status',
+          'scriptEn', 'scriptVi', 'narrationEn', 'narrationVi', 'scenes',
+          'factualChecklist', 'videoUrlOverride', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'sectionId', 'title', 'topicNotes', 'format', 'status',
+          'scriptEn', 'scriptVi', 'narrationEn', 'narrationVi', 'scenes',
+          'factualChecklist', 'videoUrlOverride', 'createdAt', 'updatedAt'
+        ])
+        && isValidCivId(data.id)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.sectionId is int && data.sectionId >= 1 && data.sectionId <= 23
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.topicNotes is string && data.topicNotes.size() <= 4000
+        && data.format in [
+          'animated_explanation', 'documentary_lesson', 'practical_demonstration',
+          'illustrated_infographic', 'short_vertical', 'long_episode'
+        ]
+        && data.status in ['draft', 'reviewed', 'rendered', 'published']
+        && data.scriptEn is string && data.scriptEn.size() <= 20000
+        && data.scriptVi is string && data.scriptVi.size() <= 20000
+        && data.narrationEn is string && data.narrationEn.size() <= 20000
+        && data.narrationVi is string && data.narrationVi.size() <= 20000
+        && data.scenes is list && data.scenes.size() <= 40
+        && data.factualChecklist is map
+        && data.videoUrlOverride is string && data.videoUrlOverride.size() <= 500
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    match /civilization_sections/{sectionId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /civilization_translations/{translationId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /civilization_sources/{sourceId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /civilization_videos/{videoId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /civilization_knowledge_links/{linkId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /civilization_quizzes/{quizId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /civilization_experiments/{experimentId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /civilization_lessons/{lessonId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && isValidCivId(lessonId)
+        && isValidCivDraftLessonDoc(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.id == lessonId;
+      allow update: if isAuthenticated()
+        && isValidCivId(lessonId)
+        && isValidCivDraftLessonDoc(request.resource.data)
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /civilization_progress/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create, update: if isOwner(userId)
+        && isValidCivProgressDoc(request.resource.data)
+        && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId);
+    }
   }
 }
 

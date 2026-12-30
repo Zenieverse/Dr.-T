@@ -112,6 +112,9 @@ import { registerClawOpsRoutes } from './src/server/clawops/clawOpsRouter';
 import { registerMorphoTwinRoutes } from './src/server/morphotwin/morphoTwinRouter';
 import { initializeCmcAlertRepository } from './src/server/cmc/cmcAlertStore';
 import { GeminiCircuitBreaker } from './src/server/geminiCircuitBreaker';
+import { BOOK_SECTIONS as CIV_BOOK_SECTIONS } from './src/components/civilization/data/curriculum';
+import { RESEARCH_SOURCES as CIV_RESEARCH_SOURCES } from './src/components/civilization/data/researchLibrary';
+import { ACADEMY_LESSONS as CIV_ACADEMY_LESSONS } from './src/components/civilization/data/lessons';
 import {
   getMultiInstanceSafetyDiagnostics,
   PROCESS_LOCAL_STATE_INVENTORY,
@@ -2306,6 +2309,103 @@ app.get('/api/trib/stats', (req, res) => {
     },
     knowledgeDividendFundUSD: 14280.50,
     timestamp: new Date().toISOString()
+  });
+});
+
+// =========================================================================
+// DR. T — CIVILIZATION ACADEMY BILINGUAL AI TUTOR API (SERVER-SIDE KEY ONLY)
+// =========================================================================
+app.post('/api/civilization/tutor', async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 1200) : '';
+  const lang: 'en' | 'vi' = body.lang === 'vi' ? 'vi' : 'en';
+  const mode: 'explain' | 'step_by_step' | 'analogy' | 'quiz' =
+    body.mode === 'step_by_step' || body.mode === 'analogy' || body.mode === 'quiz'
+      ? body.mode
+      : 'explain';
+  const rawSectionId = Number(body.sectionId);
+  const section =
+    Number.isInteger(rawSectionId) && rawSectionId >= 1 && rawSectionId <= 23
+      ? CIV_BOOK_SECTIONS.find((s) => s.id === rawSectionId) || CIV_BOOK_SECTIONS[0]
+      : CIV_BOOK_SECTIONS[0];
+
+  if (!question) {
+    return res.status(400).json({ error: 'A non-empty question is required.' });
+  }
+
+  const matchedSources = CIV_RESEARCH_SOURCES.filter((src) => src.sectionIds.includes(section.id)).slice(0, 3);
+  const groundedSourceIds = matchedSources.map((s) => s.id);
+  const relatedLessonIds = CIV_ACADEMY_LESSONS.filter((l) => l.sectionId === section.id).map((l) => l.id);
+
+  const buildFallback = () => {
+    const termLines = section.keyTerms
+      .map((t) => `• ${lang === 'vi' ? t.vi : t.en}: ${t.definition[lang]}`)
+      .join('\n');
+    const answer =
+      lang === 'vi'
+        ? `Mục ${section.code}: ${section.title.vi} — ${section.subtitle.vi}\n\n` +
+          `${section.overview.vi}\n\nVì sao quan trọng: ${section.whyItMatters.vi}\n\n${termLines}`
+        : `Section ${section.code}: ${section.title.en} — ${section.subtitle.en}\n\n` +
+          `${section.overview.en}\n\nWhy it matters: ${section.whyItMatters.en}\n\n${termLines}`;
+    return {
+      answer,
+      mode,
+      lang,
+      groundedSourceIds,
+      relatedLessonIds,
+      uncertaintyNote:
+        lang === 'vi'
+          ? 'Trả lời từ cơ sở tri thức học thuật cục bộ (không kết nối mô hình Gemini trực tiếp). Vui lòng kiểm chứng nguồn gốc đính kèm.'
+          : 'Answered from the local curriculum index (live Gemini key unavailable or rate-limited). Verify attached primary sources.',
+      provider: 'grounded_local' as const,
+    };
+  };
+
+  const ai = getGemini();
+  if (!ai) {
+    return res.json(buildFallback());
+  }
+
+  const sourceListText = matchedSources
+    .map((s) => `- [${s.id}] ${s.publisher}: ${s.title} (${s.url})`)
+    .join('\n');
+
+  const prompt = `You are the bilingual (English/Vietnamese) AI Tutor for Civilization Academy inside Dr. T by Zenieverse.
+Strict rules:
+- Respond ONLY in ${lang === 'vi' ? 'Vietnamese' : 'English'}.
+- Tutoring mode: ${mode} (explain simply / step-by-step / everyday analogy / quick quiz question with answer).
+- Ground your answer on Section ${section.code} (${section.title.en} / ${section.title.vi}).
+- Reference context: ${section.overview.en} ${section.whyItMatters.en}
+- Allowed verified references (do NOT invent or cite any other source URLs or papers):
+${sourceListText}
+- Never provide actionable instructions for weapons, dangerous chemicals, or medical self-diagnosis.
+- State uncertainty clearly if a question goes beyond the verified curriculum sources.
+- Keep your reply concise, clear, beginner-friendly, and formatted as readable plain text.
+
+Learner question: "${question}"`;
+
+  const generated = await GeminiCircuitBreaker.executeWithFallback(
+    ai,
+    'gemini-3.8-flash',
+    prompt,
+    6000
+  );
+
+  if (!generated) {
+    return res.json(buildFallback());
+  }
+
+  return res.json({
+    answer: generated,
+    mode,
+    lang,
+    groundedSourceIds,
+    relatedLessonIds,
+    uncertaintyNote:
+      lang === 'vi'
+        ? 'Nội dung giáo dục do Gemini tạo dựa trên các nguồn đã kiểm chứng đính kèm. Luôn xác minh lại trước khi áp dụng thực tế.'
+        : 'AI-generated educational guidance grounded against the attached curriculum sources. Confirm primary sources before real-world or safety-critical use.',
+    provider: 'live_gemini',
   });
 });
 

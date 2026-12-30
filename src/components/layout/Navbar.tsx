@@ -48,7 +48,8 @@ import {
   Menu,
   X,
   Sprout,
-  Scale
+  Scale,
+  BookOpen
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -129,6 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       ) 
     },
     { id: 'opencare', label: 'OpenCare Network', icon: <Network className="w-4 h-4 text-teal-700" />, badge: 'Open Web' },
+    { id: 'civilization', label: 'Civilization Academy', icon: <BookOpen className="w-4 h-4 text-amber-600" />, badge: '23 Books' },
     { id: 'pianist', label: '🎹 Pianist', icon: <Piano className="w-4 h-4 text-teal-400" />, badge: 'Adaptive' },
     { id: 'living-sound-garden', label: '🌸 Living Sound Garden', icon: <Flower2 className="w-4 h-4 text-amber-400" />, badge: 'Quest VR' },
     { id: 'touchgrass', label: '🌿 Touch Grass', icon: <Trees className="w-4 h-4 text-emerald-400" />, badge: 'Outdoor' },
@@ -410,6 +412,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
+                  setActiveTab('civilization');
+                }}
+                className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-600 ${
+                  activeTab === 'civilization'
+                    ? 'bg-[#0B1526] text-[#F7F2E7] border-[#C9A24B]'
+                    : 'bg-amber-50 hover:bg-amber-100 text-slate-900 border-amber-200'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Civilization Academy</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
                   openCommandPalette();
                 }}
                 className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
@@ -567,6 +585,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   return 'bg-slate-900 text-white shadow-md shadow-slate-900/25 ring-1 ring-teal-400/50';
                 case 'opencare':
                   return 'bg-gradient-to-r from-teal-700 to-slate-900 text-white shadow-md shadow-teal-700/25 ring-1 ring-teal-400/50';
+                case 'civilization':
+                  return 'bg-[#0B1526] text-[#F7F2E7] shadow-md shadow-slate-900/25 ring-1 ring-[#C9A24B]/70';
                 case 'settings':
                   return 'bg-gradient-to-r from-slate-600 to-slate-700 text-white shadow-md shadow-slate-500/20';
                 default:

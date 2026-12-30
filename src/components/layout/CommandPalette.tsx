@@ -160,6 +160,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ]
     },
     {
+      category: 'Civilization Academy (Bilingual EN/VI Encyclopedia)',
+      items: [
+        {
+          label: 'Civilization Academy — 8 Paths, 23 Sections, Video Lessons, Maps, Tutor & Studio',
+          icon: <BookOpen className="w-4 h-4 text-amber-600" />,
+          action: () => {
+            setActiveTab('civilization');
+            onClose();
+          }
+        }
+      ]
+    },
+    {
       category: '🌱 Presage VitalGarden (SmartSpectra Challenge — Round Two)',
       items: [
         {

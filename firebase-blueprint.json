@@ -571,6 +571,108 @@
         "reviewDate": { "type": "string", "description": "YYYY-MM-DD review date" },
         "createdAt": { "type": "string", "description": "ISO creation timestamp" }
       }
+    },
+    "CivilizationSection": {
+      "collection": "civilization_sections",
+      "fields": {
+        "id": { "type": "number", "description": "Section number 1..23" },
+        "code": { "type": "string", "description": "Two-digit code 01..23" },
+        "slug": { "type": "string", "description": "Stable URL slug" },
+        "levelId": { "type": "number", "description": "Learning path level 1..8" },
+        "title": { "type": "object", "description": "Bilingual title { en, vi }" },
+        "overview": { "type": "object", "description": "Bilingual educational overview { en, vi }" }
+      }
+    },
+    "CivilizationLessonDraft": {
+      "collection": "civilization_lessons",
+      "fields": {
+        "id": { "type": "string", "description": "Unique creator lesson draft ID" },
+        "userId": { "type": "string", "description": "Owner Firebase UID (strictly isolated from clinical records)" },
+        "sectionId": { "type": "number", "description": "Referenced curriculum section 1..23" },
+        "title": { "type": "string", "description": "Lesson working title" },
+        "topicNotes": { "type": "string", "description": "Research and outline notes" },
+        "format": { "type": "string", "description": "Video presentation format enum" },
+        "status": { "type": "string", "description": "draft | reviewed | rendered | published" },
+        "scriptEn": { "type": "string", "description": "English lesson script" },
+        "scriptVi": { "type": "string", "description": "Vietnamese lesson script" },
+        "narrationEn": { "type": "string", "description": "English narration text" },
+        "narrationVi": { "type": "string", "description": "Vietnamese narration text" },
+        "scenes": { "type": "array", "description": "Scene-by-scene storyboard array" },
+        "factualChecklist": { "type": "object", "description": "Pre-publish factual & copyright review checklist" },
+        "videoUrlOverride": { "type": "string", "description": "Authorized video URL override (empty when unpublished)" },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO last update timestamp" }
+      }
+    },
+    "CivilizationTranslation": {
+      "collection": "civilization_translations",
+      "fields": {
+        "id": { "type": "string", "description": "Translation entry ID" },
+        "sectionId": { "type": "number", "description": "Curriculum section ID" },
+        "en": { "type": "string", "description": "English term or copy" },
+        "vi": { "type": "string", "description": "Vietnamese term or copy" }
+      }
+    },
+    "CivilizationSource": {
+      "collection": "civilization_sources",
+      "fields": {
+        "id": { "type": "string", "description": "Canonical research source ID" },
+        "title": { "type": "string", "description": "Resource title" },
+        "publisher": { "type": "string", "description": "Verified publisher organization" },
+        "url": { "type": "string", "description": "HTTPS canonical source URL" },
+        "sourceType": { "type": "string", "description": "primary | institutional_education | secondary_research | historical_interpretation" },
+        "verificationStatus": { "type": "string", "description": "verified_url | metadata_only | pending_review" }
+      }
+    },
+    "CivilizationVideo": {
+      "collection": "civilization_videos",
+      "fields": {
+        "id": { "type": "string", "description": "Video production record ID" },
+        "lessonId": { "type": "string", "description": "Parent lesson ID" },
+        "productionStatus": { "type": "string", "description": "draft | reviewed | rendered | published" },
+        "video16x9Url": { "type": "string", "description": "Authorized 16:9 media URL or null" },
+        "video9x16Url": { "type": "string", "description": "Authorized 9:16 short URL or null" }
+      }
+    },
+    "CivilizationKnowledgeLink": {
+      "collection": "civilization_knowledge_links",
+      "fields": {
+        "id": { "type": "string", "description": "Knowledge map edge ID" },
+        "mapId": { "type": "string", "description": "Knowledge map identifier" },
+        "fromNodeId": { "type": "string", "description": "Origin node ID" },
+        "toNodeId": { "type": "string", "description": "Destination node ID" }
+      }
+    },
+    "CivilizationQuiz": {
+      "collection": "civilization_quizzes",
+      "fields": {
+        "id": { "type": "string", "description": "Quiz item ID" },
+        "sectionId": { "type": "number", "description": "Curriculum section ID" },
+        "prompt": { "type": "object", "description": "Bilingual prompt { en, vi }" },
+        "correctIndex": { "type": "number", "description": "Index of correct answer" }
+      }
+    },
+    "CivilizationProgress": {
+      "collection": "civilization_progress",
+      "fields": {
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "mode": { "type": "string", "description": "authenticated (guest sandbox stays in browser localStorage)" },
+        "completedLessonIds": { "type": "array", "description": "Completed lesson IDs" },
+        "bookmarkedSectionIds": { "type": "array", "description": "Bookmarked section numbers" },
+        "completedExperimentIds": { "type": "array", "description": "Completed simulation IDs" },
+        "quizScores": { "type": "object", "description": "Map of quiz scores by lessonId" },
+        "preferredLanguage": { "type": "string", "description": "en | vi" },
+        "updatedAt": { "type": "string", "description": "ISO last update timestamp" }
+      }
+    },
+    "CivilizationExperiment": {
+      "collection": "civilization_experiments",
+      "fields": {
+        "id": { "type": "string", "description": "Interactive experiment ID" },
+        "sectionId": { "type": "number", "description": "Curriculum section ID" },
+        "type": { "type": "string", "description": "water_filter | lever_mechanics | plant_vascular | civilization_cascade" },
+        "title": { "type": "object", "description": "Bilingual title { en, vi }" }
+      }
     }
   }
 }
