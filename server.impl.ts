@@ -7221,6 +7221,12 @@ async function setupApp() {
       res.status(413).json({ error: 'Request payload exceeds allowed limit.' });
       return;
     }
+    if (status === 429) {
+      res.setHeader('Retry-After', '60');
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(429).json({ error: 'Rate limit exceeded. Please retry after 60 seconds.' });
+      return;
+    }
     console.error('[Dr. T HTTP Error]', { status, name: err?.name || 'Error' });
     res.status(status >= 400 && status < 600 ? status : 500).json({
       error: status >= 400 && status < 500 ? 'Request could not be processed.' : 'Internal server error.',
