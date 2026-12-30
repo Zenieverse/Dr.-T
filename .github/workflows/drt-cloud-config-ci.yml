@@ -1,0 +1,71 @@
+name: Dr. T Cloud Deployment Config CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'firebase.json'
+      - '.github/workflows/drt-google-cloud-oidc-deploy.yml'
+      - '.github/workflows/drt-cloud-config-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'firebase.json'
+      - '.github/workflows/drt-google-cloud-oidc-deploy.yml'
+      - '.github/workflows/drt-cloud-config-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-deployment-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate Firebase CLI JSON configuration
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const config = JSON.parse(fs.readFileSync('firebase.json', 'utf8'));
+          const expectedDatabase = 'ai-studio-drt-2e1619d9-9932-4538-9b6c-26b489ebfec2';
+          if (!Array.isArray(config.firestore) || config.firestore.length !== 1) {
+            throw new Error('Only the single intended development Firestore database may be configured.');
+          }
+          const target = config.firestore[0];
+          if (target.database !== expectedDatabase || target.rules !== 'firestore.rules') {
+            throw new Error('Firebase rules target does not match the approved development database.');
+          }
+          console.log('Firebase configuration targets only the approved development database.');
+          NODE
+
+      - name: Validate GitHub Actions workflow YAML syntax
+        run: ruby -e "require 'yaml'; YAML.load_file('.github/workflows/drt-google-cloud-oidc-deploy.yml'); YAML.load_file('.github/workflows/drt-cloud-config-ci.yml')"
+
+      - name: Verify deployment workflow is manually gated and development-only
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const workflow = fs.readFileSync('.github/workflows/drt-google-cloud-oidc-deploy.yml', 'utf8');
+          const required = [
+            'workflow_dispatch:',
+            'confirm_deployment == true',
+            'deploy_firestore_rules == true',
+            'deploy_cloud_run_dev == true',
+            'google-github-actions/auth@v3',
+            'vars.GCP_WIF_PROVIDER',
+            'vars.GCP_WIF_SERVICE_ACCOUNT',
+            'ais-dev-4s4jvpipr3mh3mz6x2hpfp',
+            'asia-southeast1',
+            '--only firestore:rules'
+          ];
+          for (const marker of required) {
+            if (!workflow.includes(marker)) throw new Error('Missing deployment safety marker: ' + marker);
+          }
+          if (workflow.includes('ais-pre-4s4jvpipr3mh3mz6x2hpfp')) {
+            throw new Error('Preview service must not be targeted by the development deployment workflow.');
+          }
+          console.log('Manual confirmation, OIDC, and development-only safeguards verified.');
+          NODE
