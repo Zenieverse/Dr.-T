@@ -49,6 +49,25 @@ function test(name: string, fn: () => void): void {
   }
 }
 
+test('Google Cloud deployment configuration is scoped to Dr. T development and manual OIDC', () => {
+  const firebaseConfig = JSON.parse(fs.readFileSync(path.join(root, 'firebase.json'), 'utf8'));
+  assert.deepEqual(firebaseConfig.firestore, [{
+    database: 'ai-studio-drt-2e1619d9-9932-4538-9b6c-26b489ebfec2',
+    rules: 'firestore.rules',
+  }]);
+
+  const deployWorkflow = fs.readFileSync(
+    path.join(root, '.github/workflows/drt-google-cloud-oidc-deploy.yml'),
+    'utf8'
+  );
+  assert.ok(deployWorkflow.includes('workflow_dispatch:'), 'Cloud deploy must be manual only');
+  assert.ok(deployWorkflow.includes('confirm_deployment == true'), 'Cloud deploy must require explicit confirmation');
+  assert.ok(deployWorkflow.includes('vars.GCP_WIF_PROVIDER'), 'Cloud deploy must use GitHub OIDC provider');
+  assert.ok(deployWorkflow.includes('vars.GCP_WIF_SERVICE_ACCOUNT'), 'Cloud deploy must use dedicated service account');
+  assert.ok(deployWorkflow.includes('ais-dev-4s4jvpipr3mh3mz6x2hpfp'), 'Only the known dev Cloud Run service is allowed');
+  assert.ok(!deployWorkflow.includes('ais-pre-4s4jvpipr3mh3mz6x2hpfp'), 'Preview service must not be a deployment target');
+});
+
 test('Existing Dr. T NavTabs remain intact and civilization is wired across host files', () => {
   const typesSrc = fs.readFileSync(path.join(root, 'src/types.ts'), 'utf8');
   for (const tab of ['drt', 'opencare', 'civilization', 'aisafetylab', 'morphotwin', 'carebridge', 'healthalert', 'gcp', 'settings']) {
