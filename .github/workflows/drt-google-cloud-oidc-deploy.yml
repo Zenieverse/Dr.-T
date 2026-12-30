@@ -65,6 +65,16 @@ jobs:
           node -e "const c=require('./firebase.json'); if (!Array.isArray(c.firestore) || c.firestore.length !== 1 || c.firestore[0].database !== process.env.FIRESTORE_DATABASE_ID || c.firestore[0].rules !== 'firestore.rules') process.exit(1)"
           echo "Firestore target configuration validated."
 
+      - name: Validate OIDC repository variables
+        shell: bash
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          WIF_SERVICE_ACCOUNT: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test -n "$WIF_PROVIDER" || { echo "::error::Missing repository variable GCP_WIF_PROVIDER"; exit 1; }
+          test -n "$WIF_SERVICE_ACCOUNT" || { echo "::error::Missing repository variable GCP_WIF_SERVICE_ACCOUNT"; exit 1; }
+
       - name: Authenticate to Google Cloud using GitHub OIDC
         uses: google-github-actions/auth@v3
         with:
@@ -77,8 +87,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "${{ vars.GCP_WIF_PROVIDER }}" || { echo "::error::Missing repository variable GCP_WIF_PROVIDER"; exit 1; }
-          test -n "${{ vars.GCP_WIF_SERVICE_ACCOUNT }}" || { echo "::error::Missing repository variable GCP_WIF_SERVICE_ACCOUNT"; exit 1; }
           npx --yes firebase-tools@latest deploy --only firestore:rules --project "$FIREBASE_PROJECT_ID" --non-interactive
 
   cloud-run-development:
@@ -105,6 +113,16 @@ jobs:
           [[ "$REGION" == "asia-southeast1" ]] || { echo "::error::Only the known development region is allowed by this workflow."; exit 1; }
           echo "Cloud Run development target validated."
 
+      - name: Validate OIDC repository variables
+        shell: bash
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          WIF_SERVICE_ACCOUNT: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test -n "$WIF_PROVIDER" || { echo "::error::Missing repository variable GCP_WIF_PROVIDER"; exit 1; }
+          test -n "$WIF_SERVICE_ACCOUNT" || { echo "::error::Missing repository variable GCP_WIF_SERVICE_ACCOUNT"; exit 1; }
+
       - name: Authenticate to Google Cloud using GitHub OIDC
         uses: google-github-actions/auth@v3
         with:
@@ -129,4 +147,5 @@ jobs:
             --project "$PROJECT_ID" \
             --region "$REGION" \
             --quiet \
+            --set-build-env-vars "VITE_RUNTIME_ENV=development" \
             --update-env-vars "DRT_RUNTIME_ENV=development,GOOGLE_CLOUD_PROJECT=$FIREBASE_PROJECT_ID,FIRESTORE_DATABASE_ID=$FIRESTORE_DATABASE_ID"
