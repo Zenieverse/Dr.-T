@@ -1,0 +1,132 @@
+name: Dr. T Google Cloud Deployment (OIDC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: "Explicitly authorize the selected development deployment(s)"
+        required: true
+        type: boolean
+        default: false
+      deploy_firestore_rules:
+        description: "Deploy only firestore.rules to the configured Dr. T development database"
+        required: true
+        type: boolean
+        default: false
+      deploy_cloud_run_dev:
+        description: "Deploy the Dr. T development service to Cloud Run (requires project ID input)"
+        required: true
+        type: boolean
+        default: false
+      cloud_run_project_id:
+        description: "Google Cloud project ID that owns the ais-dev Cloud Run service (not the Firebase project ID unless they are the same)"
+        required: false
+        type: string
+        default: ""
+      cloud_run_service:
+        description: "Cloud Run development service name"
+        required: false
+        type: string
+        default: "ais-dev-4s4jvpipr3mh3mz6x2hpfp"
+      cloud_run_region:
+        description: "Cloud Run region"
+        required: false
+        type: string
+        default: "asia-southeast1"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: drt-google-cloud-development-deploy
+  cancel-in-progress: false
+
+env:
+  FIREBASE_PROJECT_ID: gen-lang-client-0611153209
+  FIRESTORE_DATABASE_ID: ai-studio-drt-2e1619d9-9932-4538-9b6c-26b489ebfec2
+
+jobs:
+  firestore-rules:
+    if: inputs.confirm_deployment == true && inputs.deploy_firestore_rules == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: drt-firebase-development
+    steps:
+      - name: Check out approved main revision
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate target is the known development database
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "const c=require('./firebase.json'); if (!Array.isArray(c.firestore) || c.firestore.length !== 1 || c.firestore[0].database !== process.env.FIRESTORE_DATABASE_ID || c.firestore[0].rules !== 'firestore.rules') process.exit(1)"
+          echo "Firestore target configuration validated."
+
+      - name: Authenticate to Google Cloud using GitHub OIDC
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
+          project_id: ${{ env.FIREBASE_PROJECT_ID }}
+          create_credentials_file: true
+
+      - name: Deploy Firestore rules only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${{ vars.GCP_WIF_PROVIDER }}" || { echo "::error::Missing repository variable GCP_WIF_PROVIDER"; exit 1; }
+          test -n "${{ vars.GCP_WIF_SERVICE_ACCOUNT }}" || { echo "::error::Missing repository variable GCP_WIF_SERVICE_ACCOUNT"; exit 1; }
+          npx --yes firebase-tools@latest deploy --only firestore:rules --project "$FIREBASE_PROJECT_ID" --non-interactive
+
+  cloud-run-development:
+    if: inputs.confirm_deployment == true && inputs.deploy_cloud_run_dev == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: drt-cloud-run-development
+    steps:
+      - name: Check out approved main revision
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate Cloud Run target
+        shell: bash
+        env:
+          PROJECT_ID: ${{ inputs.cloud_run_project_id }}
+          SERVICE: ${{ inputs.cloud_run_service }}
+          REGION: ${{ inputs.cloud_run_region }}
+        run: |
+          set -euo pipefail
+          [[ "$PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "::error::Provide the actual Cloud Run project ID."; exit 1; }
+          [[ "$SERVICE" == "ais-dev-4s4jvpipr3mh3mz6x2hpfp" ]] || { echo "::error::Only the known development service is allowed by this workflow."; exit 1; }
+          [[ "$REGION" == "asia-southeast1" ]] || { echo "::error::Only the known development region is allowed by this workflow."; exit 1; }
+          echo "Cloud Run development target validated."
+
+      - name: Authenticate to Google Cloud using GitHub OIDC
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
+          project_id: ${{ inputs.cloud_run_project_id }}
+          create_credentials_file: true
+
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy development source to Cloud Run
+        shell: bash
+        env:
+          PROJECT_ID: ${{ inputs.cloud_run_project_id }}
+          SERVICE: ${{ inputs.cloud_run_service }}
+          REGION: ${{ inputs.cloud_run_region }}
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$SERVICE" \
+            --source . \
+            --project "$PROJECT_ID" \
+            --region "$REGION" \
+            --quiet \
+            --update-env-vars "DRT_RUNTIME_ENV=development,GOOGLE_CLOUD_PROJECT=$FIREBASE_PROJECT_ID,FIRESTORE_DATABASE_ID=$FIRESTORE_DATABASE_ID"
