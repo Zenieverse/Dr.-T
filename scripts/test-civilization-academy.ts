@@ -148,6 +148,14 @@ test('URL sanitizer, YouTube extractor, and SRT/VTT subtitle exporters work safe
   assert.ok(vtt.includes('00:00:00.000 -->'));
 });
 
+test('Civilization AI tutor API is rate-limited per client IP', () => {
+  const serverSrc = fs.readFileSync(path.join(root, 'server.impl.ts'), 'utf8');
+  const routeStart = serverSrc.indexOf("app.post('/api/civilization/tutor'");
+  const routeEnd = serverSrc.indexOf("// REAL PRODUCTION x402", routeStart);
+  const route = serverSrc.slice(routeStart, routeEnd);
+  assert.ok(route.includes('checkRateLimit(`civ-tutor:${getClientIpKey(req)}`, 20, 60_000)'), 'Tutor route must cap requests at 20 per minute per client IP');
+});
+
 test('AI tutor local grounded fallback cites only verified IDs and discloses uncertainty', () => {
   const validSourceIds = new Set(RESEARCH_SOURCES.map((s) => s.id));
   const reply = buildLocalGroundedTutorReply({

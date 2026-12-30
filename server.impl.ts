@@ -2316,6 +2316,8 @@ app.get('/api/trib/stats', (req, res) => {
 // DR. T — CIVILIZATION ACADEMY BILINGUAL AI TUTOR API (SERVER-SIDE KEY ONLY)
 // =========================================================================
 app.post('/api/civilization/tutor', async (req, res) => {
+  // Public educational endpoint: cap Gemini spend and prevent anonymous request floods.
+  checkRateLimit(`civ-tutor:${getClientIpKey(req)}`, 20, 60_000);
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const question = typeof body.question === 'string' ? body.question.trim().slice(0, 1200) : '';
   const lang: 'en' | 'vi' = body.lang === 'vi' ? 'vi' : 'en';
