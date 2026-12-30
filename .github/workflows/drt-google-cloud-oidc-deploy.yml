@@ -14,7 +14,12 @@ on:
         type: boolean
         default: false
       deploy_cloud_run_dev:
-        description: "Deploy the Dr. T development service to Cloud Run (requires project ID input)"
+        description: "Cloud Run deployment may incur charges; keep disabled unless billing and budget are approved"
+        required: true
+        type: boolean
+        default: false
+      acknowledge_cloud_run_billing:
+        description: "I explicitly acknowledge possible Google Cloud billing charges for Cloud Run build and deployment"
         required: true
         type: boolean
         default: false
@@ -90,7 +95,7 @@ jobs:
           npx --yes firebase-tools@latest deploy --only firestore:rules --project "$FIREBASE_PROJECT_ID" --non-interactive
 
   cloud-run-development:
-    if: inputs.confirm_deployment == true && inputs.deploy_cloud_run_dev == true
+    if: inputs.confirm_deployment == true && inputs.deploy_cloud_run_dev == true && inputs.acknowledge_cloud_run_billing == true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: drt-cloud-run-development
