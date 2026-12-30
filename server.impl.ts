@@ -2317,6 +2317,9 @@ app.get('/api/trib/stats', (req, res) => {
 // =========================================================================
 app.post('/api/civilization/tutor', async (req, res) => {
   // Public educational endpoint: cap Gemini spend and prevent anonymous request floods.
+    // Per-client guard plus a process-wide budget limit. The latter remains effective
+  // even if forwarded-IP values are spoofed; it is per instance, not globally distributed.
+  checkRateLimit('civ-tutor:instance-budget', 120, 60_000);
   checkRateLimit(`civ-tutor:${getClientIpKey(req)}`, 20, 60_000);
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const question = typeof body.question === 'string' ? body.question.trim().slice(0, 1200) : '';

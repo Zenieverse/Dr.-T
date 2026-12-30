@@ -155,6 +155,7 @@ test('Civilization AI tutor API is rate-limited per client IP', () => {
   const routeEnd = serverSrc.indexOf("// REAL PRODUCTION x402", routeStart);
   const route = serverSrc.slice(routeStart, routeEnd);
   assert.ok(route.includes('checkRateLimit(`civ-tutor:${getClientIpKey(req)}`, 20, 60_000)'), 'Tutor route must cap requests at 20 per minute per client IP');
+  assert.ok(route.includes("checkRateLimit('civ-tutor:instance-budget', 120, 60_000)"), 'Tutor route must cap aggregate per-instance requests at 120 per minute');
 });
 
 test('Rate limiter enforces the configured sliding-window threshold', () => {
@@ -168,6 +169,16 @@ test('Rate limiter enforces the configured sliding-window threshold', () => {
   );
 });
 
+test('Tutor aggregate budget rejects the 121st request per process window', () => {
+  const bucket = 'civilization-academy-instance-budget-regression-test';
+  for (let i = 0; i < 120; i += 1) {
+    checkRateLimit(bucket, 120, 60_000);
+  }
+  assert.throws(
+    () => checkRateLimit(bucket, 120, 60_000),
+    (err: unknown) => err instanceof RateLimitError && err.statusCode === 429
+  );
+});
 test('HTTP error boundary returns a retryable 429 response without caching', () => {
   const serverSrc = fs.readFileSync(path.join(root, 'server.impl.ts'), 'utf8');
   const boundaryStart = serverSrc.indexOf('// Safe error boundary');
