@@ -147,5 +147,5 @@ jobs:
             --project "$PROJECT_ID" \
             --region "$REGION" \
             --quiet \
-            --set-build-env-vars "VITE_RUNTIME_ENV=development" \
+            --update-build-env-vars "VITE_RUNTIME_ENV=development" \
             --update-env-vars "DRT_RUNTIME_ENV=development,GOOGLE_CLOUD_PROJECT=$FIREBASE_PROJECT_ID,FIRESTORE_DATABASE_ID=$FIRESTORE_DATABASE_ID"
