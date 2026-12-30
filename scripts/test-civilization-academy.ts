@@ -33,6 +33,7 @@ import { QuizzesView } from '../src/components/civilization/components/QuizzesVi
 import { ProgressView } from '../src/components/civilization/components/ProgressView';
 import { CreatorStudioView } from '../src/components/civilization/components/CreatorStudioView';
 import { createEmptyProgress } from '../src/components/civilization/services/civilizationService';
+import { checkRateLimit, RateLimitError } from '../src/server/populationHealthAuth';
 
 const root = process.cwd();
 let passed = 0;
@@ -154,6 +155,27 @@ test('Civilization AI tutor API is rate-limited per client IP', () => {
   const routeEnd = serverSrc.indexOf("// REAL PRODUCTION x402", routeStart);
   const route = serverSrc.slice(routeStart, routeEnd);
   assert.ok(route.includes('checkRateLimit(`civ-tutor:${getClientIpKey(req)}`, 20, 60_000)'), 'Tutor route must cap requests at 20 per minute per client IP');
+});
+
+test('Rate limiter enforces the configured sliding-window threshold', () => {
+  const bucket = 'civilization-academy-regression-test';
+  for (let i = 0; i < 20; i += 1) {
+    checkRateLimit(bucket, 20, 60_000);
+  }
+  assert.throws(
+    () => checkRateLimit(bucket, 20, 60_000),
+    (err: unknown) => err instanceof RateLimitError && err.statusCode === 429
+  );
+});
+
+test('HTTP error boundary returns a retryable 429 response without caching', () => {
+  const serverSrc = fs.readFileSync(path.join(root, 'server.impl.ts'), 'utf8');
+  const boundaryStart = serverSrc.indexOf('// Safe error boundary');
+  const boundary = serverSrc.slice(boundaryStart);
+  assert.ok(boundary.includes("if (status === 429)"));
+  assert.ok(boundary.includes("res.setHeader('Retry-After', '60')"));
+  assert.ok(boundary.includes("res.setHeader('Cache-Control', 'no-store')"));
+  assert.ok(boundary.includes("res.status(429).json({ error: 'Rate limit exceeded. Please retry after 60 seconds.' })"));
 });
 
 test('AI tutor local grounded fallback cites only verified IDs and discloses uncertainty', () => {
