@@ -56,7 +56,8 @@ import {
   Sunrise,
   TrendingUp,
   Sprout,
-  Scale
+  Scale,
+  Landmark
 } from 'lucide-react';
 
 interface CommandPaletteProps {
@@ -167,6 +168,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           icon: <BookOpen className="w-4 h-4 text-amber-600" />,
           action: () => {
             setActiveTab('civilization');
+            onClose();
+          }
+        }
+      ]
+    },
+    {
+      category: 'Zenieverse — 2026: The Human × AI Chronicle',
+      items: [
+        {
+          label: '2026 Chronicle — Interactive Museum Archive, Timeline, Reflections & 2027 Vision',
+          icon: <Landmark className="w-4 h-4 text-amber-500" />,
+          action: () => {
+            setActiveTab('chronicle');
             onClose();
           }
         }

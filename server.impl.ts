@@ -126,6 +126,110 @@ import {
 
 let verifiedStartupDiagnostics: RedactedRuntimeDiagnostics | null = null;
 
+type StartupFailureCategory =
+  | 'missing_env_var'
+  | 'cloud_run_api_unverified'
+  | 'database_isolation_violation'
+  | 'env_mismatch_or_invalid'
+  | 'synthetic_policy_violation'
+  | 'invalid_store_mode'
+  | 'invalid_secret'
+  | 'startup_exception';
+
+interface StartupDegradedState {
+  category: StartupFailureCategory;
+  safePublicMessage: string;
+  detectedAt: string;
+}
+
+let startupDegradedState: StartupDegradedState | null = null;
+
+function classifyStartupFailure(err: unknown): {
+  category: StartupFailureCategory;
+  allowDegradedStatic: boolean;
+  safePublicMessage: string;
+} {
+  const rawMessage = err instanceof Error ? err.message : '';
+  const msg = rawMessage.toLowerCase();
+
+  if (
+    msg.includes('matches the development firestore database') ||
+    msg.includes("implicit '(default)'")
+  ) {
+    return {
+      category: 'database_isolation_violation',
+      allowDegradedStatic: false,
+      safePublicMessage: 'Backend startup blocked due to database isolation policy.',
+    };
+  }
+  if (
+    msg.includes('invalid drt_runtime_env') ||
+    msg.includes('vite_runtime_env')
+  ) {
+    return {
+      category: 'env_mismatch_or_invalid',
+      allowDegradedStatic: false,
+      safePublicMessage: 'Backend startup blocked due to invalid or mismatched runtime environment.',
+    };
+  }
+  if (msg.includes('drt_synthetic_only=true')) {
+    return {
+      category: 'synthetic_policy_violation',
+      allowDegradedStatic: false,
+      safePublicMessage: 'Backend startup blocked due to synthetic-only policy requirement.',
+    };
+  }
+  if (
+    msg.includes("cmc_alert_store_mode='") ||
+    msg.includes('invalid cmc_alert_store_mode')
+  ) {
+    return {
+      category: 'invalid_store_mode',
+      allowDegradedStatic: false,
+      safePublicMessage: 'Backend startup blocked due to disallowed alert store configuration.',
+    };
+  }
+  if (
+    msg.includes('must be at least 32 characters') ||
+    msg.includes('placeholder literal')
+  ) {
+    return {
+      category: 'invalid_secret',
+      allowDegradedStatic: false,
+      safePublicMessage: 'Backend startup blocked due to invalid security token configuration.',
+    };
+  }
+  if (
+    msg.includes('cloud run admin api') ||
+    msg.includes('metadata server token') ||
+    msg.includes('maxinstancecount') ||
+    msg.includes('process-local state caching')
+  ) {
+    return {
+      category: 'cloud_run_api_unverified',
+      allowDegradedStatic: true,
+      safePublicMessage: 'Backend APIs are offline pending Cloud Run single-instance verification.',
+    };
+  }
+  if (
+    msg.includes('must be provided via') ||
+    msg.includes('must be set explicitly') ||
+    msg.includes('must be provisioned') ||
+    msg.includes('missing configuration is rejected')
+  ) {
+    return {
+      category: 'missing_env_var',
+      allowDegradedStatic: true,
+      safePublicMessage: 'Backend APIs are offline pending required runtime configuration.',
+    };
+  }
+  return {
+    category: 'startup_exception',
+    allowDegradedStatic: false,
+    safePublicMessage: 'Backend startup failed due to an unexpected configuration error.',
+  };
+}
+
 class HttpEnvMismatchError extends Error {
   public readonly statusCode = 409;
   public readonly code = 'ENV_MISMATCH';
@@ -168,6 +272,28 @@ app.use((_req, res, next) => {
 });
 app.use(cors());
 app.use(express.json({ limit: '20mb' }));
+// Fail-closed gate registered BEFORE all API routers (including ClawOps & module routes).
+// When startup verification fails in degraded static-only mode, every /api/* endpoint
+// except read-only /api/health and /api/ready immediately returns HTTP 503.
+app.use('/api', (req, res, next) => {
+  if (!startupDegradedState) {
+    next();
+    return;
+  }
+  const relPath = (req.path || '/').split('?')[0];
+  if ((req.method === 'GET' || req.method === 'HEAD') && (relPath === '/health' || relPath === '/ready')) {
+    next();
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(503).json({
+    error: startupDegradedState.safePublicMessage,
+    status: 'degraded_config_error',
+    code: 'STARTUP_CONFIG_UNVERIFIED',
+    reasonCategory: startupDegradedState.category,
+    apiReady: false,
+  });
+});
 registerClawOpsRoutes(app);
 
 // Open Agentic Web (Dr. T OpenCare Network + Demonstration Partner Directory) static hosting.
@@ -280,9 +406,23 @@ function getGemini(): GoogleGenAI | null {
 }
 
 // Health & readiness checks (never expose secrets or patient data)
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (_req, res) => {
+  if (startupDegradedState) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      status: 'degraded',
+      apiReady: false,
+      mode: 'static_only_fail_closed',
+      reasonCategory: startupDegradedState.category,
+      message: startupDegradedState.safePublicMessage,
+      timestamp: new Date().toISOString(),
+      version: '2.4.0-healthcare-gcp',
+    });
+    return;
+  }
   res.json({
     status: 'ok',
+    apiReady: true,
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
     timestamp: new Date().toISOString(),
     version: '2.4.0-healthcare-gcp',
@@ -291,15 +431,28 @@ app.get('/api/health', (req, res) => {
 });
 
 app.get('/api/ready', (_req, res) => {
+  if (startupDegradedState) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(503).json({
+      status: 'degraded_config_error',
+      ready: false,
+      reasonCategory: startupDegradedState.category,
+      message: startupDegradedState.safePublicMessage,
+      timestamp: new Date().toISOString(),
+    });
+    return;
+  }
   if (isShuttingDown || !isServerReady) {
     res.status(503).json({
       status: isShuttingDown ? 'shutting_down' : 'starting',
+      ready: false,
       timestamp: new Date().toISOString(),
     });
     return;
   }
   res.status(200).json({
     status: 'ready',
+    ready: true,
     environment: verifiedStartupDiagnostics?.environment || 'unknown',
     timestamp: new Date().toISOString(),
   });
@@ -7140,10 +7293,144 @@ app.get('/ZEN_TOWN_GAMEPLAY_SOURCE_PACKAGE.zip.json', (_req, res) => {
   }
 });
 
+// ============================================================================
+// ZENIEVERSE 2026 CHRONICLE — SERVER-SIDE GEMINI REFLECTION ENDPOINT
+// Accepts ONLY public archive metadata for the selected entry.
+// Never accepts or stores client API keys; never fabricates AI output.
+// ============================================================================
+app.post('/api/chronicle/reflect', async (req, res) => {
+  try {
+    const gemini = getGemini();
+    if (!gemini) {
+      return res.status(503).json({
+        error:
+          'Gemini reflection is unavailable because GEMINI_API_KEY is not configured on this server. Your personal reflection notebook still works offline.',
+      });
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 160) : '';
+    const subtitle = typeof body.subtitle === 'string' ? body.subtitle.trim().slice(0, 260) : '';
+    const summary = typeof body.summary === 'string' ? body.summary.trim().slice(0, 1200) : '';
+    const status = typeof body.status === 'string' ? body.status.trim().slice(0, 60) : '';
+    const displayDate =
+      typeof body.displayDate === 'string' ? body.displayDate.trim().slice(0, 80) : '';
+    const limitationDisclosure =
+      typeof body.limitationDisclosure === 'string'
+        ? body.limitationDisclosure.trim().slice(0, 600)
+        : '';
+    const entryType = body.entryType === 'chapter' ? 'chapter' : 'project';
+    const categories = Array.isArray(body.categories)
+      ? body.categories
+          .filter((c: unknown): c is string => typeof c === 'string')
+          .slice(0, 8)
+          .map((c: string) => c.trim().slice(0, 50))
+      : [];
+    const milestones = Array.isArray(body.milestones)
+      ? body.milestones
+          .filter((m: unknown): m is string => typeof m === 'string')
+          .slice(0, 8)
+          .map((m: string) => m.trim().slice(0, 220))
+      : [];
+
+    if (!title || !summary) {
+      return res.status(400).json({
+        error: 'Selected archive entry must include a public title and summary.',
+      });
+    }
+
+    const publicContext = [
+      `Type: ${entryType}`,
+      `Title: ${title}`,
+      subtitle ? `Subtitle: ${subtitle}` : '',
+      displayDate ? `Date: ${displayDate}` : '',
+      status ? `Documented Status: ${status}` : '',
+      categories.length ? `Categories: ${categories.join(', ')}` : '',
+      `Summary: ${summary}`,
+      milestones.length ? `Milestones:\n- ${milestones.join('\n- ')}` : '',
+      limitationDisclosure ? `Verified Limitations / Scope: ${limitationDisclosure}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const modelName = 'gemini-helium';
+    const interaction = await gemini.interactions.create({
+      model: modelName,
+      store: false,
+      system_instruction:
+        'You are an editorial archivist writing a concise, honest, museum-quality reflection on a documented 2026 software project or chapter. Rely strictly on the provided public facts. Do not invent metrics, user counts, awards, deployments, or private details. Respect stated limitations and draft holds openly. Write 2-3 clear sentences per field.',
+      input: `Draft a grounded editorial reflection for this archive entry:\n\n${publicContext}`,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            achievement: {
+              type: 'string',
+              description: 'Concise factual summary of what was genuinely built or documented.',
+            },
+            technicalLearning: {
+              type: 'string',
+              description: 'Key architectural or engineering discipline demonstrated or learned.',
+            },
+            humanImpact: {
+              type: 'string',
+              description: 'Grounded human value and honest care/scope boundary.',
+            },
+          },
+          required: ['achievement', 'technicalLearning', 'humanImpact'],
+        },
+      },
+    });
+
+    const outputs = (interaction as { outputs?: Array<{ type?: string; text?: string }> }).outputs;
+    const rawText = outputs?.find((o) => o.type === 'text' && typeof o.text === 'string')?.text;
+    if (!rawText) {
+      return res.status(502).json({
+        error: 'Gemini returned an empty reflection response. Please try again.',
+      });
+    }
+
+    const parsed = JSON.parse(rawText) as {
+      achievement?: string;
+      technicalLearning?: string;
+      humanImpact?: string;
+    };
+
+    return res.status(200).json({
+      achievement: typeof parsed.achievement === 'string' ? parsed.achievement.trim() : '',
+      technicalLearning:
+        typeof parsed.technicalLearning === 'string' ? parsed.technicalLearning.trim() : '',
+      humanImpact: typeof parsed.humanImpact === 'string' ? parsed.humanImpact.trim() : '',
+      model: modelName,
+      generatedAt: new Date().toISOString(),
+      sourceTitle: title,
+      isAiGenerated: true,
+    });
+  } catch (err: unknown) {
+    const status = (err as { status?: number })?.status;
+    if (status === 429) {
+      return res.status(429).json({
+        error: 'Gemini rate limit reached. Wait briefly and try again, or write your reflection locally.',
+      });
+    }
+    console.error('[Chronicle Reflect] Error:', err instanceof Error ? err.message : 'Unknown error');
+    return res.status(502).json({
+      error: 'Unable to generate a Gemini reflection right now. Your personal reflection notebook still works offline.',
+    });
+  }
+});
+
 // Setup Vite or Static serving
 async function setupApp() {
-  let startupDiagnostics: RedactedRuntimeDiagnostics;
-  let cmcAlertInfo: ReturnType<ReturnType<typeof initializeCmcAlertRepository>['getBackendInfo']>;
+  const distPath = path.join(process.cwd(), 'dist');
+  const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+  const isDevSandbox = Boolean(process.env.K_SERVICE?.startsWith('ais-dev-'));
+  const isManagedNonDevCloudRun = Boolean(process.env.K_SERVICE) && !isDevSandbox;
+
+  let startupDiagnostics: RedactedRuntimeDiagnostics | null = null;
+  let cmcAlertInfo: ReturnType<ReturnType<typeof initializeCmcAlertRepository>['getBackendInfo']> | null = null;
   try {
     startupDiagnostics = await verifyStartupConfigurationAsync(process.env);
     verifiedStartupDiagnostics = startupDiagnostics;
@@ -7156,26 +7443,41 @@ async function setupApp() {
         : err instanceof Error
           ? err.message
           : 'Invalid runtime configuration';
+    const classified = classifyStartupFailure(err);
     console.error(`[Dr. T Startup BLOCKED] ${msg}`);
-    process.exit(1);
-    return;
+
+    if (!isManagedNonDevCloudRun || !hasDist || !classified.allowDegradedStatic) {
+      process.exit(1);
+      return;
+    }
+
+    startupDegradedState = {
+      category: classified.category,
+      safePublicMessage: classified.safePublicMessage,
+      detectedAt: new Date().toISOString(),
+    };
+    isServerReady = false;
+    console.error(
+      `[Dr. T Startup DEGRADED] Fail-closed static-only mode enabled (category=${classified.category}): serving built frontend while all /api/* routes return HTTP 503.`
+    );
   }
 
-  console.log(
-    `🔐 Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} alertStore=${cmcAlertInfo.mode} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
-  );
+  let persistencePromise: Promise<unknown> = Promise.resolve();
+  if (!startupDegradedState && startupDiagnostics && cmcAlertInfo) {
+    console.log(
+      `🔐 Dr. T Runtime Config Verified: env=${startupDiagnostics.environment} project=${startupDiagnostics.projectId} db=${startupDiagnostics.databaseId} source=${startupDiagnostics.configSource} alertStore=${cmcAlertInfo.mode} guestSecret=${startupDiagnostics.guestTokenSecretSource} scaling=${startupDiagnostics.multiInstanceSafety.status}`
+    );
 
-  const persistencePromise = PopulationHealthService.getInstance()
-    .initializeDurablePersistence()
-    .catch(() => undefined);
+    persistencePromise = PopulationHealthService.getInstance()
+      .initializeDurablePersistence()
+      .catch(() => undefined);
+  }
 
-  const distPath = path.join(process.cwd(), 'dist');
-  const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
-  const isDevSandbox = Boolean(process.env.K_SERVICE?.startsWith('ais-dev-'));
   const isExplicitProd =
     process.env.NODE_ENV === 'production' ||
-    (Boolean(process.env.K_SERVICE) && !isDevSandbox);
+    isManagedNonDevCloudRun;
   const isDev =
+    !startupDegradedState &&
     !isExplicitProd &&
     (process.env.npm_lifecycle_event === 'dev' ||
       process.argv.includes('--port') ||
@@ -7183,9 +7485,10 @@ async function setupApp() {
       isDevSandbox ||
       !hasDist);
   const isProduction =
-    !isDev &&
-    hasDist &&
-    (isExplicitProd || PORT !== 3000 || hasDist);
+    Boolean(startupDegradedState) ||
+    (!isDev &&
+      hasDist &&
+      (isExplicitProd || PORT !== 3000 || hasDist));
 
   const httpServer = http.createServer(app);
 
@@ -7199,11 +7502,34 @@ async function setupApp() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (resp, filePath) => {
+          if (startupDegradedState && path.basename(filePath) === 'index.html') {
+            resp.setHeader('X-DrT-Runtime-Status', 'degraded-static-only');
+            resp.setHeader('Cache-Control', 'no-store');
+          }
+        },
+      })
+    );
     // Express v5 uses *all
     app.get('*all', (req, res) => {
       if (req.path.startsWith('/api/')) {
+        if (startupDegradedState) {
+          res.setHeader('Cache-Control', 'no-store');
+          return res.status(503).json({
+            error: startupDegradedState.safePublicMessage,
+            status: 'degraded_config_error',
+            code: 'STARTUP_CONFIG_UNVERIFIED',
+            reasonCategory: startupDegradedState.category,
+            apiReady: false,
+          });
+        }
         return res.status(404).json({ error: 'Endpoint not found' });
+      }
+      if (startupDegradedState) {
+        res.setHeader('X-DrT-Runtime-Status', 'degraded-static-only');
+        res.setHeader('Cache-Control', 'no-store');
       }
       res.sendFile(path.join(distPath, 'index.html'));
     });
@@ -7242,8 +7568,13 @@ async function setupApp() {
   });
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    isServerReady = true;
-    console.log(`🩺 Dr. T Platform Server running on http://0.0.0.0:${PORT} (Mode: ${isProduction ? 'Production Static' : 'Vite Dev'})`);
+    isServerReady = !startupDegradedState;
+    const modeLabel = startupDegradedState
+      ? 'Degraded Static-Only (APIs Fail-Closed 503)'
+      : isProduction
+        ? 'Production Static'
+        : 'Vite Dev';
+    console.log(`🩺 Dr. T Platform Server running on http://0.0.0.0:${PORT} (Mode: ${modeLabel})`);
   });
 
   const handleShutdown = (signal: NodeJS.Signals) => {

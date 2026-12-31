@@ -101,21 +101,74 @@ export async function getRuntimeServiceAccountEmail(): Promise<string> {
   return 'ais-sandbox@ais-asia-southeast1-a11562d113.iam.gserviceaccount.com';
 }
 
-async function fetchMetadataAccessToken(): Promise<string | null> {
+let cachedMetadataToken: { token: string; expiresAtMs: number } | null = null;
+let inFlightMetadataToken: Promise<string | null> | null = null;
+
+function clearCachedMetadataToken(): void {
+  cachedMetadataToken = null;
+}
+
+async function fetchMetadataAccessTokenOnce(): Promise<{
+  token: string;
+  expiresInSec: number;
+} | null> {
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 1800);
+    const timer = setTimeout(() => ctrl.abort(), 2500);
     const res = await fetch(METADATA_TOKEN_URL, {
       headers: { 'Metadata-Flavor': 'Google' },
       signal: ctrl.signal,
     });
     clearTimeout(timer);
     if (!res.ok) return null;
-    const data = (await res.json()) as { access_token?: string };
-    return data?.access_token || null;
+    const data = (await res.json()) as { access_token?: string; expires_in?: number };
+    if (!data?.access_token) return null;
+    const rawTtl = typeof data.expires_in === 'number' && Number.isFinite(data.expires_in)
+      ? data.expires_in
+      : 300;
+    return {
+      token: data.access_token,
+      expiresInSec: rawTtl,
+    };
   } catch {
     return null;
   }
+}
+
+async function fetchMetadataAccessToken(forceRefresh = false): Promise<string | null> {
+  const now = Date.now();
+  if (!forceRefresh && cachedMetadataToken && now < cachedMetadataToken.expiresAtMs) {
+    return cachedMetadataToken.token;
+  }
+  if (!forceRefresh && inFlightMetadataToken) {
+    return inFlightMetadataToken;
+  }
+
+  const request = (async (): Promise<string | null> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await fetchMetadataAccessTokenOnce();
+      if (result) {
+        // Reserve a 60s safety margin before token expiry (clamped 30s..3000s).
+        const safeTtlMs = Math.max(30, Math.min(3000, result.expiresInSec - 60)) * 1000;
+        cachedMetadataToken = {
+          token: result.token,
+          expiresAtMs: Date.now() + safeTtlMs,
+        };
+        return result.token;
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+    return null;
+  })().finally(() => {
+    if (inFlightMetadataToken === request) {
+      inFlightMetadataToken = null;
+    }
+  });
+
+  inFlightMetadataToken = request;
+  return request;
 }
 
 // ============================================================================
@@ -336,12 +389,14 @@ export class PopulationHealthFirestoreStore {
   private readonly databaseId: string;
   private readonly apiOrigin: string;
   private readonly tokenProvider: () => Promise<string | null>;
+  private readonly usesDefaultMetadataToken: boolean;
 
   constructor(options?: FirestoreAdapterOptions) {
     const cfg = loadFirebaseConfig();
     this.projectId = options?.projectId || cfg.projectId;
     this.databaseId = options?.databaseId || cfg.databaseId;
     this.apiOrigin = options?.firestoreApiOrigin || 'https://firestore.googleapis.com';
+    this.usesDefaultMetadataToken = !options?.accessTokenProvider;
     this.tokenProvider = options?.accessTokenProvider || fetchMetadataAccessToken;
   }
 
@@ -356,11 +411,12 @@ export class PopulationHealthFirestoreStore {
     init: RequestInit,
     retries = 2
   ): Promise<Response> {
-    const token = await this.tokenProvider();
+    let token = await this.tokenProvider();
     if (!token) {
       throw new Error('Firestore ADC token unavailable');
     }
 
+    let refreshedOn401 = false;
     let lastErr: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
@@ -376,6 +432,17 @@ export class PopulationHealthFirestoreStore {
           signal: ctrl.signal,
         });
         clearTimeout(timer);
+
+        // If a cached metadata token was rotated/revoked early, refresh once and retry.
+        if (res.status === 401 && this.usesDefaultMetadataToken && !refreshedOn401) {
+          refreshedOn401 = true;
+          clearCachedMetadataToken();
+          const refreshed = await fetchMetadataAccessToken(true);
+          if (refreshed) {
+            token = refreshed;
+            continue;
+          }
+        }
 
         // Retry only on transient conflict/availability statuses
         if ((res.status === 409 || res.status === 503 || res.status === 429) && attempt < retries) {

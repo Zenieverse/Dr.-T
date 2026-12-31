@@ -92,6 +92,7 @@ import { AISafetyLabPage } from './modules/aisafetylab/AISafetyLabPage';
 import { OpenCarePage, OpenCareErrorBoundary } from './modules/opencare';
 import { CivilizationAcademyModule } from './components/civilization/CivilizationAcademyModule';
 import { CivilizationErrorBoundary } from './components/civilization/CivilizationErrorBoundary';
+import { ChronicleApp, ChronicleErrorBoundary } from './components/chronicle';
 import { SettingsPage } from './components/settings/SettingsPage';
 
 export function App() {
@@ -118,6 +119,7 @@ export function App() {
     if (['aisafetylab', 'ai-safety-lab', 'safety-lab', 'multilingual-safety'].includes(raw)) return 'aisafetylab';
     if (['opencare', 'open-care', 'opencare-network', 'open-agentic-web'].includes(raw)) return 'opencare';
     if (['civilization', 'civilization-academy', 'civ-academy', 'the-book'].includes(raw)) return 'civilization';
+    if (['chronicle', 'chronicle-2026', 'zenieverse-2026', '2026', 'archive'].includes(raw)) return 'chronicle';
     return raw as NavTab;
   };
 
@@ -203,6 +205,27 @@ export function App() {
   // Global Featured Video State (Default Mode: floating, user-initiated)
   const [isFeaturedVideoOpen, setIsFeaturedVideoOpen] = useState<boolean>(false);
   const [videoDisplayMode, setVideoDisplayMode] = useState<VideoDisplayMode>('floating');
+  const [isBackendDegraded, setIsBackendDegraded] = useState<boolean>(false);
+
+  React.useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    fetch('/api/health', { cache: 'no-store', signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (data.status === 'degraded' && data.apiReady === false) {
+          setIsBackendDegraded(true);
+        }
+      })
+      .catch(() => {
+        // Ignore offline/network errors silently; individual API views handle request errors
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
 
   // Deep-link URL query + hash synchronization for refresh and browser back/forward
   React.useEffect(() => {
@@ -519,6 +542,15 @@ export function App() {
         }}
       />
 
+      {isBackendDegraded && (
+        <div
+          role="status"
+          className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs font-medium text-amber-900"
+        >
+          Backend APIs are currently unavailable pending runtime configuration. Static workspace views remain available.
+        </div>
+      )}
+
       {/* Main Content Area */}
       <main className={activeTab === 'living-sound-garden' ? 'flex-1 pb-0' : 'flex-1 pb-16'}>
         {activeTab === 'chatquestlive' && <ChatQuestLiveModule />}
@@ -785,6 +817,12 @@ export function App() {
           <CivilizationErrorBoundary onReturnHome={() => navigateToTab('drt')}>
             <CivilizationAcademyModule onReturnHome={() => navigateToTab('drt')} />
           </CivilizationErrorBoundary>
+        )}
+
+        {activeTab === 'chronicle' && (
+          <ChronicleErrorBoundary onReturnHome={() => navigateToTab('drt')}>
+            <ChronicleApp onReturnHome={() => navigateToTab('drt')} />
+          </ChronicleErrorBoundary>
         )}
 
         {activeTab === 'gcp' && (

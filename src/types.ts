@@ -53,6 +53,7 @@ export type NavTab =
   | 'aisafetylab'
   | 'opencare'
   | 'civilization'
+  | 'chronicle'
   | 'gcp'
   | 'settings';
 
