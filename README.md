@@ -19,7 +19,7 @@
 [![Build with CMC](https://img.shields.io/badge/Build%20with%20CMC%20Round%202-CMC%20Market%20Intelligence-059669.svg)](docs/CMC_MARKET_INTELLIGENCE_README.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> 🌐 **[LAUNCH DR. T — LIVE PLATFORM](https://zenieverse.github.io/Dr.-T/)** · **[GitHub Repository](https://github.com/Zenieverse/Dr.-T)**  
+> 🌐 **[LAUNCH DR. T — LIVE PLATFORM](https://zenieverse.github.io/Dr.-T/)** · **[OPEN THE 2026 CHRONICLE ARCHIVE](https://zenieverse.github.io/Dr.-T/?tab=chronicle#chronicle)** · **[GitHub Repository](https://github.com/Zenieverse/Dr.-T)**  
 > Built by **Zen** · **Zenieverse**
 
 
