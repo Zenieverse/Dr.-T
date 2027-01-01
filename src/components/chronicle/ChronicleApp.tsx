@@ -888,7 +888,7 @@ export const ChronicleApp: React.FC<ChronicleAppProps> = ({
 
             <article className="overflow-hidden border border-[#D4AF6A]/30 bg-[#0A0E17]">
               <img
-                src="/assets/chronicle/poem-2027.webp.webp"
+                src="/assets/chronicle/poem-2027.webp.webp?v=20270101"
                 alt="Happy New G.O.A.T 2027 — original New Year poem artwork"
                 loading="lazy"
                 className="block w-full h-auto"
