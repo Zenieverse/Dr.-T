@@ -871,7 +871,7 @@ export const ChronicleApp: React.FC<ChronicleAppProps> = ({
           <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8">
             <article className="overflow-hidden border border-[#D4AF6A]/30 bg-[#0A0E17]">
               <img
-                src="https://github.com/user-attachments/assets/5529f53f-8c0d-46ef-819b-ef28aa134fa5"
+                src="/assets/chronicle/poem-2026.webp.webp"
                 alt="To Blessed Dears — original 2026 poem artwork"
                 loading="lazy"
                 className="block w-full h-auto"
@@ -888,7 +888,7 @@ export const ChronicleApp: React.FC<ChronicleAppProps> = ({
 
             <article className="overflow-hidden border border-[#D4AF6A]/30 bg-[#0A0E17]">
               <img
-                src="https://github.com/user-attachments/assets/b431392b-23a5-4628-a0d8-e5f2e455d04d"
+                src="/assets/chronicle/poem-2027.webp.webp"
                 alt="Happy New G.O.A.T 2027 — original New Year poem artwork"
                 loading="lazy"
                 className="block w-full h-auto"
