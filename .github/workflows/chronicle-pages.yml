@@ -2,6 +2,15 @@ name: Deploy 2026 Chronicle to GitHub Pages
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/components/chronicle/**'
+      - 'public/assets/chronicle/**'
+      - 'vite.chronicle.config.ts'
+      - 'chronicle.html'
+      - '.github/workflows/chronicle-pages.yml'
 
 permissions:
   contents: read
