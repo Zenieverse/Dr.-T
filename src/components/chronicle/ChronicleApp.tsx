@@ -43,6 +43,7 @@ const NAV_LINKS = [
   { id: 'chronicle-timeline', label: 'Timeline' },
   { id: 'chronicle-archive', label: 'Archive' },
   { id: 'chronicle-reflections', label: 'Reflections' },
+  { id: 'chronicle-poems', label: 'Poems' },
   { id: 'chronicle-metrics', label: 'Metrics' },
   { id: 'chronicle-2027', label: '2027' },
 ] as const;
@@ -846,7 +847,63 @@ export const ChronicleApp: React.FC<ChronicleAppProps> = ({
         </section>
 
         {/* ================================================================ */}
-        {/* 5. YEAR-END STATISTICS (DERIVED LIVE FROM ARCHIVE DATA)          */}
+        {/* 5. THE HUMAN POEM ARCHIVE                                        */}
+        {/* ================================================================ */}
+        <section
+          id="chronicle-poems"
+          aria-labelledby="poems-heading"
+          className="scroll-mt-20 mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12 py-20 sm:py-28 border-b border-white/10"
+        >
+          <header className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-12 border-b border-white/10">
+            <div className="lg:col-span-5 space-y-3">
+              <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#D4AF6A]">
+                Personal Works · 2026—2027
+              </div>
+              <h2 id="poems-heading" className="font-serif text-3xl sm:text-5xl tracking-[-0.02em] leading-[1.08] text-[#F4EFE6]">
+                Two poems. One turning point.
+              </h2>
+            </div>
+            <p className="lg:col-span-7 lg:self-end text-base sm:text-lg leading-[1.7] text-[#F4EFE6]/72 max-w-[62ch]">
+              A personal interlude in the Chronicle: gratitude for the people and care that carried a difficult year, followed by a promise to begin again.
+            </p>
+          </header>
+
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <article className="relative overflow-hidden border border-[#D4AF6A]/30 bg-[radial-gradient(circle_at_50%_0%,rgba(212,175,106,0.18),rgba(10,14,23,0.98)_70%)] p-7 sm:p-10 min-h-[330px] flex flex-col justify-between">
+              <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D4AF6A]">2026 · Gratitude & survival</div>
+              <div className="py-10 text-center">
+                <div className="mx-auto mb-6 h-px w-16 bg-[#D4AF6A]/70" />
+                <h3 className="font-serif text-3xl sm:text-4xl text-[#F4EFE6]">To Blessed Dears</h3>
+                <p className="mt-4 text-sm leading-[1.8] text-[#F4EFE6]/72 max-w-[42ch] mx-auto">
+                  A poem of gratitude shaped by a life-threatening health crisis and the care that helped its author survive. That experience became part of the inspiration behind Dr. T.
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#F4EFE6]/55">
+                <span>Original poem · Zen</span><span>2026</span>
+              </div>
+            </article>
+
+            <article className="relative overflow-hidden border border-[#D4AF6A]/30 bg-[radial-gradient(circle_at_50%_0%,rgba(89,150,142,0.18),rgba(10,14,23,0.98)_70%)] p-7 sm:p-10 min-h-[330px] flex flex-col justify-between">
+              <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D4AF6A]">2027 · Resolutions & renewal</div>
+              <div className="py-10 text-center">
+                <div className="mx-auto mb-6 h-px w-16 bg-[#D4AF6A]/70" />
+                <h3 className="font-serif text-3xl sm:text-4xl text-[#F4EFE6]">Happy New G.O.A.T</h3>
+                <p className="mt-4 text-sm leading-[1.8] text-[#F4EFE6]/72 max-w-[42ch] mx-auto">
+                  A New Year poem looking toward a fresh start, with resolutions for a year shaped by care, joy, love, and new possibilities.
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#F4EFE6]/55">
+                <span>Original poem · Zen</span><span>2027</span>
+              </div>
+            </article>
+          </div>
+          <p className="mt-6 text-xs leading-relaxed text-[#F4EFE6]/45">
+            The original poster images are not yet embedded in this repository snapshot. These exhibit entries preserve the titles and context; the original artwork can be attached when the source image files are available.
+          </p>
+        </section>
+
+        {/* ================================================================ */}
+        {/* 6. YEAR-END STATISTICS (DERIVED LIVE FROM ARCHIVE DATA)          */}
         {/* ================================================================ */}
         <section
           id="chronicle-metrics"
