@@ -868,38 +868,41 @@ export const ChronicleApp: React.FC<ChronicleAppProps> = ({
             </p>
           </header>
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <article className="relative overflow-hidden border border-[#D4AF6A]/30 bg-[radial-gradient(circle_at_50%_0%,rgba(212,175,106,0.18),rgba(10,14,23,0.98)_70%)] p-7 sm:p-10 min-h-[330px] flex flex-col justify-between">
-              <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D4AF6A]">2026 · Gratitude & survival</div>
-              <div className="py-10 text-center">
-                <div className="mx-auto mb-6 h-px w-16 bg-[#D4AF6A]/70" />
-                <h3 className="font-serif text-3xl sm:text-4xl text-[#F4EFE6]">To Blessed Dears</h3>
-                <p className="mt-4 text-sm leading-[1.8] text-[#F4EFE6]/72 max-w-[42ch] mx-auto">
-                  A poem of gratitude shaped by a life-threatening health crisis and the care that helped its author survive. That experience became part of the inspiration behind Dr. T.
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8">
+            <article className="overflow-hidden border border-[#D4AF6A]/30 bg-[#0A0E17]">
+              <img
+                src="https://github.com/user-attachments/assets/5529f53f-8c0d-46ef-819b-ef28aa134fa5"
+                alt="To Blessed Dears — original 2026 poem artwork"
+                loading="lazy"
+                className="block w-full h-auto"
+              />
+              <div className="p-6 sm:p-8 space-y-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D4AF6A]">2026 · Gratitude & survival</div>
+                <h3 className="font-serif text-2xl sm:text-3xl text-[#F4EFE6]">To Blessed Dears</h3>
+                <p className="text-sm leading-[1.8] text-[#F4EFE6]/75">
+                  2026 — A year of survival. Hospitalized and saved from bleeding to death by Dr. T; this experience inspired the Dr. T platform.
                 </p>
-              </div>
-              <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#F4EFE6]/55">
-                <span>Original poem · Zen</span><span>2026</span>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F4EFE6]/45">Original poem & artwork · Zen · github.com/Zenieverse</p>
               </div>
             </article>
 
-            <article className="relative overflow-hidden border border-[#D4AF6A]/30 bg-[radial-gradient(circle_at_50%_0%,rgba(89,150,142,0.18),rgba(10,14,23,0.98)_70%)] p-7 sm:p-10 min-h-[330px] flex flex-col justify-between">
-              <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D4AF6A]">2027 · Resolutions & renewal</div>
-              <div className="py-10 text-center">
-                <div className="mx-auto mb-6 h-px w-16 bg-[#D4AF6A]/70" />
-                <h3 className="font-serif text-3xl sm:text-4xl text-[#F4EFE6]">Happy New G.O.A.T</h3>
-                <p className="mt-4 text-sm leading-[1.8] text-[#F4EFE6]/72 max-w-[42ch] mx-auto">
-                  A New Year poem looking toward a fresh start, with resolutions for a year shaped by care, joy, love, and new possibilities.
+            <article className="overflow-hidden border border-[#D4AF6A]/30 bg-[#0A0E17]">
+              <img
+                src="https://github.com/user-attachments/assets/b431392b-23a5-4628-a0d8-e5f2e455d04d"
+                alt="Happy New G.O.A.T 2027 — original New Year poem artwork"
+                loading="lazy"
+                className="block w-full h-auto"
+              />
+              <div className="p-6 sm:p-8 space-y-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D4AF6A]">2027 · Resolutions & renewal</div>
+                <h3 className="font-serif text-2xl sm:text-3xl text-[#F4EFE6]">Happy New G.O.A.T 2027</h3>
+                <p className="text-sm leading-[1.8] text-[#F4EFE6]/75">
+                  2027 — Resolutions for a new start.
                 </p>
-              </div>
-              <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#F4EFE6]/55">
-                <span>Original poem · Zen</span><span>2027</span>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#F4EFE6]/45">Original poem & artwork · By Zen</p>
               </div>
             </article>
           </div>
-          <p className="mt-6 text-xs leading-relaxed text-[#F4EFE6]/45">
-            The original poster images are not yet embedded in this repository snapshot. These exhibit entries preserve the titles and context; the original artwork can be attached when the source image files are available.
-          </p>
         </section>
 
         {/* ================================================================ */}
